@@ -3572,10 +3572,10 @@ function drawPuzzle(revealRow = -1, hold = false){
                  : `<b>${(st.word||'').toUpperCase()}</b>Streak reset — back tomorrow`;
     if (daily){
       const sc = st.score != null ? `Score <b style="display:inline;font-size:inherit">${st.score}</b>${st.seconds != null && st.won ? ` · ⏱ ${mmss(st.seconds)}` : ''}${st.rank ? ` · #${st.rank} of ${st.players} today` : ''}` : '';
-      msg += `<div style="margin-top:6px;font-size:13px">${sc}</div><div class="pz-actions"><button onclick="showBoard()">Leaderboard</button><button class="ghost" onclick="showMeaning()">📖 Meaning</button></div>`;
+      msg += `<div style="margin-top:6px;font-size:13px">${sc}</div><div class="pz-actions"><button onclick="showBoard()">Leaderboard</button><button class="ghost" onclick="pzShare(event)">📤 Share</button><button class="ghost" onclick="showMeaning()">📖 Meaning</button></div>`;
     } else {
       msg += `<div style="margin-top:6px;font-size:13px">Practice round — sign in for the Daily Word and leaderboard</div>
-        <div class="pz-actions"><button onclick="closePuzzle();openAcct()">Sign in</button><button class="ghost" onclick="showMeaning()">📖 Meaning</button></div>`;
+        <div class="pz-actions"><button onclick="closePuzzle();openAcct()">Sign in</button><button class="ghost" onclick="pzShare(event)">📤 Share</button><button class="ghost" onclick="showMeaning()">📖 Meaning</button></div>`;
     }
   }
   $('pzMsg').innerHTML = msg; $('pzMsg').classList.remove('in');
@@ -3669,6 +3669,21 @@ async function fetchRank(){
   if ($('pz').classList.contains('open') && !$('pz').classList.contains('board')) drawPuzzle();
 }
 
+/* ---------- share result ---------- */
+async function pzShare(ev){
+  if (ev) ev.stopPropagation();
+  if (!PZ || !PZ.st || !PZ.st.done) return;
+  const st = PZ.st, daily = PZ.mode === 'daily', n = st.guesses.length;
+  const head = `${daily ? `Daily Word #${PZ.num}` : 'Daily Word (practice)'} — ${st.won ? `I got it in ${n === 1 ? '1 go' : `${n} goes`}! ${n}/6` : 'didn’t get it today X/6'}`;
+  const sc = daily && st.score != null ? `My score: ${st.score} pts${st.seconds != null && st.won ? ` · ⏱ ${mmss(st.seconds)}` : ''}${st.rank ? ` · #${st.rank} of ${st.players} today` : ''}` : '';
+  const grid = (st.pats || []).map(p => [...p].map(c => c === 'c' ? '🟩' : c === 'p' ? '🟧' : '⬛').join('')).join('\n');
+  const url = `${location.origin}${location.pathname}`;
+  const text = [head, sc, grid, `Can you beat me? Play on the weather app: ${url}`].filter(Boolean).join('\n\n');
+  if (pzWinT.length){ pzWinT.forEach(clearTimeout); pzWinT = [true]; }   // keep the win card up while sharing
+  try { if (navigator.share){ await navigator.share({ text }); return; } } catch(e){ return; }
+  try { await navigator.clipboard.writeText(text); toast('Result copied — paste it anywhere'); } catch(e){ toast('Couldn’t share on this device'); }
+}
+
 /* ---------- end-of-game moment ---------- */
 let pzWinT = [];
 function pzCelebrate(row){
@@ -3691,7 +3706,7 @@ function pzCelebrate(row){
   const cols = ['#14C8B4','#FF9F43','#FFD84D','#FF5E8A','#7C8CFF','#fff'];
   const conf = st.won ? Array.from({length:40}, () => `<i class="cf" style="left:${(Math.random()*100).toFixed(1)}%;background:${cols[Math.floor(Math.random()*cols.length)]};--dx:${Math.round(Math.random()*160-80)}px;--rot:${Math.round(Math.random()*720-360)}deg;animation-duration:${(1.8+Math.random()*1.4).toFixed(2)}s;animation-delay:${(Math.random()*.5).toFixed(2)}s"></i>`).join('') : '';
   const win = $('pzWin');
-  win.innerHTML = `${conf}<div class="wc">${body}<div class="tap">Tap to continue</div></div>`;
+  win.innerHTML = `${conf}<div class="wc">${body}<div class="pz-actions" style="margin-top:16px"><button onclick="pzShare(event)">📤 Share result</button></div><div class="tap">Tap to continue</div></div>`;
   win.classList.remove('show','out');
   win.onclick = () => pzWinClear();
   const showAt = st.won ? 1850 : 1350;                       // after the flip (and the winning hop)
@@ -3701,7 +3716,7 @@ function pzCelebrate(row){
 // fade the card away and settle into the finished layout underneath it
 function pzWinClear(instant){
   if (!pzWinT.length) return;
-  pzWinT.forEach(clearTimeout); pzWinT = [];
+  pzWinT.forEach(t => t !== true && clearTimeout(t)); pzWinT = [];
   const win = $('pzWin');
   if (instant || !win.classList.contains('show')){ win.classList.remove('show','out'); win.innerHTML = ''; if (!instant && PZ) drawPuzzle(); return; }
   win.classList.add('out');
@@ -4702,7 +4717,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '2.71', APP_BUILT = '28 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '2.72', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
