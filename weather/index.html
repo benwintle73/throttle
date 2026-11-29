@@ -1271,9 +1271,15 @@
   .r3-barw i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#5AB8FF,#7C5CFF);transition:width .35s ease}
   .r3-msg span{font-size:14px;opacity:.8}
   .r3-msg em{font-style:normal;font-size:14px;color:#FF9A9A}
-  .r3-pad{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 170px);display:grid;grid-template-columns:repeat(3,52px);gap:8px}
-  .r3-pad button{width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.25);background:rgba(20,30,50,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:20px;touch-action:none;-webkit-user-select:none;user-select:none}
-  .r3-pad button:active{background:rgba(90,184,255,.5)}
+  .r3-pad{position:absolute;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 206px);display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+  .r3-pad > *{pointer-events:auto}
+  .r3-stick{position:relative;width:136px;height:136px;border-radius:50%;background:rgba(20,30,50,.5);border:1px solid rgba(255,255,255,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .r3-stick span,.r3-alt span{position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:12px;opacity:.75}
+  .r3-stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.4);transition:transform .12s}
+  .r3-stick:active i{transition:none}
+  .r3-alt{position:relative;width:52px;height:150px;border-radius:26px;background:rgba(20,30,50,.5);border:1px solid rgba(255,255,255,.25);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  .r3-alt i{position:absolute;left:4px;width:44px;height:44px;border-radius:50%;background:#5AB8FF;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+  #r3Home{width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.25);background:rgba(20,30,50,.55);color:#fff;font-size:20px;margin-bottom:42px}
   .r3-bot{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,#0B1220dd)}
   .r3-modes{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}
   .r3-modes::-webkit-scrollbar{display:none}
@@ -1546,13 +1552,14 @@
   </div>
   <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
   <div class="r3-pad" id="r3Pad" style="display:none">
-    <button id="r3Up" aria-label="Climb">⤒</button><button id="r3Fwd" aria-label="Fly forward">▲</button><button id="r3Home" aria-label="Back to start">⌂</button>
-    <button id="r3Down" aria-label="Descend">⤓</button><button id="r3Back" aria-label="Fly back">▼</button><span></span>
+    <div class="r3-stick" id="r3Stick"><span>Fly</span><i></i></div>
+    <button id="r3Home" aria-label="Back to orbit">⌂</button>
+    <div class="r3-alt" id="r3Alt"><span>Height</span><i></i></div>
   </div>
   <div class="r3-bot">
     <div class="r3-modes" id="r3Modes"><button data-m="orbit">🔄 Orbit</button><button data-m="rise">🚁 Rise up</button><button data-m="through">🌧 Fly through</button><button data-m="chase">⛈ Chase storm</button><button data-m="low">🏞 Low pass</button><button data-m="top">⬇️ Top down</button><button data-m="free">🕹 Fly myself</button></div>
     <div class="r3-ctl"><button id="r3Play" aria-label="Play">❚❚</button><input type="range" id="r3Slider" min="0" max="9" value="9"></div>
-    <div class="r3-hint">Pick a drone move, or touch the view to fly yourself</div>
+    <div class="r3-hint">Pick a drone move, or Fly myself: push the stick to fly and turn, slide Height to go up or down</div>
     <p id="r3Credit"></p>
   </div>
 </div>
@@ -4782,7 +4789,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '2.77', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '2.78', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

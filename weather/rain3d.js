@@ -281,35 +281,44 @@
       chase:  t => { const c = rainC(), a = t * .18; return [new THREE.Vector3(c.x + Math.cos(a) * 22, 11, c.z + Math.sin(a) * 22), new THREE.Vector3(c.x, 3, c.z)]; },
       low:    t => { const a = t * .05, r = 40; const p = new THREE.Vector3(px + Math.cos(a) * r, 0, pz + Math.sin(a) * r); p.y = hAt(p.x, p.z) + 1.4; const l = new THREE.Vector3(px + Math.cos(a + .6) * r, 0, pz + Math.sin(a + .6) * r); l.y = hAt(l.x, l.z) + 1.6; return [p, l]; },
     };
-    let mode = 'orbit', mT = 0, yaw = 0, pitch = -.38, fwd = 0, climb = 0;
+    let mode = 'orbit', mT = 0, yaw = 0, pitch = -.38;
     const look = new THREE.Vector3(), want = new THREE.Vector3();
     { const [p0, l0] = MODES.orbit(0); cam.position.copy(p0); look.copy(l0); cam.lookAt(look); }
     const pad = document.getElementById('r3Pad'), chips = document.getElementById('r3Modes');
+    // Fly myself: one joystick (up = forward, down = back, sideways = turn) and a height slider; the camera tilts itself
+    const stick = document.getElementById('r3Stick'), knob = stick.querySelector('i'), alt = document.getElementById('r3Alt'), altK = alt.querySelector('i');
+    let sx = 0, sy = 0, altV = .3, altCur = 0;
+    const altOf = v => 1.2 + v * v * 55;
+    const setAlt = v => { altV = Math.max(0, Math.min(1, v)); altK.style.bottom = `calc(${altV * 100}% - ${altV * 44}px)`; };
     function setMode(m){
-      if (m === 'free' && mode !== 'free'){ const d = look.clone().sub(cam.position).normalize(); yaw = Math.atan2(-d.x, -d.z); pitch = Math.asin(Math.max(-1, Math.min(1, d.y))); }
+      if (m === 'free' && mode !== 'free'){ const d = look.clone().sub(cam.position); yaw = Math.atan2(-d.x, -d.z); altCur = cam.position.y; setAlt(Math.sqrt(Math.max(0, (cam.position.y - hAt(cam.position.x, cam.position.z) - 1.2) / 55))); }
       mode = m; mT = 0; pad.style.display = m === 'free' ? '' : 'none';
       chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     }
     chips.onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
     setMode('orbit');
+    stick.style.touchAction = alt.style.touchAction = 'none';
+    stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); moveStick(e); };
+    stick.onpointermove = e => { if (stick.hasPointerCapture(e.pointerId)) moveStick(e); };
+    stick.onpointerup = stick.onpointercancel = () => { sx = sy = 0; knob.style.transform = ''; };
+    function moveStick(e){ const r = stick.getBoundingClientRect(), R = r.width / 2; let dx = e.clientX - r.left - R, dy = e.clientY - r.top - R; const L = Math.hypot(dx, dy), m = R - 22;
+      if (L > m){ dx *= m / L; dy *= m / L; } sx = dx / m; sy = dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`; }
+    alt.onpointerdown = e => { alt.setPointerCapture(e.pointerId); altMove(e); };
+    alt.onpointermove = e => { if (alt.hasPointerCapture(e.pointerId)) altMove(e); };
+    function altMove(e){ const r = alt.getBoundingClientRect(); setAlt(1 - (e.clientY - r.top - 22) / (r.height - 44)); }
+    // touching the 3D view: drag sideways to turn; pinch to move forward/back
     const el = renderer.domElement; el.style.touchAction = 'none';
-    const pts = new Map(); let pinch = 0, midY = 0;
+    const pts = new Map(); let pinch = 0;
     el.addEventListener('pointerdown', ev => { if (mode !== 'free') setMode('free'); el.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); });
     el.addEventListener('pointermove', ev => {
-      if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
-      if (pts.size === 1){ yaw -= (ev.clientX - ox) * .005; pitch = Math.max(-1.45, Math.min(1.2, pitch - (ev.clientY - oy) * .005)); }
-      else if (pts.size === 2){
-        const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), my = (a[1] + b[1]) / 2;
-        if (pinch) moveBy((dd - pinch) * .12); if (midY) cam.position.y += (midY - my) * .05;
-        pinch = dd; midY = my;
-      }
+      if (!pts.has(ev.pointerId)) return; const [ox] = pts.get(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (pts.size === 1) yaw -= (ev.clientX - ox) * .006;
+      else if (pts.size === 2){ const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) moveBy((dd - pinch) * .15); pinch = dd; }
     });
-    const up = ev => { pts.delete(ev.pointerId); pinch = 0; midY = 0; };
+    const up = ev => { pts.delete(ev.pointerId); pinch = 0; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode !== 'free') setMode('free'); moveBy(-ev.deltaY * .03); }, { passive: false });
-    function moveBy(d){ cam.position.x += -Math.sin(yaw) * Math.cos(pitch) * d; cam.position.z += -Math.cos(yaw) * Math.cos(pitch) * d; cam.position.y += Math.sin(pitch) * d; }
-    const hold = (id, f) => { const b = document.getElementById(id); b.onpointerdown = e => { e.preventDefault(); f(1); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => f(0); };
-    hold('r3Fwd', on => fwd = on); hold('r3Back', on => fwd = -on); hold('r3Up', on => climb = on); hold('r3Down', on => climb = -on);
+    function moveBy(d){ cam.position.x += -Math.sin(yaw) * d; cam.position.z += -Math.cos(yaw) * d; }
 
     let ft = frames.length - 1, playing = true, hold2 = 1.5, raf = 0, last = performance.now();
     const sl = document.getElementById('r3Slider'); sl.max = frames.length - 1; sl.step = 'any';
@@ -322,8 +331,12 @@
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
       if (mode === 'free'){
-        if (fwd) moveBy(fwd * dt * 18); if (climb) cam.position.y += climb * dt * 8;
-        clampPos(cam.position); cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch);
+        // speed grows with height so low flying feels close and high flying covers ground
+        const speed = 6 + altV * 30; yaw -= sx * dt * 1.4; if (Math.abs(sy) > .08) moveBy(-sy * dt * speed);
+        const ground2 = hAt(cam.position.x, cam.position.z); altCur += (ground2 + altOf(altV) - altCur) * Math.min(1, dt * 3); cam.position.y = altCur;
+        clampPos(cam.position); altCur = cam.position.y;
+        const pitchWant = -.12 - altV * .75; pitch += (pitchWant - pitch) * Math.min(1, dt * 3);
+        cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch);
         look.copy(cam.position).add(new THREE.Vector3(0, 0, -10).applyQuaternion(cam.quaternion));
       } else {
         mT += dt; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * 1.6);
