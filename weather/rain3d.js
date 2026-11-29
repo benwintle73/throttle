@@ -718,7 +718,7 @@
   const kmBetween = (a, b) => { const r = Math.PI / 180; return 2 * 6371 * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2)); };
   // ---- flying across the country to a place on another radar: a big map view, banking toward the town, while the new radar loads ----
   const mX = lon => (lon + 180) / 360, mY = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
-  async function travel(from, to, bomP, pose){
+  async function travel(from, to, bomP, pose, onNear){
     const page = document.getElementById('r3Page'), view = document.getElementById('r3View');
     if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const ov = document.createElement('div'); ov.className = 'r3-fly'; view.after(ov); page.classList.add('flying');
@@ -728,7 +728,7 @@
     // the Earth as a globe (100 units = 6,371 km), wrapped in satellite photos; sharper photos where you leave from and arrive
     const RE = 100, rad = Math.PI / 180, KU = 6371 / RE;
     const V = (lat, lon, h = 0) => { const r = RE + h, la = lat * rad, lo = lon * rad; return new THREE.Vector3(r * Math.cos(la) * Math.sin(lo), r * Math.sin(la), r * Math.cos(la) * Math.cos(lo)); };
-    const texs = [];
+    const texs = [], dirty = new Set(); let upT = 0;   // photo tiles are copied to the graphics chip a few times a second, not on every tile (that caused stutter)
     function cap(latS, latN, lonW, lonE, z, nLat, nLon, lift, feather){
       latS = Math.max(-85, latS); latN = Math.min(85, latN);
       const mx0 = mX(lonW), mx1 = mX(lonE), my0 = mY(latN), my1 = mY(latS), N = 2 ** z;
@@ -741,7 +741,7 @@
           g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = g; x.fillRect(rx, ry, rw, rh); } x.globalCompositeOperation = 'source-over'; tex.needsUpdate = true; };
       for (let X = Math.floor(mx0 * N); X <= Math.min(N - 1, Math.floor(mx1 * N - 1e-9)); X++) for (let Y = Math.max(0, Math.floor(my0 * N)); Y <= Math.min(N - 1, Math.floor(my1 * N - 1e-9)); Y++){
         left++; const im = new Image(); im.crossOrigin = 'anonymous';
-        im.onload = im.onerror = () => { if (im.naturalWidth){ const px = (X / N - mx0) / (mx1 - mx0) * cw, py = (Y / N - my0) / (my1 - my0) * ch, w = cw / ((mx1 - mx0) * N), h = ch / ((my1 - my0) * N); x.drawImage(im, px, py, w + .6, h + .6); tex.needsUpdate = true; } if (--left === 0) fade(); };
+        im.onload = im.onerror = () => { if (im.naturalWidth){ const px = (X / N - mx0) / (mx1 - mx0) * cw, py = (Y / N - my0) / (my1 - my0) * ch, w = cw / ((mx1 - mx0) * N), h = ch / ((my1 - my0) * N); x.drawImage(im, px, py, w + .6, h + .6); dirty.add(tex); } if (--left === 0) fade(); };
         im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`;
       }
       if (!left) fade();
@@ -770,7 +770,7 @@
     // flight plan: start a little above where you are, rise on long trips, glide down onto the town
     const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(2.5, Math.min(22, om * RE * .28)), h0 = .3;   // climbs enough to see the Earth curve, not up into space
     const north = n => new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
-    let F = north(a), hold = 1.2, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0, roll = 0, dive = null; const look = new THREE.Vector3(), up = new THREE.Vector3();
+    let dtS = 1 / 60, nearSent = false, F = north(a), hold = 1.2, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0, roll = 0, dive = null; const look = new THREE.Vector3(), up = new THREE.Vector3();
     bomP.then(r => { ready = r || 'fail'; }, () => { ready = 'fail'; });
     // begin from exactly where the rain-map camera is, so the switch to the globe is invisible
     let blend = null;
@@ -781,7 +781,9 @@
     requestAnimationFrame(() => { ov.style.opacity = 1; });
     travel.lastAng = await new Promise(done => {
       const step = now => {
-        raf = requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
+        raf = requestAnimationFrame(step); const raw = Math.min(.1, (now - last) / 1000); last = now; dtS += (raw - dtS) * .15; const dt = dtS; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
+        upT += raw; if (dirty.size && upT > .35){ upT = 0; const t2 = dirty.values().next().value; dirty.delete(t2); t2.needsUpdate = true; }   // one texture per upload slot
+        if (!nearSent && (t / dur > .8 || hold < -dur)){ nearSent = true; onNear && onNear(); }
         const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = h0 + Math.sin(Math.PI * e) * lift;
         const nrm = slerp(e).normalize(), pos = nrm.clone().multiplyScalar(RE + h); dot.position.copy(pos);
         dot.setText(u < 1 ? kmTxt(dKm * (1 - e)) : '✓');
@@ -823,8 +825,9 @@
     await new Promise(r => setTimeout(r, 1300)); if (!st) return false;
     const pose = st.pose();
     // the old view stays on screen until the globe has fully faded in over it, then the new map builds underneath
-    const builtP = bomP.then(async b => { if (!b) return null; await new Promise(r => setTimeout(r, 1000)); await open(b, { lat: to.lat, lon: to.lon, name: to.name }); return st ? b : null; }).catch(() => null);
-    const f = await travel({ ...from, name: from.name || null }, to, builtP, pose);
+    let near; const nearP = new Promise(r => { near = r; });
+    const builtP = Promise.all([bomP, nearP]).then(async ([b]) => { if (!b) return null; await open(b, { lat: to.lat, lon: to.lon, name: to.name }); return st ? b : null; }).catch(() => null);
+    const f = await travel({ ...from, name: from.name || null }, to, builtP, pose, () => near());
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
   }
