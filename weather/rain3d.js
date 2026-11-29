@@ -193,7 +193,7 @@
           const tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace;
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex2, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false, opacity: 0 }));
           const hh = city ? .042 : .036; sp.scale.set(hh * tw / (f + 22), hh, 1); sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(tx, hAt(tx, tz) + .5, tz); scene.add(sp);
-          labels.push({ sp, home: homeTown && homeTown.t === t, big: city, x: tx, z: tz, lat: t.lat, lon: t.lon, name: t.name });
+          labels.push({ sp, home: homeTown && homeTown.t === t, home0: homeTown && homeTown.t === t, big: city, x: tx, z: tz, lat: t.lat, lon: t.lon, name: t.name });
         }
       });
       const glow = document.createElement('canvas'); glow.width = glow.height = 64; { const x = glow.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -315,6 +315,9 @@
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     function setFocus(o){
       fc.x = o.x; fc.z = o.z; fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null; fc3.set(o.x, hAt(o.x, o.z) + 1.5, o.z);
+      labels.forEach(l => { l.home = o.name ? l.name === o.name : l.home0; });
+      // the pin moves to the chosen town
+      const g1 = hAt(o.x, o.z); pin.scale.y = (TOP + 2 - g1) / (TOP + 2); pin.position.set(o.x, g1 + (TOP + 2 - g1) / 2, o.z); dot.position.x = o.x; dot.position.z = o.z;
       const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize(); mT = 0;
     }
     const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
@@ -457,7 +460,7 @@
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt / 1.1); show(ft); }
       tickLabels(dt); tickLightning(dt);
       glows.forEach(g => { const d2 = Math.hypot(cam.position.x - g.position.x, cam.position.z - g.position.z) + (cam.position.y - g.position.y) * 2; g.material.opacity = g.userData.op * Math.max(0, Math.min(1, (d2 - 1.5) / 4)); });
-      { const dh = Math.hypot(cam.position.x - px, cam.position.z - pz), op = Math.max(0, Math.min(1, (dh - 1) / 3)); pin.material.opacity = .7 * op; pin.visible = dot.visible = op > .02; }
+      { const dh = Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z), op = Math.max(0, Math.min(1, (dh - 1) / 3)); pin.material.opacity = .7 * op; pin.visible = dot.visible = op > .02; }
       { const hg = cam.position.y - hAt(cam.position.x, cam.position.z), nn = Math.max(.0008, Math.min(.03, hg * .08)); if (Math.abs(cam.near - nn) > nn * .2){ cam.near = nn; cam.updateProjectionMatrix(); } }
       scene.fog.far = 170 + cam.position.y * 2; scene.fog.near = 60 + cam.position.y;
       cloudMat.uniforms.fogN.value = mat.uniforms.fogN.value = scene.fog.near; cloudMat.uniforms.fogF.value = mat.uniforms.fogF.value = scene.fog.far;
