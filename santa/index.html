@@ -62,7 +62,7 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 
 <script>
 {
-const VERSION='1.4';
+const VERSION='1.5';
 const KEY='nolimits-secret-santa';
 const STORE='ss-organiser-v1';
 const $=s=>document.querySelector(s);
@@ -218,14 +218,14 @@ function renderReveal(d){
       <p class="name">${esc(d.r)}</p>${meta?`<div class="meta">${meta}</div>`:''}
       <button class="big" id="saveB" style="background:var(--gold);color:var(--deep);max-width:320px;margin:26px auto 0;display:block">Save to camera roll</button>
       <p class="shh">🤫 Keep it secret. Don’t share this link.</p></div>`;
-    $('#saveB').onclick=()=>saveImage(d,$('#saveB'));
+    const ready=makeImage(d);ready.catch(()=>{});
+    $('#saveB').onclick=()=>saveImage(ready,$('#saveB'));
   };
 }
 
 // --- save reveal card as an image (iOS share sheet → Save Image) ---
-async function saveImage(d,btn){
-  const old=btn.textContent;btn.textContent='Making image…';btn.disabled=true;
-  try{
+// made in the background as soon as the name is revealed, so the tap goes straight to the save sheet
+async function makeImage(d){
     try{await Promise.all([document.fonts.load('140px "DM Serif Display"'),document.fonts.load('600 40px "DM Sans"')])}catch(e){}
     const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
     const bg=x.createRadialGradient(W/2,0,50,W/2,H*.3,H);bg.addColorStop(0,'#b3262e');bg.addColorStop(1,'#7a1520');x.fillStyle=bg;x.fillRect(0,0,W,H);
@@ -242,7 +242,12 @@ async function saveImage(d,btn){
     if(meta){x.font='600 40px "DM Sans", sans-serif';const mw=x.measureText(meta).width+80;x.fillStyle='rgba(255,255,255,.13)';x.beginPath();x.roundRect?x.roundRect(W/2-mw/2,990,mw,90,24):x.rect(W/2-mw/2,990,mw,90);x.fill();x.fillStyle='#fff';x.fillText(meta,W/2,1036)}
     x.fillStyle='#f6dede';x.font='34px "DM Sans", sans-serif';x.fillText('Shh… keep it secret',W/2,1220);
     const blob=await new Promise(r=>c.toBlob(r,'image/png'));
-    const file=new File([blob],`secret-santa-${d.g.replace(/\W+/g,'-').toLowerCase()}.png`,{type:'image/png'});
+    return new File([blob],`secret-santa-${d.g.replace(/\W+/g,'-').toLowerCase()}.png`,{type:'image/png'});
+}
+async function saveImage(ready,btn){
+  const old=btn.textContent;btn.disabled=true;
+  try{
+    const file=await ready,blob=file;
     if(navigator.canShare&&navigator.canShare({files:[file]})){
       try{await navigator.share({files:[file]});btn.textContent='Saved ✓';btn.disabled=false;return}catch(e){if(e.name==='AbortError'){btn.textContent=old;btn.disabled=false;return}}
     }
