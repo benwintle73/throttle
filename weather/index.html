@@ -2576,7 +2576,7 @@ function buildGold(){
       <path d="M-3 ${sy - 66} L13 ${sy - 88} L29 ${sy - 66}Z" fill="var(--groof)"/>
       <rect x="12.4" y="${sy - 104}" width="1.2" height="17" fill="var(--gtrim2)"/><path class="gflag" d="M13.6 ${sy - 104} h9 l-2 3 l2 3 h-9Z" fill="var(--ggold)"/>
       <circle cx="13" cy="${sy - 52}" r="7.4" fill="var(--gtrim)"/><circle cx="13" cy="${sy - 52}" r="6.2" fill="var(--gface)"/>
-      <path d="M13 ${sy - 52} V${sy - 56.6} M13 ${sy - 52} H16.4" stroke="var(--gbrick)" stroke-width="1" stroke-linecap="round"/>
+      <g stroke="var(--gbrick)" stroke-linecap="round"><path id="gHr" d="M13 ${sy - 52} V${sy - 55.8}" stroke-width="1.3" style="transform-origin:13px ${sy - 52}px"/><path id="gMn" d="M13 ${sy - 52} V${sy - 57.4}" stroke-width=".8" style="transform-origin:13px ${sy - 52}px"/></g><circle cx="13" cy="${sy - 52}" r=".7" fill="var(--gbrick)"/>
       <path d="M8 ${sy - 24} v-10 a5 5 0 0 1 10 0 v10Z" fill="var(--gwin)" class="gwin"/>
     </g>
     <g fill="var(--gwin)" class="gwin">${swins}</g>
@@ -2626,6 +2626,13 @@ function buildGold(){
   const m = $('gmotes'); if (m && !m.children.length){ let h2 = ''; for (let i = 0; i < 22; i++) h2 += `<i style="left:${(r() * 100).toFixed(1)}%;top:${(20 + r() * 60).toFixed(1)}%;animation-delay:${(-r() * 18).toFixed(1)}s;animation-duration:${(12 + r() * 10).toFixed(1)}s;--s:${(1 + r() * 1.6).toFixed(1)}px"></i>`; m.innerHTML = h2; }
 }
 buildGold();
+// the station clock shows the real time where you're looking
+function goldClock(){
+  const hr = document.getElementById('gHr'), mn = document.getElementById('gMn'); if (!hr || !mn) return;
+  const t = placeNow(lastData), m = t.getUTCMinutes() + t.getUTCSeconds() / 60, h = (t.getUTCHours() % 12) + m / 60;
+  hr.style.transform = `rotate(${h * 30}deg)`; mn.style.transform = `rotate(${m * 6}deg)`;
+}
+setInterval(() => { if (theme === 'gold' && !document.hidden) goldClock(); }, 15000);
 // K-Street theme: a lively street with pastel shopfronts and neon signs, a busking dance crew on a little stage,
 // fans waving light sticks, a giant screen and string lights (original artwork, generic signs)
 function buildKStreet(){
@@ -3193,6 +3200,7 @@ function updateSky(){
     set('--gwin', mix(mix('#3A302A', '#4A4038', gild), '#FFC764', Math.min(1, night * 1.2 + twilight * .3))); set('--glamp', night > .35 ? '#FFD27A' : mix('#2E2A24', '#6A5A40', twilight));
     set('--earth', mix(tone('#B99D6C'), '#15161C', night * .85)); set('--earth2', mix(tone('#6E5A3C'), '#0C0D11', night * .9)); set('--bird', mix('#2E2A24', '#C8B89A', night * .6));
     document.body.classList.toggle('gold-night', night > .45);
+    goldClock();
     document.body.classList.toggle('gold-sunny', !wet && !mist && night < .4 && cloud < .5);
     document.body.classList.toggle('gold-wet', !!wet); document.body.classList.toggle('gold-mist', mist >= .5);
   }
@@ -5129,7 +5137,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.36', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.37', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
