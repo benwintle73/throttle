@@ -311,24 +311,35 @@
     }
     let townName = 'Your town';
     // only a few names at once: your own town stays, the nearest others take turns fading in and out
-    let lblT = 1, lblI = 0, lblSet = new Set(); const tmpV = new THREE.Vector3(), frus = new THREE.Frustum(), pm = new THREE.Matrix4();
+    let lblT = 1, lblClock = 0; const tmpV = new THREE.Vector3(), frus = new THREE.Frustum(), pm = new THREE.Matrix4();
+    // up to 6 names at once, never overlapping; each stays about 3 s then fades so the next can take its turn
+    const lblOn = new Map();   // label -> time it fades out
     function tickLabels(dt){
       if (!labels.length) return;
-      lblT += dt;
-      if (lblT > .25){ lblT = 0;   // pick which names fit on screen without overlapping: your town first, then cities, then the nearest
+      lblT += dt; lblClock += dt;
+      if (lblT > .2){ lblT = 0;
         pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frus.setFromProjectionMatrix(pm);
-        const W2 = el.clientWidth, H2 = el.clientHeight, boxes = [], want = new Set(), need = [];
-        const cand = labels.filter(l => frus.containsPoint(l.sp.position)).map(l => ({ l, d: l.sp.position.distanceTo(cam.position) }))
-          .filter(o => o.l.home || o.d < (o.l.small ? 14 : o.l.big ? 160 : 90))
-          .sort((a3, b3) => (b3.l.home - a3.l.home) || (a3.d - (a3.l.big ? 30 : 0) - (a3.l.small ? -6 : 0)) - (b3.d - (b3.l.big ? 30 : 0) - (b3.l.small ? -6 : 0)));
-        for (const { l } of cand){ if (want.size >= 14) break;
-          tmpV.copy(l.sp.position).project(cam); const cx = (tmpV.x + 1) / 2 * W2, cy = (1 - tmpV.y) / 2 * H2, hp = l.sp.scale.y * H2 * .5 + 4, wp = hp * l.sp.scale.x / l.sp.scale.y;
-          const bx = [cx - wp / 2, cy - hp, cx + wp / 2, cy];
-          if (!l.home && boxes.some(q => bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1])) continue;
-          boxes.push(bx); want.add(l); if (l.hi == null && !l.req) need.push(l); }
-        lblSet = want; if (need.length) addTemps(need);
+        const W2 = el.clientWidth, H2 = el.clientHeight;
+        const box = l => { tmpV.copy(l.sp.position).project(cam); const cx = (tmpV.x + 1) / 2 * W2, cy = (1 - tmpV.y) / 2 * H2, hp = l.sp.scale.y * H2 * .5 + 6, wp = hp * l.sp.scale.x / l.sp.scale.y + 8; return [cx - wp / 2, cy - hp, cx + wp / 2, cy]; };
+        const hit = (p2, q) => p2[0] < q[2] && p2[2] > q[0] && p2[1] < q[3] && p2[3] > q[1];
+        const ok = l => frus.containsPoint(l.sp.position) && (l.home || l.sp.position.distanceTo(cam.position) < (l.small ? 14 : l.big ? 160 : 90));
+        // drop names whose turn is over or that left the view; your town stays
+        for (const [l, until] of lblOn){ if (!l.home && until === Infinity) lblOn.set(l, lblClock + 3); else if (!ok(l) || (!l.home && lblClock > until)) lblOn.delete(l); }
+        labels.forEach(l => { if (l.home && ok(l) && !lblOn.has(l)) lblOn.set(l, Infinity); });
+        // anything now overlapping (camera moved): the later one gives way
+        const kept = []; for (const [l] of lblOn){ const bx = box(l); if (!l.home && kept.some(q => hit(bx, q))) lblOn.delete(l); else kept.push(bx); }
+        // still-fading names count as taken space so nothing lands on top of them
+        labels.forEach(l => { if (!lblOn.has(l) && l.sp.material.opacity > .08 && frus.containsPoint(l.sp.position)) kept.push(box(l)); });
+        if (lblOn.size < 6){
+          const cand = labels.filter(l => !lblOn.has(l) && l.sp.material.opacity < .05 && ok(l)).sort((a3, b3) => (a3.seen || 0) - (b3.seen || 0) || (b3.big - a3.big));
+          const need = [];
+          for (const l of cand){ if (lblOn.size >= 6) break; const bx = box(l); if (kept.some(q => hit(bx, q))) continue;
+            kept.push(bx); lblOn.set(l, lblClock + 3 + lblOn.size * .45); l.seen = lblClock; if (l.hi == null && !l.req) need.push(l);
+            if (lblOn.size >= 6 || cand.length > 6) break; }   // one new name per tick, so they come in one after another
+          if (need.length) addTemps(need);
+        }
       }
-      labels.forEach(l => { const want2 = l.home || lblSet.has(l) ? 1 : 0, m = l.sp.material; m.opacity += (want2 - m.opacity) * Math.min(1, dt * 4); l.sp.visible = m.opacity > .02; });
+      labels.forEach(l => { const want2 = lblOn.has(l) ? 1 : 0, m = l.sp.material; m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3.5); l.sp.visible = m.opacity > .02; });
     }
 
     // ---- the rain field: each radar picture becomes a soft texture; between pictures the rain is slid along
@@ -427,12 +438,13 @@
     const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     const sv = { on: false, yaw: 0, pitch: .15, x: 0, z: 0 };
+    let orbA = null; const orbFromCam = () => { if (cam) orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x); };
     function setFocus(o){ sv.on = false;
       fc.x = o.x; fc.z = o.z; fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null; fc3.set(o.x, hAt(o.x, o.z) + 1.5, o.z);
       labels.forEach(l => { l.home = o.name ? l.name === o.name : l.home0; });
       // the pin moves to the chosen town
       const g1 = hAt(o.x, o.z); pin.scale.y = (TOP + 2 - g1) / (TOP + 2); pin.position.set(o.x, g1 + (TOP + 2 - g1) / 2, o.z); dot.position.x = o.x; dot.position.z = o.z;
-      const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize(); mT = 0;
+      const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize(); mT = 0; orbFromCam();
     }
     const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
     const kmU = km, mU = 1 / (1000 * kmU);       // scene units per metre across the ground
@@ -471,7 +483,7 @@
     }
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
     const MODES = {
-      orbit:  t => { const a = t * .12 + Math.atan2(dir.z, dir.x) + Math.PI; return [new THREE.Vector3(fc.x + Math.cos(a) * 30, 14, fc.z + Math.sin(a) * 30), fc3]; },
+      orbit:  t => { const a = orbA; return [new THREE.Vector3(fc.x + Math.cos(a) * 30, 14, fc.z + Math.sin(a) * 30), fc3]; },
       through:t => { const c = rainC(), u = ((t * 5) % 140) - 70, p = new THREE.Vector3(c.x - dir.z * u, 0, c.z + dir.x * u); p.y = Math.max(3.6, hAt(p.x, p.z) + 1.5); return [p, p.clone().add(new THREE.Vector3(-dir.z * 12, -.6, dir.x * 12))]; },
       rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(fc.x - dir.x * (6 + 44 * e), 1.6 + 40 * e, fc.z - dir.z * (6 + 44 * e)), fc3]; },
       top:    t => { const a = t * .06, c = rainC(), mx = (fc.x + c.x) / 2, mz = (fc.z + c.z) / 2; return [new THREE.Vector3(mx + Math.sin(a) * 6, 95, mz + Math.cos(a) * 6), new THREE.Vector3(mx, 0, mz)]; },
@@ -485,7 +497,7 @@
     };
     let mode = 'orbit', mT = 0;
     const look = new THREE.Vector3(), want = new THREE.Vector3();
-    { const [p0, l0] = MODES.orbit(0); cam.position.copy(p0); look.copy(l0); cam.lookAt(look); }
+    { orbA = Math.atan2(dir.z, dir.x) + Math.PI; const [p0, l0] = MODES.orbit(0); cam.position.copy(p0); look.copy(l0); cam.lookAt(look); }
     const chips = document.getElementById('r3Modes');
     // map mode (any touch): one finger drags the map, pinch zooms, two fingers twist to turn and slide up/down to tilt
     const tgt = new THREE.Vector3(); let dist = 30, heading = 0, tiltA = .6;
@@ -503,6 +515,7 @@
       if (m === 'stand') sv.on = false;
       const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to move · pinch to zoom · two fingers to turn and tilt · tap a town name to centre on it';
       if (m === 'map' && mode !== 'map') toMap();
+      if (m === 'orbit' && mode !== 'orbit') orbFromCam();
       mode = m; mT = 0;
       chips.style.display = m === 'map' ? 'flex' : 'none';
     }
@@ -567,7 +580,7 @@
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
       if (mode === 'map') mapCam(dt);
       else {
-        mT += dt; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
+        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; orbA += dt * .12; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt / 1.1); show(ft); }
