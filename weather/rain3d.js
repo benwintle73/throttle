@@ -31,7 +31,7 @@
   // ground: OpenStreetMap tiles stitched under the radar area, darkened so the rain stands out
   async function groundTexture(b, km, ring, aerial){
     const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
-    x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S);
+    if (aerial !== 'photo'){ x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S); }
     const [[s, w], [n, e]] = b, z = km >= 2048 ? 6 : km >= 1024 ? 7 : km >= 512 ? 8 : km >= 256 ? 9 : km >= 10 ? 10 : 15;
     const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
     const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = [];
@@ -41,12 +41,18 @@
       (async () => {
         // aerial photos everywhere (Esri World Imagery) with major roads on top; the plain map if a photo is missing
         const air = aerial !== false ? await get(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`) : null;
-        if (air){ x.drawImage(air, ...at); if (z >= 8){ const rd = await get(`https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/${z}/${Y}/${X}`); if (rd) x.drawImage(rd, ...at); } }
+        if (air){ x.drawImage(air, ...at); if (z >= 8 && aerial !== 'photo'){ const rd = await get(`https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/${z}/${Y}/${X}`); if (rd) x.drawImage(rd, ...at); } }
         else { const im = await get(`https://tile.openstreetmap.org/${z}/${X}/${Y}.png`); if (im) try { x.drawImage(im, ...at); } catch {} }
         ok();
       })();
     }));
     await Promise.all(jobs);
+    if (aerial === 'photo'){
+      // close-up photo: soft round edge so it melts into the ground around it
+      const g = x.createRadialGradient(S / 2, S / 2, S * .3, S / 2, S / 2, S * .5); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, S, S); x.globalCompositeOperation = 'source-over';
+      return c;
+    }
     x.fillStyle = 'rgba(10,16,28,.12)'; x.fillRect(0, 0, S, S);
     if (ring){ x.fillStyle = 'rgba(6,10,20,.45)'; x.beginPath(); x.rect(0, 0, S, S); x.arc(S / 2, S / 2, S * ring, 0, Math.PI * 2); x.fill('evenodd'); }
     return c;
@@ -341,39 +347,16 @@
       const b2 = [[at.lat - dLat, at.lon - dLon], [at.lat + dLat, at.lon + dLon]];
       const toX = lon => (lon - w) / (e - w) * G - half, toZ = lat => (n - lat) / (n - s) * G - half;
       try {
-      // photos first (quick); buildings follow when OpenStreetMap answers (slower for big towns, so a smaller area there)
-      const bigTown = labels.some(l => l.big && l.name === nm), RB = bigTown ? 1500 : R;
-      const bP = overpass(`[out:json][timeout:40];way[building](around:${RB},${at.lat},${at.lon});out geom;`);
-      const photo = await groundTexture(b2, 3, 0, true);
+      const photo = await groundTexture(b2, 3, 0, 'photo');
       if (!st) return;
-      // photo patch following the ground
       const x0 = toX(b2[0][1]), x1 = toX(b2[1][1]), z0 = toZ(b2[1][0]), z1 = toZ(b2[0][0]);
-      const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 24, 24), pp = pg.attributes.position;
+      const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 32, 32), pp = pg.attributes.position;
       for (let i = 0; i < pp.count; i++){ const lx = pp.getX(i) + (x0 + x1) / 2, lz = -pp.getY(i) + (z0 + z1) / 2; pp.setZ(i, hAt(lx, lz) + .0015); }
       pg.computeVertexNormals();
       const ptex = new THREE.CanvasTexture(photo); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 8;
-      const patch = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: ptex })); patch.rotation.x = -Math.PI / 2; patch.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); scene.add(patch);
-      note.textContent = `${nm}: photos loaded, fetching buildings…`;
-      const bjson = await bP; if (!st) return;
-      // buildings: footprints raised to their real height (levels x 3 m, or 4 m for a house), stretched x3 like the hills
-      const pos2 = [], nor = []; let count = 0;
-      ((bjson && bjson.elements) || []).forEach(el => {
-        const g2 = el.geometry; if (!g2 || g2.length < 4) return;
-        const tg = el.tags || {}, hm = parseFloat(tg.height) || (parseFloat(tg['building:levels']) || (/(house|residential|detached|shed|garage|bungalow)/.test(tg.building) ? 1 : 1.3)) * 3.2;
-        const pts3 = g2.slice(0, -1).map(q => new THREE.Vector2(toX(q.lon), toZ(q.lat)));
-        if (THREE.ShapeUtils.isClockWise(pts3)) pts3.reverse();
-        const cx2 = pts3.reduce((a5, q) => a5 + q.x, 0) / pts3.length, cz2 = pts3.reduce((a5, q) => a5 + q.y, 0) / pts3.length;
-        const base = hAt(cx2, cz2), top = base + hm * mU * 3;
-        ShapeTri(pts3).forEach(([i0, i1, i2]) => { for (const k of [i0, i2, i1]){ pos2.push(pts3[k].x, top, pts3[k].y); nor.push(0, 1, 0); } });
-        for (let i = 0; i < pts3.length; i++){ const a6 = pts3[i], b6 = pts3[(i + 1) % pts3.length], nx = b6.y - a6.y, nz = -(b6.x - a6.x), L = Math.hypot(nx, nz) || 1;
-          for (const [x, y, z] of [[a6.x, base, a6.y], [b6.x, base, b6.y], [b6.x, top, b6.y], [a6.x, base, a6.y], [b6.x, top, b6.y], [a6.x, top, a6.y]]){ pos2.push(x, y, z); nor.push(nx / L, 0, nz / L); } }
-        count++;
-      });
-      if (pos2.length){
-        const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos2, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-        scene.add(new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ color: 0xEDE6DA })));
-      }
-      note.textContent = count ? `${nm}: ${count.toLocaleString()} buildings from OpenStreetMap` : bjson ? `${nm}: photos loaded (no buildings mapped here)` : `${nm}: photos loaded · building server busy, try again later`;
+      const patch = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: ptex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      patch.rotation.x = -Math.PI / 2; patch.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); patch.renderOrder = 1; scene.add(patch);
+      note.textContent = `${nm}: close-up photos loaded`;
       } catch (err) { note.textContent = `${nm} close-up didn’t load. Zoom out and back in to try again.`; closeUp.done.delete(key); }
       finally { closeUp.busy--; }
       setTimeout(() => { note.style.display = 'none'; }, 3500);
@@ -453,7 +436,7 @@
     sl.oninput = () => { playing = false; document.getElementById('r3Play').textContent = '▶'; ft = +sl.value; show(ft); };
     document.getElementById('r3Play').onclick = () => { playing = !playing; document.getElementById('r3Play').textContent = playing ? '❚❚' : '▶'; };
     document.getElementById('r3Play').textContent = '❚❚';
-    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Imagery © Esri, Maxar, Earthstar Geographics · Roads © Esri · Places and buildings © OpenStreetMap contributors · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
+    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Imagery © Esri, Maxar, Earthstar Geographics · Roads © Esri · Places © OpenStreetMap contributors · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
     show(ft);
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
