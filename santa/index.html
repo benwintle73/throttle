@@ -210,8 +210,40 @@ function renderReveal(d){
   $('#gift').onclick=()=>{
     $('#box').innerHTML=`<div class="pop"><p class="sub" style="margin:28px 0 0">You’re buying a gift for</p>
       <p class="name">${esc(d.r)}</p>${meta?`<div class="meta">${meta}</div>`:''}
+      <button class="big" id="saveB" style="background:var(--gold);color:var(--deep);max-width:320px;margin:26px auto 0;display:block">Save to camera roll</button>
       <p class="shh">🤫 Keep it secret. Don’t share this link.</p></div>`;
+    $('#saveB').onclick=()=>saveImage(d,$('#saveB'));
   };
+}
+
+// --- save reveal card as an image (iOS share sheet → Save Image) ---
+async function saveImage(d,btn){
+  const old=btn.textContent;btn.textContent='Making image…';btn.disabled=true;
+  try{
+    try{await Promise.all([document.fonts.load('140px "DM Serif Display"'),document.fonts.load('600 40px "DM Sans"')])}catch(e){}
+    const W=1080,H=1350,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    const bg=x.createRadialGradient(W/2,0,50,W/2,H*.3,H);bg.addColorStop(0,'#b3262e');bg.addColorStop(1,'#7a1520');x.fillStyle=bg;x.fillRect(0,0,W,H);
+    x.textAlign='center';x.textBaseline='middle';
+    const fit=(t,font,size,max)=>{let s=size;do{x.font=font.replace('S',s)}while(x.measureText(t).width>max&&(s-=4)>20);};
+    const img=new Image();img.src='data:image/svg+xml,'+encodeURIComponent(GIFT.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" '));
+    await new Promise(r=>{img.onload=r;img.onerror=r});
+    try{x.drawImage(img,W/2-130,150,260,260)}catch(e){}
+    x.fillStyle='#fff';fit(`Hi ${d.g}`,'Spx "DM Serif Display", Georgia, serif',72,W-140);x.fillText(`Hi ${d.g}`,W/2,500);
+    x.fillStyle='#f6dede';x.font='40px "DM Sans", sans-serif';x.fillText(d.e||'Secret Santa',W/2,575);
+    x.font='44px "DM Sans", sans-serif';x.fillText('You’re buying a gift for',W/2,720);
+    x.fillStyle='#f2c14e';fit(d.r,'Spx "DM Serif Display", Georgia, serif',170,W-120);x.fillText(d.r,W/2,860);
+    const meta=[d.b?`Budget: ${money(d.b)}`:'',d.d?`Swap: ${fmtDate(d.d)}`:''].filter(Boolean).join('  ·  ');
+    if(meta){x.font='600 40px "DM Sans", sans-serif';const mw=x.measureText(meta).width+80;x.fillStyle='rgba(255,255,255,.13)';x.beginPath();x.roundRect?x.roundRect(W/2-mw/2,990,mw,90,24):x.rect(W/2-mw/2,990,mw,90);x.fill();x.fillStyle='#fff';x.fillText(meta,W/2,1036)}
+    x.fillStyle='#f6dede';x.font='34px "DM Sans", sans-serif';x.fillText('Shh… keep it secret',W/2,1220);
+    const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+    const file=new File([blob],`secret-santa-${d.g.replace(/\W+/g,'-').toLowerCase()}.png`,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{await navigator.share({files:[file]});btn.textContent='Saved ✓';btn.disabled=false;return}catch(e){if(e.name==='AbortError'){btn.textContent=old;btn.disabled=false;return}}
+    }
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);btn.textContent='Downloaded ✓';
+  }catch(e){btn.textContent='Couldn’t save — screenshot instead'}
+  btn.disabled=false;
 }
 
 function route(){
