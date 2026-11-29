@@ -29,19 +29,27 @@
     return g;
   }
   // ground: OpenStreetMap tiles stitched under the radar area, darkened so the rain stands out
-  async function groundTexture(b, km){
+  async function groundTexture(b, km, ring, aerial){
     const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
     x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S);
     const [[s, w], [n, e]] = b, z = km >= 2048 ? 6 : km >= 1024 ? 7 : km >= 512 ? 8 : km >= 256 ? 9 : 10;
     const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
     const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = [];
     for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push(new Promise(ok => {
-      const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { try { x.drawImage(im, (X - x0) / (x1 - x0) * S, (Y - y0) / (y1 - y0) * S, S / (x1 - x0) + 1, S / (y1 - y0) + 1); } catch {} ok(); };
-      im.onerror = ok; im.src = `https://tile.openstreetmap.org/${z}/${X}/${Y}.png`;
+      const at = [(X - x0) / (x1 - x0) * S, (Y - y0) / (y1 - y0) * S, S / (x1 - x0) + 1, S / (y1 - y0) + 1];
+      const get = src => new Promise(r2 => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => r2(im); im.onerror = () => r2(null); im.src = src; });
+      const vic = (layer) => `https://base.maps.vic.gov.au/service?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=default&FORMAT=image/png&TILEMATRIXSET=EPSG:3857:256&TILEMATRIX=${String(z).padStart(2, '0')}&TILEROW=${Y}&TILECOL=${X}`;
+      (async () => {
+        // inside Victoria: aerial photos with Victoria's roads and labels on top; elsewhere: the OpenStreetMap map
+        const air = aerial ? await get(vic('AERIAL_WM_256')) : null;
+        if (air){ x.drawImage(air, ...at); const ov = await get(vic('CARTO_OVERLAY_WM_256')); if (ov) x.drawImage(ov, ...at); }
+        else { const im = await get(`https://tile.openstreetmap.org/${z}/${X}/${Y}.png`); if (im) try { x.drawImage(im, ...at); } catch {} }
+        ok();
+      })();
     }));
     await Promise.all(jobs);
-    x.fillStyle = 'rgba(10,16,28,.38)'; x.fillRect(0, 0, S, S);
+    x.fillStyle = aerial ? 'rgba(10,16,28,.12)' : 'rgba(10,16,28,.38)'; x.fillRect(0, 0, S, S);
+    if (ring){ x.fillStyle = 'rgba(6,10,20,.45)'; x.beginPath(); x.rect(0, 0, S, S); x.arc(S / 2, S / 2, S * ring, 0, Math.PI * 2); x.fill('evenodd'); }
     return c;
   }
 
@@ -76,7 +84,7 @@
       return (j.elements || []).filter(t => t.tags && t.tags.name).map(t => ({ name: t.tags.name, lat: t.lat, lon: t.lon, kind: t.tags.place, pop: +(t.tags.population || 0) }));
     } catch { return []; }
   }
-  const cache = new Map();
+  const cache = new Map();   // key includes v3 so older cached maps without the dimming aren't reused
   function progress(pct, step){
     const bar = document.getElementById('r3Bar'), p = document.getElementById('r3Pct'), st2 = document.getElementById('r3Step');
     if (bar) bar.style.width = Math.round(pct) + '%'; if (p) p.textContent = Math.round(pct) + '%'; if (st2 && step) st2.textContent = step;
@@ -85,8 +93,8 @@
     const page = document.getElementById('r3Page'); page.classList.add('open');
     const msg = document.getElementById('r3Msg'); msg.style.display = ''; document.getElementById('r3Err').textContent = '';
     close(true);
-    const frames = bom.frames.slice(-10), base = bom.base + '/functions/v1/weather-radar?img=', key = bom.id + frames[frames.length - 1].name;
-    let done = 0, got = 0; const left = new Set(['3D engine', 'radar', 'map', 'hills']);
+    const frames = bom.frames.slice(-10), base = bom.base + '/functions/v1/weather-radar?img=', key = 'v4' + bom.id + frames[frames.length - 1].name;
+    let done = 0, got = 0; const left = new Set(['3D engine', 'radar', 'aerial photos', 'hills']);
     const label = () => left.size ? 'Loading ' + [...left].map(k => k === 'radar' ? `radar pictures ${got}/${frames.length}` : k).join(', ') : 'Almost there…';
     const bump = (w, k) => { done += w; if (k) left.delete(k); progress(Math.min(99, done), label()); };
     progress(0, label());
@@ -98,8 +106,8 @@
         const [ , grids, tex, outerTex, elev] = await Promise.all([
           threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
           Promise.all(frames.map(f => frameGrid(base + f.name + '&v=2').then(g => { got++; bump(50 / frames.length, got === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
-          groundTexture(bom.bounds, bom.km).then(t => { bump(14, 'map'); return t; }),
-          (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4); })().then(t => { bump(6); return t; }),
+          groundTexture(bom.bounds, bom.km, .5, true).then(t => { bump(14, 'aerial photos'); return t; }),
+          (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6); })().then(t => { bump(6); return t; }),
           elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
         ]);
         data = { grids, tex, outerTex, elev, places: null };
@@ -148,8 +156,6 @@
     // radar coverage: the ring is where this radar's picture ends; beyond it the rain shown is unknown
     { const pts2 = []; for (let i = 0; i <= 256; i++){ const a3 = i / 256 * Math.PI * 2, x = Math.cos(a3) * (half - .5), z = Math.sin(a3) * (half - .5); pts2.push(new THREE.Vector3(x, hAt(x, z) + .25, z)); }
       const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2, true), 256, .14, 6, true), new THREE.MeshBasicMaterial({ color: 0x7FD4FF, transparent: true, opacity: .9 })); scene.add(ring);
-      const band = new THREE.Mesh(new THREE.RingGeometry(half - .5, half * 1.5, 128, 1), new THREE.MeshBasicMaterial({ color: 0x0A1020, transparent: true, opacity: .45, depthWrite: false }));
-      band.rotation.x = -Math.PI / 2; band.position.y = .3; scene.add(band);
       const c = document.createElement('canvas'), x = c.getContext('2d'), txt = `Edge of ${bom.name} radar · ${bom.km} km out`; x.font = '600 30px -apple-system,system-ui,sans-serif';
       const tw = Math.ceil(x.measureText(txt).width) + 26; c.width = tw; c.height = 48; x.font = '600 30px -apple-system,system-ui,sans-serif';
       x.fillStyle = 'rgba(20,60,90,.75)'; x.beginPath(); x.roundRect(0, 0, tw, 48, 24); x.fill(); x.fillStyle = '#BFE9FF'; x.textBaseline = 'middle'; x.fillText(txt, 13, 25);
@@ -236,15 +242,16 @@
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
     const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1));
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { ...fieldU, puff: { value: puffT }, scale: { value: 1 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
-      vertexShader: FIELD + `attribute float rnd; uniform float scale; varying float vI; varying float vD; varying float vR;
+      uniforms: { ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      vertexShader: FIELD + `attribute float rnd; uniform float scale; uniform vec3 flP; uniform float flA; varying float vI; varying float vD; varying float vR; varying float vF;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd; vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
+          vec3 dd = position - flP; vF = flA * exp(-dot(dd.xz, dd.xz) / 40.0);
           gl_PointSize = I < .03 ? 0.0 : min(900.0, (2.2 + I * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
-      fragmentShader: `uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR;
+      fragmentShader: `uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF;
         void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
           float a = texture2D(puff, uv).a * smoothstep(.03, .18, vI); if (a < .01) discard;
-          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)) * (.85 + .15 * (1.0 - gl_PointCoord.y));
+          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)) * (.85 + .15 * (1.0 - gl_PointCoord.y)); col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
           float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0); gl_FragColor = vec4(mix(col, fogC, f), a * 1.25 * (1.0 - f)); }` });
     const clouds = new THREE.Points(cGeo, cloudMat); clouds.frustumCulled = false; clouds.renderOrder = 2; scene.add(clouds);
 
@@ -268,6 +275,16 @@
     // share the field uniforms between clouds and rain
     ['texA','texB','mixF','shA','shB'].forEach(k => mat.uniforms[k] = cloudMat.uniforms[k]);
 
+    // thunderstorm-strength cells (about 20 mm/h or heavier) in each picture: where flashes can happen
+    const strong = grids.map(g => { const a4 = []; g.forEach((l, i) => { if (l >= 9) a4.push(i); }); return a4; });
+    let flNext = 1, flT = -1; const flPos = new THREE.Vector3();
+    function tickLightning(dt){
+      const U = cloudMat.uniforms, list = strong[Math.min(Math.round(ft), strong.length - 1)];
+      if (flT >= 0){ flT += dt; const t2 = flT; U.flA.value = t2 < .08 ? 1 : t2 < .16 ? .25 : t2 < .26 ? .9 : Math.max(0, .9 - (t2 - .26) * 5); if (t2 > .5){ flT = -1; U.flA.value = 0; } return; }
+      flNext -= dt; if (flNext > 0 || !list || !list.length) return;
+      const i = list[Math.floor(Math.random() * list.length)]; flPos.set(i % G - half + Math.random(), TOP + 1, Math.floor(i / G) - half + Math.random());
+      U.flP.value.copy(flPos); flT = 0; flNext = .8 + Math.random() * (list.length > 40 ? 2 : 5);
+    }
     const cents = grids.map(g => { let x = 0, z = 0, w = 0; g.forEach((l, i) => { if (l){ const q2 = l * l; x += (i % G - half + .5) * q2; z += (Math.floor(i / G) - half + .5) * q2; w += q2; } }); return w ? new THREE.Vector3(x / w, 0, z / w) : null; });
     const centAt = ft => { const k = Math.floor(ft), f = ft - k, a = cents[k], b = cents[Math.min(k + 1, cents.length - 1)] || a; return a && b ? a.clone().lerp(b, f) : (a || b); };
     let lastLabel = '';
@@ -302,11 +319,12 @@
     const pad = document.getElementById('r3Pad'), chips = document.getElementById('r3Modes');
     // Fly myself: one joystick (up = forward, down = back, sideways = turn) and a height slider; the camera tilts itself
     const stick = document.getElementById('r3Stick'), knob = stick.querySelector('i'), alt = document.getElementById('r3Alt'), altK = alt.querySelector('i');
-    let sx = 0, sy = 0, altV = .3, altCur = 0;
+    let sx = 0, sy = 0, altV = .3, altCur = 0, tilt = 0;
     const altOf = v => .35 + v * v * 55;
     const setAlt = v => { altV = Math.max(0, Math.min(1, v)); altK.style.bottom = `calc(${altV * 100}% - ${altV * 44}px)`; };
     function setMode(m){
       if (m === 'free' && mode !== 'free'){ const d = look.clone().sub(cam.position); yaw = Math.atan2(-d.x, -d.z); altCur = cam.position.y; setAlt(Math.sqrt(Math.max(0, (cam.position.y - hAt(cam.position.x, cam.position.z) - .35) / 55))); }
+      if (m === 'free') tilt = 0;
       mode = m; mT = 0; pad.style.display = m === 'free' ? '' : 'none';
       chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     }
@@ -326,13 +344,19 @@
     const pts = new Map(); let pinch = 0;
     el.addEventListener('pointerdown', ev => { if (mode !== 'free') setMode('free'); el.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); });
     el.addEventListener('pointermove', ev => {
-      if (!pts.has(ev.pointerId)) return; const [ox] = pts.get(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
-      if (pts.size === 1) yaw -= (ev.clientX - ox) * .006;
-      else if (pts.size === 2){ const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) moveBy((dd - pinch) * .15); pinch = dd; }
+      if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (pts.size === 1){ yaw -= (ev.clientX - ox) * .006; tilt = Math.max(-1.2, Math.min(.6, tilt - (ev.clientY - oy) * .006)); }
+      else if (pts.size === 2){ const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomBy((dd - pinch) * .12); pinch = dd; }
     });
     const up = ev => { pts.delete(ev.pointerId); pinch = 0; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode !== 'free') setMode('free'); moveBy(-ev.deltaY * .03); }, { passive: false });
+    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode !== 'free') setMode('free'); zoomBy(-ev.deltaY * .03); }, { passive: false });
+    // zoom: move along where the camera is looking, so pinching in while looking down drops toward the ground
+    function zoomBy(d){
+      const f = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), step = d * (.4 + (cam.position.y - hAt(cam.position.x, cam.position.z)) * .05);
+      cam.position.addScaledVector(f, step); clampPos(cam.position); altCur = cam.position.y;
+      setAlt(Math.sqrt(Math.max(0, (cam.position.y - hAt(cam.position.x, cam.position.z) - .35) / 55)));
+    }
     function moveBy(d){ cam.position.x += -Math.sin(yaw) * d; cam.position.z += -Math.cos(yaw) * d; }
 
     let ft = frames.length - 1, playing = true, hold2 = 1.5, raf = 0, last = performance.now();
@@ -341,7 +365,7 @@
     document.getElementById('r3Play').onclick = () => { playing = !playing; document.getElementById('r3Play').textContent = playing ? '❚❚' : '▶'; };
     document.getElementById('r3Play').textContent = '❚❚';
     document.getElementById('r3Home').onclick = () => setMode('orbit');
-    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Map © OpenStreetMap contributors · Heights exaggerated · about ${Math.round(km)} km per square on the radar`;
+    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Aerial imagery and map © State of Victoria (Department of Transport and Planning), CC BY 4.0 · Map © OpenStreetMap contributors · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
     show(ft);
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -350,7 +374,7 @@
         const speed = 2 + altV * altV * 34; yaw -= sx * dt * 1.4; if (Math.abs(sy) > .08) moveBy(-sy * dt * speed);
         const ground2 = hAt(cam.position.x, cam.position.z); altCur += (ground2 + altOf(altV) - altCur) * Math.min(1, dt * 3); cam.position.y = altCur;
         clampPos(cam.position); altCur = cam.position.y;
-        const pitchWant = -.12 - altV * .75; pitch += (pitchWant - pitch) * Math.min(1, dt * 3);
+        const pitchWant = Math.max(-1.5, -.12 - altV * .75 + tilt); pitch += (pitchWant - pitch) * Math.min(1, dt * 3);
         cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch);
         look.copy(cam.position).add(new THREE.Vector3(0, 0, -10).applyQuaternion(cam.quaternion));
       } else {
@@ -358,7 +382,7 @@
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt / 1.1); show(ft); }
-      tickLabels(dt);
+      tickLabels(dt); tickLightning(dt);
       scene.fog.far = 170 + cam.position.y * 2; scene.fog.near = 60 + cam.position.y;
       cloudMat.uniforms.fogN.value = mat.uniforms.fogN.value = scene.fog.near; cloudMat.uniforms.fogF.value = mat.uniforms.fogF.value = scene.fog.far;
       cloudMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
