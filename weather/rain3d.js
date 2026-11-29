@@ -585,7 +585,7 @@
       if (Math.hypot(nx - fc.x, nz - fc.z) < 1.2){ sv.x = nx; sv.z = nz; } }
     function setMode(m){
       if (m === 'stand') sv.on = false;
-      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to spin · tap a town to fly there · tap a storm to track it';
+      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to spin · tap a town to fly there · tap a storm to track it · tap the compass to point your phone';
       if (m === 'map' && mode !== 'map') toMap();
       if (m === 'orbit' && mode !== 'orbit') orbFromCam();
       mode = m; mT = 0;
@@ -610,6 +610,7 @@
     el.addEventListener('pointermove', ev => {
       if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId);
       if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) < 8) return;   // still a tap
+      if (live.on){ setLive(false); }
       if (mode === 'orbit'){   // in orbit you steer the orbit itself: drag to spin it (flick to set its speed), up/down to rise or drop, pinch to zoom
         downAt = null; lastMove = performance.now(); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
         const g = orb.follow ? 0 : hAt(orb.x, orb.z);
@@ -687,7 +688,8 @@
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
         if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
-      if (mode === 'map') mapCam(dt);
+      if (live.on) liveCam(dt);
+      else if (mode === 'map') mapCam(dt);
       else {
         mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size){ orb.spin += ((orb.spinT ?? .12) - orb.spin) * Math.min(1, dt * 1.5); orbA += dt * orb.spin; }   // speed changes ease in, never a sudden whirl
         if (orb.follow && !pts.size){ const ke = 1 - Math.exp(-dt * .9); orb.R += (orb.tR - orb.R) * ke; orb.Y += (orb.tY - orb.Y) * ke; }
@@ -721,6 +723,36 @@
     function fadeSky(to, secs, wait = 0){ visGo.to = to; visGo.rate = 1 / Math.max(.1, secs); visGo.wait = wait; }
     function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 24; orb.Y = 22; orb.spin = 0; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
 
+    // ===== point-the-phone view: stand at the pinned town and look wherever the phone is pointing (gyro + compass)
+    const live = { on: false, q: new THREE.Quaternion(), have: false, off: null, fov0: 60 };
+    const zee = new THREE.Vector3(0, 0, 1), euler = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(-Math.sqrt(.5), 0, 0, Math.sqrt(.5));
+    function onOrient(e){
+      if (e.alpha == null) return; const r = Math.PI / 180, orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * r;
+      euler.set(e.beta * r, e.alpha * r, -e.gamma * r, 'YXZ'); const q = new THREE.Quaternion().setFromEuler(euler).multiply(q1).multiply(q0.setFromAxisAngle(zee, -orient));
+      // iPhones give a true compass heading separately; turn the view so it lines up with real north
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q), camHd = Math.atan2(fwd.x, -fwd.z);
+      let trueHd = null; if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) trueHd = e.webkitCompassHeading * r; else if (e.absolute) trueHd = camHd;
+      if (trueHd != null && Math.abs(fwd.y) < .93){ const d = Math.atan2(Math.sin(trueHd - camHd), Math.cos(trueHd - camHd)); live.off = live.off == null ? d : live.off + Math.atan2(Math.sin(d - live.off), Math.cos(d - live.off)) * .08; }
+      if (live.off != null) q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -live.off));
+      live.q.copy(q); live.have = true;
+    }
+    function liveCam(dt){
+      const g = hAt(fc.x, fc.z); cam.position.lerp(new THREE.Vector3(fc.x, g + .12, fc.z), Math.min(1, dt * 3));
+      if (live.have) cam.quaternion.slerp(live.q, Math.min(1, dt * 12));
+      look.copy(new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).multiplyScalar(10).add(cam.position));
+    }
+    async function setLive(on){
+      const cmpEl = document.getElementById('r3Cmp');
+      if (on){
+        try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){ const p2 = await DeviceOrientationEvent.requestPermission(); if (p2 !== 'granted') throw 0; } }
+        catch { const note = document.getElementById('r3Note'); note.textContent = 'Motion access is needed — allow it in Settings › Safari › Motion & Orientation'; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 4000); return; }
+        live.on = true; live.have = false; live.off = null; addEventListener('deviceorientation', onOrient); addEventListener('deviceorientationabsolute', onOrient);
+        const note = document.getElementById('r3Note'); note.textContent = 'Point your phone — the view follows it. Tap the compass to go back to orbit.'; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 3500);
+      } else { live.on = false; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); orbFromCam(); setMode('orbit'); }
+      if (cmpEl) cmpEl.classList.toggle('live', live.on);
+      const hr = document.querySelector('#r3Page .r3-hrow'); if (hr) hr.style.visibility = live.on ? 'hidden' : '';
+    }
+    { const cmpEl = document.getElementById('r3Cmp'); if (cmpEl) cmpEl.onclick = () => setLive(!live.on); }
     // ===== extras: sun and sky, wind, rain arrival, storm tracking, thunder, clip recording =====
     const chipBox = document.getElementById('r3Chips');
     const setChip = (k, html) => { if (!chipBox) return; let c = chipBox.querySelector(`[data-k="${k}"]`); if (!html){ if (c) c.remove(); return; } if (!c){ c = document.createElement('span'); c.dataset.k = k; chipBox.appendChild(c); } c.innerHTML = html; };
@@ -763,7 +795,7 @@
       if (Math.abs(hd - lastHd) < .5) return; lastHd = hd; dial.style.transform = `rotate(${-hd}deg)`; dial.style.setProperty('--hd', hd + 'deg'); cmpTxt.textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(hd / 45) % 8]; }
     function placeOrbs(){ tickCompass();
       // shown in their true compass direction, with height in the sky squeezed down so they sit in view as you circle
-      const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
+      const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 && !live.on ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
       sunS.position.copy(cam.position).addScaledVector(low(sunV), 340); moonS.position.copy(cam.position).addScaledVector(low(moonV), 330);
       sunS.visible = sunV.y > -.04; moonS.visible = moonV.y > -.04;
       const inv = cam.matrixWorldInverse, sc = sunV.clone().transformDirection(inv), mc = moonV.clone().transformDirection(inv), t4 = sc.sub(mc.clone().multiplyScalar(sc.dot(mc)));
@@ -878,7 +910,7 @@
       mr.start(250); recBtn.classList.add('rec'); setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 10000);
     };
     setTimeout(() => { try { updateEta(); } catch {} }, 0);
-    st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    st = { addPlaces(pl){ addPlaces(pl); }, liveOff(){ if (live.on){ live.on = false; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); } }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   // a pink ball with the distance written in it (the pin's head while travelling)
@@ -1008,6 +1040,6 @@
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
   }
-  function close(keepOpen){ if (st){ st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
+  function close(keepOpen){ if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
   window.Rain3D = { open, close, flyTo, goTo: p => !!(st && st.goTo(p)) };
 })();
