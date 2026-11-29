@@ -37,7 +37,7 @@
     const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = [];
     for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push(new Promise(ok => {
       const at = [(X - x0) / (x1 - x0) * S, (Y - y0) / (y1 - y0) * S, S / (x1 - x0) + 1, S / (y1 - y0) + 1];
-      const get = src => new Promise(r2 => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => r2(im); im.onerror = () => r2(null); im.src = src; });
+      const get = src => new Promise(r2 => { const im = new Image(); im.crossOrigin = 'anonymous'; const tm = setTimeout(() => { im.src = ''; r2(null); }, 12000); im.onload = () => { clearTimeout(tm); r2(im); }; im.onerror = () => { clearTimeout(tm); r2(null); }; im.src = src; });
       (async () => {
         // aerial photos everywhere (Esri World Imagery) with major roads on top; the plain map if a photo is missing
         const air = aerial !== false ? await get(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`) : null;
@@ -79,7 +79,7 @@
   const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   async function overpass(q){
     for (const u of OVERPASS){
-      try { const r = await fetch(u + '?data=' + encodeURIComponent(q)); if (!r.ok) continue; const j = await r.json(); if (j && j.elements) return j; } catch {}
+      try { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25000); const r = await fetch(u + '?data=' + encodeURIComponent(q), { signal: ac.signal }); if (!r.ok){ clearTimeout(tm); continue; } const j = await r.json(); clearTimeout(tm); if (j && j.elements) return j; } catch {}
     }
     return null;
   }
@@ -340,11 +340,12 @@
       const R = 2600, dLat = R / 111320, dLon = R / (111320 * Math.cos(at.lat * Math.PI / 180));
       const b2 = [[at.lat - dLat, at.lon - dLon], [at.lat + dLat, at.lon + dLon]];
       const toX = lon => (lon - w) / (e - w) * G - half, toZ = lat => (n - lat) / (n - s) * G - half;
+      try {
       // photos first (quick); buildings follow when OpenStreetMap answers (slower for big towns, so a smaller area there)
       const bigTown = labels.some(l => l.big && l.name === nm), RB = bigTown ? 1500 : R;
       const bP = overpass(`[out:json][timeout:40];way[building](around:${RB},${at.lat},${at.lon});out geom;`);
       const photo = await groundTexture(b2, 3, 0, true);
-      if (!st){ closeUp.busy--; return; }
+      if (!st) return;
       // photo patch following the ground
       const x0 = toX(b2[0][1]), x1 = toX(b2[1][1]), z0 = toZ(b2[1][0]), z1 = toZ(b2[0][0]);
       const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 24, 24), pp = pg.attributes.position;
@@ -353,7 +354,7 @@
       const ptex = new THREE.CanvasTexture(photo); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 8;
       const patch = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: ptex })); patch.rotation.x = -Math.PI / 2; patch.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); scene.add(patch);
       note.textContent = `${nm}: photos loaded, fetching buildings…`;
-      const bjson = await bP; if (!st){ closeUp.busy--; return; }
+      const bjson = await bP; if (!st) return;
       // buildings: footprints raised to their real height (levels x 3 m, or 4 m for a house), stretched x3 like the hills
       const pos2 = [], nor = []; let count = 0;
       ((bjson && bjson.elements) || []).forEach(el => {
@@ -372,8 +373,10 @@
         const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(pos2, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
         scene.add(new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ color: 0xEDE6DA })));
       }
-      note.textContent = count ? `${nm}: ${count.toLocaleString()} buildings from OpenStreetMap` : `${nm}: aerial photos loaded (no building outlines found)`;
-      setTimeout(() => { note.style.display = 'none'; }, 3500); closeUp.busy--;
+      note.textContent = count ? `${nm}: ${count.toLocaleString()} buildings from OpenStreetMap` : bjson ? `${nm}: photos loaded (no buildings mapped here)` : `${nm}: photos loaded · building server busy, try again later`;
+      } catch (err) { note.textContent = `${nm} close-up didn’t load. Zoom out and back in to try again.`; closeUp.done.delete(key); }
+      finally { closeUp.busy--; }
+      setTimeout(() => { note.style.display = 'none'; }, 3500);
     }
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
     const MODES = {
