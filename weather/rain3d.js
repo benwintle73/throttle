@@ -29,7 +29,59 @@
     return g;
   }
   // ground: OpenStreetMap tiles stitched under the radar area, darkened so the rain stands out
+  // ---- minimal Mapbox Vector Tile reader (OpenFreeMap / OpenMapTiles schema) ----
+  let vtURL = null;
+  async function vtile(z, X, Y){
+    try {
+      if (!vtURL) vtURL = fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]);
+      const u = (await vtURL).replace('{z}', z).replace('{x}', X).replace('{y}', Y), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
+      const buf = new Uint8Array(await (await fetch(u, { signal: ac.signal })).arrayBuffer()); clearTimeout(tm); return readRoads(buf);
+    } catch { return null; }
+  }
+  function readRoads(b){
+    let p = 0; const vint = () => { let r = 0, sh = 0, c; do { c = b[p++]; r += (c & 127) * 2 ** sh; sh += 7; } while (c & 128); return r; };
+    const skip = t => { if (t === 0) vint(); else if (t === 1) p += 8; else if (t === 2) p += vint(); else if (t === 5) p += 4; };
+    const str = (e) => new TextDecoder().decode(b.subarray(p, e));
+    const out = [];
+    while (p < b.length){ const k = vint(), f = k >> 3, t = k & 7;
+      if (f !== 3 || t !== 2){ skip(t); continue; }
+      const le = vint() + p; let name = '', ext = 4096; const keys = [], vals = [], feats = [];
+      while (p < le){ const k2 = vint(), f2 = k2 >> 3, t2 = k2 & 7;
+        if (f2 === 1){ const l = vint(); name = str(p + l); p += l; }
+        else if (f2 === 3){ const l = vint(); keys.push(str(p + l)); p += l; }
+        else if (f2 === 4){ const ve = vint() + p; let v = null; while (p < ve){ const k3 = vint(); if ((k3 >> 3) === 1){ const l = vint(); v = str(p + l); p += l; } else skip(k3 & 7); } vals.push(v); }
+        else if (f2 === 5) ext = vint();
+        else if (f2 === 2 && t2 === 2){ const l = vint(); feats.push([p, p + l]); p += l; }
+        else skip(t2);
+      }
+      if (name !== 'transportation') continue;
+      const save = p;
+      for (const [fs, fe] of feats){ p = fs; let tags = [], geo = [];
+        while (p < fe){ const k3 = vint(), f3 = k3 >> 3, t3 = k3 & 7;
+          if ((f3 === 2 || f3 === 4) && t3 === 2){ const e = vint() + p, a = []; while (p < e) a.push(vint()); if (f3 === 2) tags = a; else geo = a; }
+          else skip(t3); }
+        let cls = null, brunnel = null; for (let i = 0; i < tags.length; i += 2){ const kk = keys[tags[i]]; if (kk === 'class') cls = vals[tags[i + 1]]; }
+        if (!RD[cls]) continue;
+        const lines = []; let cx = 0, cy = 0, i = 0, cur = null;
+        while (i < geo.length){ const c = geo[i++], id = c & 7, n = c >> 3;
+          for (let j = 0; j < n && id !== 7; j++){ const dx = geo[i++], dy = geo[i++]; cx += (dx >>> 1) ^ -(dx & 1); cy += (dy >>> 1) ^ -(dy & 1);
+            if (id === 1){ cur = [[cx / ext, cy / ext]]; lines.push(cur); } else if (cur) cur.push([cx / ext, cy / ext]); } }
+        out.push({ cls, lines });
+      }
+      p = save;
+    }
+    return out;
+  }
+  const RD = { motorway: [3.2, '#FFD27A'], trunk: [2.8, '#FFD27A'], primary: [2.2, '#F4E6C8'], secondary: [1.6, '#E8E1D2'], tertiary: [1.2, '#D9D4CA'], minor: [.8, '#CFCAC0'] };
+  function drawRoads(x, feats, at, pass, tpx){
+    const sc = Math.max(.7, Math.min(1.6, tpx / 256));
+    for (const f of feats){ const [w, col] = RD[f.cls];
+      x.strokeStyle = pass ? col : 'rgba(0,0,0,.45)'; x.globalAlpha = pass ? .85 : 1; x.lineWidth = (pass ? w : w + 1.6) * sc;
+      x.beginPath(); for (const l of f.lines){ l.forEach(([u, v], k) => { const px = at[0] + u * (at[2] - 1), py = at[1] + v * (at[3] - 1); k ? x.lineTo(px, py) : x.moveTo(px, py); }); } x.stroke(); }
+    x.globalAlpha = 1;
+  }
   async function groundTexture(b, km, ring, aerial){
+    const roadJobs = [];
     const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
     if (aerial !== 'photo'){ x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S); }
     const [[s, w], [n, e]] = b, z = km >= 2048 ? 6 : km >= 1024 ? 7 : km >= 512 ? 8 : km >= 256 ? 9 : km >= 10 ? 10 : 15;
@@ -41,12 +93,15 @@
       (async () => {
         // aerial photos everywhere (Esri World Imagery) with major roads on top; the plain map if a photo is missing
         const air = aerial !== false ? await get(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`) : null;
-        if (air){ x.drawImage(air, ...at); if (z >= 8 && aerial !== 'photo'){ const rd = await get(`https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/${z}/${Y}/${X}`); if (rd) x.drawImage(rd, ...at); } }
+        if (air){ x.drawImage(air, ...at); if (z >= 7 && aerial !== 'photo') roadJobs.push({ X, Y, at }); }
         else { const im = await get(`https://tile.openstreetmap.org/${z}/${X}/${Y}.png`); if (im) try { x.drawImage(im, ...at); } catch {} }
         ok();
       })();
     }));
     await Promise.all(jobs);
+    // our own road layer, drawn from OpenStreetMap vector data: no numbers, no shields, no labels
+    if (roadJobs.length){ const tiles = await Promise.all(roadJobs.map(j => vtile(z, j.X, j.Y))); x.lineCap = x.lineJoin = 'round';
+      for (const pass of [0, 1]) roadJobs.forEach((j, i) => { if (tiles[i]) drawRoads(x, tiles[i], j.at, pass, S / (x1 - x0)); }); }
     if (aerial === 'photo'){
       // close-up photo: soft round edge so it melts into the ground around it
       const g = x.createRadialGradient(S / 2, S / 2, S * .3, S / 2, S / 2, S * .5); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -319,7 +374,8 @@
     let cx = 0, cz = 0, wsum = 0; grids[grids.length - 1].forEach((l, i) => { if (l){ const wgt = l * l; cx += (i % G - half) * wgt; cz += (Math.floor(i / G) - half) * wgt; wsum += wgt; } });
     const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
-    function setFocus(o){
+    const sv = { on: false, yaw: 0, pitch: .15, x: 0, z: 0 };
+    function setFocus(o){ sv.on = false;
       fc.x = o.x; fc.z = o.z; fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null; fc3.set(o.x, hAt(o.x, o.z) + 1.5, o.z);
       labels.forEach(l => { l.home = o.name ? l.name === o.name : l.home0; });
       // the pin moves to the chosen town
@@ -369,7 +425,9 @@
       top:    t => { const a = t * .06, c = rainC(), mx = (fc.x + c.x) / 2, mz = (fc.z + c.z) / 2; return [new THREE.Vector3(mx + Math.sin(a) * 6, 95, mz + Math.cos(a) * 6), new THREE.Vector3(mx, 0, mz)]; },
       chase:  t => { const c = rainC(), a = t * .18; return [new THREE.Vector3(c.x + Math.cos(a) * 22, 11, c.z + Math.sin(a) * 22), new THREE.Vector3(c.x, 3, c.z)]; },
       town:   t => { loadCloseUp(); const a = t * .07, r = .32, g0 = hAt(fc.x, fc.z); return [new THREE.Vector3(fc.x + Math.cos(a) * r, g0 + .07, fc.z + Math.sin(a) * r), new THREE.Vector3(fc.x, g0, fc.z)]; },
-      stand:  t => { loadCloseUp(); const c = rainC(), base = Math.atan2(c.z - fc.z, c.x - fc.x), a = base + Math.sin(t * .12) * 1.1, g0 = hAt(fc.x + .03, fc.z + .03);
+      stand:  t => { loadCloseUp(); if (sv.on){ const g = hAt(sv.x, sv.z), p = new THREE.Vector3(sv.x, g + .012, sv.z), cp = Math.cos(sv.pitch);
+          return [p, new THREE.Vector3(p.x + Math.cos(sv.yaw) * cp * 20, p.y + Math.sin(sv.pitch) * 20, p.z + Math.sin(sv.yaw) * cp * 20)]; }
+        const c = rainC(), base = Math.atan2(c.z - fc.z, c.x - fc.x), a = base + Math.sin(t * .12) * 1.1, g0 = hAt(fc.x + .03, fc.z + .03);
         const p = new THREE.Vector3(fc.x + .03, g0 + .012, fc.z + .03); return [p, new THREE.Vector3(p.x + Math.cos(a) * 20, g0 + 3.2 + Math.sin(t * .2) * 1.2, p.z + Math.sin(a) * 20)]; },
       low:    t => { const a = t * .05, r = 40; const p = new THREE.Vector3(fc.x + Math.cos(a) * r, 0, fc.z + Math.sin(a) * r); p.y = hAt(p.x, p.z) + 1.4; const l = new THREE.Vector3(fc.x + Math.cos(a + .6) * r, 0, fc.z + Math.sin(a + .6) * r); l.y = hAt(l.x, l.z) + 1.6; return [p, l]; },
     };
@@ -383,7 +441,15 @@
       const d = look.clone().sub(cam.position); dist = Math.max(.05, d.length());
       tgt.copy(look); tgt.y = hAt(tgt.x, tgt.z); heading = Math.atan2(-d.x, -d.z) + Math.PI; tiltA = Math.max(.12, Math.min(1.45, Math.asin(Math.min(1, -d.y / dist))));
     }
+    function standGrab(){   // take over the current Stand view so touch continues from exactly what's on screen
+      if (sv.on) return; const d = new THREE.Vector3().subVectors(look, cam.position);
+      sv.yaw = Math.atan2(d.z, d.x); sv.pitch = Math.atan2(d.y, Math.hypot(d.x, d.z)); sv.x = cam.position.x; sv.z = cam.position.z; sv.on = true;
+    }
+    function standWalk(step){ const nx = sv.x + Math.cos(sv.yaw) * step, nz = sv.z + Math.sin(sv.yaw) * step;
+      if (Math.hypot(nx - fc.x, nz - fc.z) < 1.2){ sv.x = nx; sv.z = nz; } }
     function setMode(m){
+      if (m === 'stand') sv.on = false;
+      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to move · pinch to zoom · two fingers to turn and tilt · tap a town name to centre on it';
       if (m === 'map' && mode !== 'map') toMap();
       mode = m; mT = 0;
       chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
@@ -407,6 +473,13 @@
     el.addEventListener('pointermove', ev => {
       if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId);
       if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) < 8) return;   // still a tap
+      if (mode === 'stand'){
+        downAt = null; standGrab(); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+        if (pts.size === 1){ const k = 2.2 / el.clientHeight; sv.yaw += (ev.clientX - ox) * k; sv.pitch = Math.max(-.6, Math.min(1.2, sv.pitch + (ev.clientY - oy) * k)); }
+        else if (pts.size === 2){ const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (prev2) standWalk((dd - prev2.dd) * .0015); prev2 = { dd, ang: 0, my: 0 }; }
+        return;
+      }
       if (mode !== 'map') setMode('map'); downAt = null; glide = null; lastMove = performance.now();
       pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
       if (pts.size === 1){
@@ -421,7 +494,7 @@
     });
     const up = ev => { if (downAt && performance.now() - downAt[2] < 500) tapAt(ev.clientX, ev.clientY); downAt = null; pts.delete(ev.pointerId); prev2 = null; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode !== 'map') setMode('map'); dist = Math.max(minDist(), Math.min(160, dist * Math.exp(ev.deltaY * .002))); }, { passive: false });
+    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode === 'stand'){ standGrab(); standWalk(-ev.deltaY * .0008); return; } if (mode !== 'map') setMode('map'); dist = Math.max(minDist(), Math.min(160, dist * Math.exp(ev.deltaY * .002))); }, { passive: false });
     function mapCam(dt){
       if (glide){ const k2 = 1 - Math.exp(-dt * 3); tgt.x += (glide.x - tgt.x) * k2; tgt.z += (glide.z - tgt.z) * k2; dist += (glide.d - dist) * k2; if (Math.hypot(glide.x - tgt.x, glide.z - tgt.z) < .05) glide = null; }
       tgt.x = Math.max(-LIM, Math.min(LIM, tgt.x)); tgt.z = Math.max(-LIM, Math.min(LIM, tgt.z)); tgt.y = hAt(tgt.x, tgt.z);
@@ -436,7 +509,7 @@
     sl.oninput = () => { playing = false; document.getElementById('r3Play').textContent = '▶'; ft = +sl.value; show(ft); };
     document.getElementById('r3Play').onclick = () => { playing = !playing; document.getElementById('r3Play').textContent = playing ? '❚❚' : '▶'; };
     document.getElementById('r3Play').textContent = '❚❚';
-    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Imagery © Esri, Maxar, Earthstar Geographics · Roads © Esri · Places © OpenStreetMap contributors · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
+    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Imagery © Esri, Maxar, Earthstar Geographics · Roads and places © OpenStreetMap contributors (OpenFreeMap) · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
     show(ft);
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
