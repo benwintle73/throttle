@@ -12,6 +12,29 @@
     for (let i = 0; i < LEVELS.length; i++){ const [R, G2, B] = LEVELS[i], d = (r - R) ** 2 + (g - G2) ** 2 + (b - B) ** 2; if (d < bd){ bd = d; best = i; } }
     return bd < 3000 ? best + 1 : 0;
   }
+  // RainViewer (used outside Australia): its Universal Blue colours mapped back to dBZ, then to the same 15 rain levels as BoM
+  const RV = '15:88ddee 16:6cd1eb 17:51c5e8 18:36bae5 19:1baee2 20:00a3e0 21:009ad5 22:0091ca 23:0088bf 24:007fb4 25:0077aa 26:0070a3 27:00699c 28:006295 29:005b8e 30:005588 31:005180 32:004e78 33:004a70 34:004768 35:ffee00 36:ffe000 37:ffd200 38:ffc500 39:ffb700 40:ffaa00 41:ff9f00 42:ff9500 43:ff8b00 44:ff8100 45:ff4400 46:f23600 47:e62800 48:d91b00 49:cd0d00 50:c10000 51:a80000 52:8f0000 53:760000 54:5d0000 55:ffaaff 58:ff8bff 61:ff6cff 64:ff4eff 65:ffffff'
+    .split(' ').map(t => { const [d, h] = t.split(':'); return [+d, parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; });
+  const DBZ = [11.8, 18.2, 25.8, 29.3, 32.7, 35.4, 39, 41.8, 43.8, 47.7, 50.2, 53.5, 56.3, 59.8, 63.9];
+  function rvLevel(r, g, b){
+    let best = 0, bd = 1e9; for (const [d, R, G2, B] of RV){ const e = (r - R) ** 2 + (g - G2) ** 2 + (b - B) ** 2; if (e < bd){ bd = e; best = d; } }
+    if (bd > 4000) return 0; let l = 0; while (l < DBZ.length && best >= DBZ[l]) l++; return l;
+  }
+  async function rvGrid(bom, f){
+    const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d', { willReadFrequently: true });
+    const [[s, w], [n, e]] = bom.bounds, z = 7, tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+    const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = []; x.imageSmoothingEnabled = false;
+    for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push((async () => {
+      try { const bmp = await createImageBitmap(await (await fetch(`${bom.rv}${f.name}/256/${z}/${X}/${Y}/2/0_0.png`)).blob());
+        x.drawImage(bmp, (X - x0) / (x1 - x0) * S, (Y - y0) / (y1 - y0) * S, S / (x1 - x0) + 1, S / (y1 - y0) + 1); } catch {}
+    })());
+    await Promise.all(jobs);
+    const d = x.getImageData(0, 0, S, S).data, g = new Uint8Array(G * G), k = S / G;
+    for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++){ let m = 0;
+      for (let yy = 0; yy < k; yy += 2) for (let xx = 0; xx < k; xx += 2){ const i = ((gy * k + yy) * S + gx * k + xx) * 4; if (d[i + 3] < 200) continue; const l = rvLevel(d[i], d[i + 1], d[i + 2]); if (l > m) m = l; }
+      g[gy * G + gx] = m; }
+    return g;
+  }
   async function frameGrid(url){
     const blob = await (await fetch(url)).blob();
     const bmp = await createImageBitmap(blob);
@@ -174,7 +197,7 @@
         const threeP = THREE ? Promise.resolve() : import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').then(m => { THREE = m; });
         const [ , grids, tex, outerTex, elev] = await Promise.all([
           threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
-          Promise.all(frames.map(f => frameGrid(base + f.name + '&v=2').then(g => { got++; bump(50 / frames.length, got === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
+          Promise.all(frames.map(f => (bom.rv ? rvGrid(bom, f) : frameGrid(base + f.name + '&v=2')).then(g => { got++; bump(50 / frames.length, got === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
           groundTexture(bom.bounds, bom.km, .5, true).then(t => { bump(14, 'aerial photos'); return t; }),
           (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6, true); })().then(t => { bump(6); return t; }),
           elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
@@ -225,7 +248,7 @@
     // radar coverage: the ring is where this radar's picture ends; beyond it the rain shown is unknown
     { const pts2 = []; for (let i = 0; i <= 256; i++){ const a3 = i / 256 * Math.PI * 2, x = Math.cos(a3) * (half - .5), z = Math.sin(a3) * (half - .5); pts2.push(new THREE.Vector3(x, hAt(x, z) + .25, z)); }
       const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2, true), 256, .14, 6, true), new THREE.MeshBasicMaterial({ color: 0x7FD4FF, transparent: true, opacity: .9 })); scene.add(ring);
-      const c = document.createElement('canvas'), x = c.getContext('2d'), txt = `Edge of ${bom.name} radar · ${bom.km} km out`; x.font = '600 30px -apple-system,system-ui,sans-serif';
+      const c = document.createElement('canvas'), x = c.getContext('2d'), txt = bom.rv ? `Edge of radar view · ${bom.km} km out` : `Edge of ${bom.name} radar · ${bom.km} km out`; x.font = '600 30px -apple-system,system-ui,sans-serif';
       const tw = Math.ceil(x.measureText(txt).width) + 26; c.width = tw; c.height = 48; x.font = '600 30px -apple-system,system-ui,sans-serif';
       x.fillStyle = 'rgba(20,60,90,.75)'; x.beginPath(); x.roundRect(0, 0, tw, 48, 24); x.fill(); x.fillStyle = '#BFE9FF'; x.textBaseline = 'middle'; x.fillText(txt, 13, 25);
       const rt = new THREE.CanvasTexture(c); rt.colorSpace = THREE.SRGBColorSpace;
@@ -538,7 +561,7 @@
     sl.oninput = () => { playing = false; document.getElementById('r3Play').textContent = '▶'; ft = +sl.value; show(ft); };
     document.getElementById('r3Play').onclick = () => { playing = !playing; document.getElementById('r3Play').textContent = playing ? '❚❚' : '▶'; };
     document.getElementById('r3Play').textContent = '❚❚';
-    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Imagery © Esri, Maxar, Earthstar Geographics · Roads and places © OpenStreetMap contributors (OpenFreeMap) · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
+    document.getElementById('r3Credit').textContent = `${bom.rv ? 'Radar: RainViewer' : `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology`} · Imagery © Esri, Maxar, Earthstar Geographics · Roads and places © OpenStreetMap contributors (OpenFreeMap) · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
     show(ft);
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;

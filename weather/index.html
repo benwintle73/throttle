@@ -4089,7 +4089,7 @@ function radarPills(kms){
   const src = store.get('wx_radar_src', 'bom'), km = store.get('wx_radar_km', 128);
   const seg = `<div class="rp-seg">${[['bom','BoM'],['rv','RainViewer']].map(([k,l]) => `<button class="${src === k ? 'on' : ''}" onclick="setRadarSrc('${k}')">${l}</button>`).join('')}</div>`;
   const sizes = rSrc === 'bom' && kms && kms.length > 1 ? `<div class="rp-seg">${kms.map(k => `<button class="${k === km || (!kms.includes(km) && k === kms[0]) ? 'on' : ''}" onclick="setRadarKm(${k})">${k}</button>`).join('')}<span>km</span></div>` : '';
-  const d3 = rSrc === 'bom' ? `<button class="rp-3d" onclick="open3D()">🌧 3D</button>` : '';
+  const d3 = `<button class="rp-3d" onclick="${rSrc === 'bom' ? 'open3D()' : 'go3D()'}">🌧 3D</button>`;
   $('rpOpts').innerHTML = seg + sizes + d3;
 }
 function setRadarSrc(k){ store.set('wx_radar_src', k); openRadar(); }
@@ -4158,9 +4158,21 @@ function showFrame(i){
 function playRadar(){ stopRadar(); $('rpPlay').textContent = '❚❚'; let i = 0; rTimer = setInterval(() => { showFrame(i); i = (i + 1) % rFrames.length; if (i === 0) { clearInterval(rTimer); setTimeout(() => { if ($('rpPlay').textContent === '❚❚') playRadar(); }, 1200); } }, 500); }
 function stopRadar(){ clearInterval(rTimer); rTimer = null; $('rpPlay').textContent = '▶'; }
 // straight to 3D rain from the forecast card: finds the BoM radar for this place first
+// radar for 3D at any place: BoM inside Australia, otherwise a RainViewer square of the same size centred on the place
+async function radar3D(lat, lon){
+  const km = store.get('wx_radar_km', 128);
+  if (store.get('wx_radar_src', 'bom') === 'bom') try {
+    const j = await (await fetch(`${SB_URL}/functions/v1/weather-radar?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&km=${km}`)).json();
+    if (!j.outside && j.frames && j.frames.length) return { ...j, base: SB_URL };
+  } catch {}
+  const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), fr = ((j.radar && j.radar.past) || []).map(f => ({ name: f.path, t: f.time }));
+  if (!fr.length) throw new Error('none');
+  const dLat = km / 111.32, dLon = km / (111.32 * Math.cos(lat * Math.PI / 180));
+  return { id: `rv${lat.toFixed(1)}_${lon.toFixed(1)}`, name: 'RainViewer', km, rv: j.host, base: SB_URL, frames: fr, bounds: [[lat - dLat, lon - dLon], [lat + dLat, lon + dLon]] };
+}
 async function go3D(){
-  let bom; try { bom = await loadBom(); } catch (e) { toast(e.message === 'outside' ? 'No BoM radar covers here' : 'Radar not responding — try again soon'); return; }
-  rBom = bom; open3D();
+  try { const b = await radar3D(current.lat, current.lon); stopRadar(); if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); Rain3D.open(b, { lat: current.lat, lon: current.lon }); }
+  catch { toast('Radar not responding — try again soon'); }
 }
 async function open3D(){
   if (!rBom) return; stopRadar();
@@ -4188,11 +4200,8 @@ async function r3Go(p){
   r3FindClose(); const note = $('r3Note');
   if (Rain3D.goTo(p)){ note.textContent = `Centred on ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2200); return; }
   note.textContent = `Finding the radar for ${p.name}…`; note.style.display = '';
-  try {
-    const j = await (await fetch(`${SB_URL}/functions/v1/weather-radar?lat=${p.lat.toFixed(3)}&lon=${p.lon.toFixed(3)}&km=${store.get('wx_radar_km', 128)}`)).json();
-    if (j.outside || !j.frames || !j.frames.length) throw new Error(j.outside ? 'outside' : 'none');
-    note.style.display = 'none'; Rain3D.open({ ...j, base: SB_URL }, { lat: p.lat, lon: p.lon });
-  } catch (e) { note.textContent = e.message === 'outside' ? `No BoM radar covers ${p.name}` : `Couldn’t load the radar for ${p.name}`; setTimeout(() => { note.style.display = 'none'; }, 3500); }
+  try { const b = await radar3D(p.lat, p.lon); note.style.display = 'none'; Rain3D.open(b, { lat: p.lat, lon: p.lon }); }
+  catch { note.textContent = `Couldn’t load the radar for ${p.name}`; setTimeout(() => { note.style.display = 'none'; }, 3500); }
 }
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); }
 $('rpClose').onclick = closeRadar;
@@ -4827,7 +4836,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '2.97', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '2.98', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
