@@ -785,12 +785,22 @@
     const wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
     const wLines = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ color: 0xE6F0FF, transparent: true, opacity: 0, depthWrite: false })); wLines.frustumCulled = false; scene.add(wLines);
     const wv = new THREE.Vector2(); let wKmh = 0;
-    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh`).then(r => r.json()).then(j => {
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto`).then(r => r.json()).then(j => {
+      if (j.timezone) startClock(j.timezone, j.utc_offset_seconds);
       const c = j.current; if (!c) return; wKmh = c.wind_speed_10m; const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
       windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
       const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
       setChip('wind', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>${Math.round(wKmh)} km/h ${pts}${c.wind_gusts_10m > wKmh + 10 ? ` · gusts ${Math.round(c.wind_gusts_10m)}` : ''}`);
     }).catch(() => {});
+    // -- the local time where you're looking (handy when you've flown somewhere in another time zone)
+    let clockT = 0;
+    function startClock(tz, off){
+      const paint = () => { let txt; try { txt = new Date().toLocaleTimeString('en-AU', { timeZone: tz, hour: 'numeric', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('en-AU', { timeZone: tz, weekday: 'short' }); }
+          catch { const d = new Date(Date.now() + (off + new Date().getTimezoneOffset() * 60) * 1000); txt = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); }
+        const diff = Math.round((off + new Date().getTimezoneOffset() * 60) / 1800) / 2, rel = diff ? ` <small>${diff > 0 ? '+' : '−'}${Math.abs(diff)} h</small>` : '';
+        setChip('time', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>${txt} local${rel}`); };
+      clearInterval(clockT); paint(); clockT = setInterval(() => { if (!document.getElementById('r3Chips')?.isConnected || !st) return clearInterval(clockT); paint(); }, 20000);
+    }
     function tickWind(dt){
       if (!wKmh) return; const sp = .6 + wKmh / 12, cx2 = orb.follow ? fc.x : orb.x, cz2 = orb.follow ? fc.z : orb.z, R2 = Math.max(12, Math.min(60, orb.R * 1.6));
       wP.forEach((q, i) => { q.x += wv.x * sp * dt; q.z += wv.y * sp * dt; q.life -= dt;

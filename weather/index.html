@@ -1313,7 +1313,7 @@
   .r3-cmp::before{content:'';position:absolute;left:50%;top:-1px;width:0;height:0;margin-left:-5px;border:5px solid transparent;border-top:7px solid #fff}
   .r3-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .r3-chips span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:rgba(14,20,34,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12)}
-  .r3-chips svg{width:14px;height:14px;opacity:.8}.r3-chips i{width:8px;height:8px;border-radius:50%;background:#7CE0A3}.r3-chips i.wet{background:#6CB8FF}.r3-chips i.soon{background:#FFB36B}
+  .r3-chips svg{width:14px;height:14px;opacity:.8}.r3-chips small{opacity:.65;font-size:11.5px}.r3-chips i{width:8px;height:8px;border-radius:50%;background:#7CE0A3}.r3-chips i.wet{background:#6CB8FF}.r3-chips i.soon{background:#FFB36B}
   .r3tl i{position:relative}.r3tl i u{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;background:#fff;border-radius:1px}
   .r3tl i s{position:absolute;top:0;right:0;height:100%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 4px,transparent 4px 7px);text-decoration:none}
   .r3tl i b.fc{background:linear-gradient(90deg,#8FCBFF,#C9A7FF)!important}
@@ -4935,7 +4935,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.26', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.27', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
