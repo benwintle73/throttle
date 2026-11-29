@@ -724,9 +724,15 @@
 
     // ===== face-the-way-I'm-facing: tap the compass and the view turns to the direction the phone points (compass + tilt), then holds still
     const live = { on: false, hd: 0, pitch: 0 }; let liveTurn = null;
-    function tickLive(dt){ if (!liveTurn) return; liveTurn.t = Math.min(1, liveTurn.t + dt / 1.6); const q = liveTurn.t * liveTurn.t * (3 - 2 * liveTurn.t); orbA = liveTurn.from + (liveTurn.to - liveTurn.from) * q; if (liveTurn.t >= 1) liveTurn = null; }
+    function tickLive(dt){
+      if (live.on && !liveTurn && live.target != null){   // follow the phone smoothly: small wobbles are ignored, real turns glide
+        const d = Math.atan2(Math.sin(live.target - live.hd), Math.cos(live.target - live.hd)); if (Math.abs(d) > .035) live.hd += d * Math.min(1, dt * 3.5);
+        orbA = Math.atan2(Math.cos(live.hd), -Math.sin(live.hd)); }
+      if (!liveTurn) return; liveTurn.t = Math.min(1, liveTurn.t + dt / 1.6); const q = liveTurn.t * liveTurn.t * (3 - 2 * liveTurn.t); orbA = liveTurn.from + (liveTurn.to - liveTurn.from) * q; if (liveTurn.t >= 1) liveTurn = null; }
     let samples = null;
-    function onOrient(e){ if (!samples) return; const hd = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0 ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+    function onOrient(e){ const hd0 = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0 ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
+      if (live.on && hd0 != null) live.target = hd0 * Math.PI / 180;
+      if (!samples) return; const hd = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0 ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
       if (hd != null) samples.h.push(hd * Math.PI / 180); if (e.beta != null) samples.b.push(e.beta); }
     function liveCam(dt){
       const g = hAt(fc.x, fc.z), want = new THREE.Vector3(fc.x, g + .12, fc.z), k = Math.min(1, dt * 2.5); cam.position.lerp(want, k);
@@ -736,21 +742,21 @@
     const say = (t, ms = 3000) => { const note = document.getElementById('r3Note'); note.textContent = t; note.style.display = ''; clearTimeout(say.t); say.t = setTimeout(() => { note.style.display = 'none'; }, ms); };
     async function setLive(on){
       const cmpEl = document.getElementById('r3Cmp');
-      if (!on){ live.on = false; liveTurn = null; orb.spinT = .12; cmpEl && cmpEl.classList.remove('live'); return; }
+      if (!on){ live.on = false; live.target = null; liveTurn = null; orb.spinT = .12; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); cmpEl && cmpEl.classList.remove('live'); return; }
       try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){ const p2 = await DeviceOrientationEvent.requestPermission(); if (p2 !== 'granted') throw 0; } }
       catch { say('Motion access is needed — allow it in Settings › Safari › Motion & Orientation', 4500); return; }
       // read the phone for a moment and average, so a wobbly hand or a jumpy compass doesn't throw it off
       samples = { h: [], b: [] }; addEventListener('deviceorientation', onOrient); addEventListener('deviceorientationabsolute', onOrient); say('Hold still…', 1200);
-      await new Promise(r => setTimeout(r, 900)); removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient);
+      await new Promise(r => setTimeout(r, 900));
       const sm = samples; samples = null;
-      if (!sm.h.length){ say('This phone isn’t giving a compass reading'); return; }
+      if (!sm.h.length){ removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); say('This phone isn’t giving a compass reading'); return; }
       const sx = sm.h.reduce((a2, h) => a2 + Math.sin(h), 0), cx3 = sm.h.reduce((a2, h) => a2 + Math.cos(h), 0); live.hd = Math.atan2(sx, cx3);
       const beta = sm.b.length ? sm.b.slice().sort((p, q) => p - q)[sm.b.length >> 1] : 90; live.pitch = Math.max(-.6, Math.min(1.2, (beta - 90) * Math.PI / 180));
       live.on = true; cmpEl && cmpEl.classList.add('live');
       if (mode !== 'orbit') setMode('orbit'); orb.follow = true; orb.spinT = 0; orb.spin = 0;
       const want = Math.atan2(Math.cos(live.hd), -Math.sin(live.hd));   // camera sits behind the town, looking across it the way you face
       liveTurn = { from: orbA ?? want, to: orbA + Math.atan2(Math.sin(want - orbA), Math.cos(want - orbA)), t: 0 };
-      const dirs = ['north','north-east','east','south-east','south','south-west','west','north-west']; say(`Facing ${dirs[Math.round(((live.hd * 180 / Math.PI) + 360) % 360 / 45) % 8]} — tap the compass again to go back`, 3500);
+      live.target = live.hd; say('Turn with your phone — the view follows. Tap the compass again to go back', 3500);
     }
     { const cmpEl = document.getElementById('r3Cmp'); if (cmpEl) cmpEl.onclick = () => setLive(!live.on); }
     // ===== extras: sun and sky, wind, rain arrival, storm tracking, thunder, clip recording =====
