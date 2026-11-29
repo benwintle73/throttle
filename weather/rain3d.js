@@ -107,9 +107,9 @@
       x.beginPath(); for (const l of f.lines){ l.forEach(([u, v], k) => { const px = at[0] + u * (at[2] - 1), py = at[1] + v * (at[3] - 1); k ? x.lineTo(px, py) : x.moveTo(px, py); }); } x.stroke(); }
     x.globalAlpha = 1;
   }
-  async function groundTexture(b, km, ring, aerial){
+  async function groundTexture(b, km, ring, aerial, S = 2048){
     const roadJobs = [];
-    const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+    const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
     if (aerial !== 'photo'){ x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S); }
     const [[s, w], [n, e]] = b, z = km >= 2048 ? 6 : km >= 1024 ? 7 : km >= 512 ? 8 : km >= 256 ? 9 : km >= 10 ? 10 : 15;
     const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
@@ -213,11 +213,11 @@
           threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
           Promise.all(frames.map(f => (bom.rv ? rvGrid(bom, f) : frameGrid(base + f.name + '&v=2')).then(g => { got++; bump(50 / frames.length, got === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
           groundTexture(bom.bounds, bom.km, .5, true).then(t => { bump(14, 'aerial photos'); return t; }),
-          (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6, true); })().then(t => { bump(6); return t; }),
+          (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6, true, 1024); })().then(t => { bump(6); return t; }),
           elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
         ]);
         data = { grids, tex, outerTex, elev, places: null };
-        cache.set(key, data); while (cache.size > 2) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
+        cache.set(key, data); while (cache.size > 1) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
       } catch { return; }
     }
     if (!page.classList.contains('open')) return;
@@ -951,7 +951,7 @@
     function cap(latS, latN, lonW, lonE, z, nLat, nLon, lift, feather){
       latS = Math.max(-85, latS); latN = Math.min(85, latN);
       const mx0 = mX(lonW), mx1 = mX(lonE), my0 = mY(latN), my1 = mY(latS), N = 2 ** z;
-      const lim = feather ? 1024 : 2048, cw = Math.min(lim, Math.max(256, Math.round((mx1 - mx0) * N * 256))), ch = Math.min(lim, Math.max(256, Math.round((my1 - my0) * N * 256)));
+      const lim = 1024, cw = Math.min(lim, Math.max(256, Math.round((mx1 - mx0) * N * 256))), ch = Math.min(lim, Math.max(256, Math.round((my1 - my0) * N * 256)));
       const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const x = cv.getContext('2d'); x.fillStyle = '#0B2340'; x.fillRect(0, 0, cw, ch);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; texs.push(tex);
       let left = 0; const fade = () => { if (!feather) return; const m = document.createElement('canvas'); m.width = cw; m.height = ch; const mx = m.getContext('2d');
@@ -1046,7 +1046,7 @@
     const pose = st.pose();
     // the old view stays on screen until the globe has fully faded in over it, then the new map builds underneath
     let near; const nearP = new Promise(r => { near = r; });
-    const builtP = Promise.all([bomP, nearP]).then(async ([b]) => { if (!b) return null; await open(b, { lat: to.lat, lon: to.lon, name: to.name }); return st ? b : null; }).catch(() => null);
+    const builtP = Promise.all([bomP, nearP]).then(async ([b]) => { if (!b) return null; cache.clear(); vtCache.clear(); await open(b, { lat: to.lat, lon: to.lon, name: to.name }); return st ? b : null; }).catch(() => null);
     const f = await travel({ ...from, name: from.name || null }, to, builtP, pose, () => near());
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
