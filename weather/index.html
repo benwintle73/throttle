@@ -1256,6 +1256,23 @@
   .appear .pv-seoul{background:linear-gradient(180deg,#7FB2F0 0%,#F7DDE8 55%,#8A93B8 56%,#4E7FAE 75%,#3A3F4A 76%);position:relative}
   .appear .pv-seoul::after{content:'';position:absolute;right:12%;top:18%;width:3px;height:40%;background:#EDEFF5;box-shadow:-1px 6px 0 2px #EDEFF5}
   @media (orientation:landscape) and (max-height:520px){ .kscene{height:100vh!important} }
+  .rp-3d{border:0;background:linear-gradient(135deg,#5AB8FF,#7C5CFF);color:#fff;font-size:13px;font-weight:700;padding:9px 14px;border-radius:999px;cursor:pointer}
+  .r3{position:fixed;inset:0;z-index:80;background:#0B1220;display:none;color:#fff}
+  .r3.open{display:block}
+  #r3View{position:absolute;inset:0}
+  #r3View canvas{display:block;width:100%;height:100%}
+  .r3-top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#0B1220cc,transparent);pointer-events:none}
+  .r3-top b{font-size:22px;display:block}.r3-top small{font-size:13px;opacity:.8}.r3-top button{pointer-events:auto}
+  .r3-msg{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:16px;opacity:.85}
+  .r3-pad{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 118px);display:grid;grid-template-columns:repeat(3,52px);gap:8px}
+  .r3-pad button{width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.25);background:rgba(20,30,50,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:20px;touch-action:none;-webkit-user-select:none;user-select:none}
+  .r3-pad button:active{background:rgba(90,184,255,.5)}
+  .r3-bot{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,#0B1220dd)}
+  .r3-ctl{display:flex;gap:12px;align-items:center}
+  .r3-ctl button{width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:15px;font-weight:700}
+  .r3-ctl input{flex:1}
+  .r3-hint{font-size:12px;opacity:.75;margin-top:8px}
+  #r3Credit{font-size:10.5px;opacity:.6;margin:4px 0 0}
   .eb-shake{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
   .updpill{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99;border:0;border-radius:999px;padding:11px 18px;background:#fff;color:#222;font:700 14px 'Outfit',sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.3);cursor:pointer;animation:popIn .3s ease}
   /* ===== K-Street theme ===== */
@@ -1508,6 +1525,23 @@
     </div>
     <div class="rp-key"><span>Light</span><i></i><span>Heavy</span></div>
     <p class="rp-credit" id="rpCredit"></p>
+  </div>
+</div>
+<div class="r3" id="r3Page">
+  <div id="r3View"></div>
+  <div class="r3-top">
+    <div><b>3D rain</b><small id="r3Time"></small></div>
+    <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="r3-msg" id="r3Msg">Building the rain…</div>
+  <div class="r3-pad">
+    <button id="r3Up" aria-label="Climb">⤒</button><button id="r3Fwd" aria-label="Fly forward">▲</button><button id="r3Home" aria-label="Back to start">⌂</button>
+    <button id="r3Down" aria-label="Descend">⤓</button><button id="r3Back" aria-label="Fly back">▼</button><span></span>
+  </div>
+  <div class="r3-bot">
+    <div class="r3-ctl"><button id="r3Play" aria-label="Play">❚❚</button><input type="range" id="r3Slider" min="0" max="9" value="9"></div>
+    <div class="r3-hint">Drag to look · pinch or ▲▼ to fly · ⤒⤓ to climb</div>
+    <p id="r3Credit"></p>
   </div>
 </div>
 <div class="tp" id="todoPage">
@@ -4021,7 +4055,7 @@ function climateCard(d){
     <div class="cl-bars">${bars}</div>
     <div class="cl-note">Average of the last 10 years · tap a month</div></section>`;
 }
-let RMAP = null, rFrames = [], rLayers = [], rIdx = 0, rTimer = null, rHost = '', rSrc = 'bom', rNote = '';
+let rBom = null, RMAP = null, rFrames = [], rLayers = [], rIdx = 0, rTimer = null, rHost = '', rSrc = 'bom', rNote = '';
 const R_ZOOM = { 64: 10, 128: 9, 256: 8, 512: 7 };
 const BOM_KEY = 'linear-gradient(90deg,#B4B4FF,#7878FF,#1414FF,#00D8C3,#009690,#FFFF00,#FFC800,#FF9600,#FF6400,#FF0000,#C80000,#780000)';
 const RV_KEY = 'linear-gradient(90deg,#88DDEE,#0099CC,#0077AA,#FFEE00,#FF8800,#FF0000)';
@@ -4030,7 +4064,8 @@ function radarPills(kms){
   const src = store.get('wx_radar_src', 'bom'), km = store.get('wx_radar_km', 128);
   const seg = `<div class="rp-seg">${[['bom','BoM'],['rv','RainViewer']].map(([k,l]) => `<button class="${src === k ? 'on' : ''}" onclick="setRadarSrc('${k}')">${l}</button>`).join('')}</div>`;
   const sizes = rSrc === 'bom' && kms && kms.length > 1 ? `<div class="rp-seg">${kms.map(k => `<button class="${k === km || (!kms.includes(km) && k === kms[0]) ? 'on' : ''}" onclick="setRadarKm(${k})">${k}</button>`).join('')}<span>km</span></div>` : '';
-  $('rpOpts').innerHTML = seg + sizes;
+  const d3 = rSrc === 'bom' ? `<button class="rp-3d" onclick="open3D()">🌧 3D</button>` : '';
+  $('rpOpts').innerHTML = seg + sizes + d3;
 }
 function setRadarSrc(k){ store.set('wx_radar_src', k); openRadar(); }
 function setRadarKm(k){ store.set('wx_radar_km', k, true); openRadar(); }
@@ -4054,7 +4089,7 @@ async function openRadar(){
   if (want === 'bom'){
     try { bom = await loadBom(); } catch (e) { rNote = e.message === 'outside' ? 'BoM radar doesn’t cover here, showing RainViewer' : 'BoM radar not responding, showing RainViewer'; }
   }
-  rSrc = bom ? 'bom' : 'rv';
+  rSrc = bom ? 'bom' : 'rv'; rBom = bom;
   if (!bom){
     try {
       const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
@@ -4097,6 +4132,11 @@ function showFrame(i){
 }
 function playRadar(){ stopRadar(); $('rpPlay').textContent = '❚❚'; let i = 0; rTimer = setInterval(() => { showFrame(i); i = (i + 1) % rFrames.length; if (i === 0) { clearInterval(rTimer); setTimeout(() => { if ($('rpPlay').textContent === '❚❚') playRadar(); }, 1200); } }, 500); }
 function stopRadar(){ clearInterval(rTimer); rTimer = null; $('rpPlay').textContent = '▶'; }
+async function open3D(){
+  if (!rBom) return; stopRadar();
+  try { if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); } catch { toast('3D view couldn’t load'); return; }
+  Rain3D.open({ ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon });
+}
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); }
 $('rpClose').onclick = closeRadar;
 
@@ -4730,7 +4770,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '2.73', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '2.74', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
