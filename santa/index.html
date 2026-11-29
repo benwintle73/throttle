@@ -63,7 +63,7 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 
 <script>
 {
-const VERSION='1.7';
+const VERSION='1.8';
 const KEY='nolimits-secret-santa';
 const STORE='ss-organiser-v1';
 const $=s=>document.querySelector(s);
@@ -86,6 +86,19 @@ function decode(t){
 }
 
 // --- draw: shuffle, each person buys for the next (no self, one big loop) ---
+// avoid giving someone the same person they already have in another Secret Santa
+const nk=n=>String(n).trim().toLowerCase();
+function drawAvoiding(st){
+  const taken=new Set();
+  db.groups.forEach(g=>{if(g.id!==st.id&&g.pairs)g.pairs.forEach(p=>taken.add(nk(p.g)+'→'+nk(p.r)))});
+  let best=null,bestClash=1e9;
+  for(let i=0;i<500;i++){
+    const pr=draw(st.names),clash=pr.filter(p=>taken.has(nk(p.g)+'→'+nk(p.r))).length;
+    if(clash<bestClash){best=pr;bestClash=clash}
+    if(!clash)break;
+  }
+  return best;
+}
 function draw(names){
   const a=names.slice();
   for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
@@ -254,7 +267,7 @@ function bind(st){
     setTimeout(()=>{sl.textContent='Save list';sl.disabled=false},3500);
   };
   const d=$('#drawB');
-  if(d)d.onclick=()=>ask('Draw names?',`This locks the list of ${st.names.length} people and creates their links.`,()=>{st.pairs=draw(st.names);save();renderSetup()});
+  if(d)d.onclick=()=>ask('Draw names?',`This locks the list of ${st.names.length} people and creates their links.`,()=>{st.pairs=drawAvoiding(st);save();renderSetup()});
   const r=$('#resetB');
   if(r)r.onclick=()=>ask('Start over?','This throws away the current draw. Links already sent will still work but won’t match a new draw.',()=>{st.pairs=null;save();renderSetup()});
   $('#delB').onclick=()=>ask(`Delete ${st.event}?`,'This removes the group and its draw. Links already sent will still open.',()=>{db.groups=db.groups.filter(g=>g.id!==st.id);saveLocal();cloudDelete(st.id);renderHome()});
