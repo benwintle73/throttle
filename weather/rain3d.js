@@ -838,13 +838,12 @@
       setChip('wind', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>${Math.round(wKmh)} km/h ${pts}${c.wind_gusts_10m > wKmh + 10 ? ` · gusts ${Math.round(c.wind_gusts_10m)}` : ''}`);
     }).catch(() => {});
     // -- the local time where you're looking (handy when you've flown somewhere in another time zone)
-    let clockT = 0;
     function startClock(tz, off){
       const paint = () => { let txt; try { txt = new Date().toLocaleTimeString('en-AU', { timeZone: tz, hour: 'numeric', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('en-AU', { timeZone: tz, weekday: 'short' }); }
           catch { const d = new Date(Date.now() + (off + new Date().getTimezoneOffset() * 60) * 1000); txt = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); }
         const diff = Math.round((off + new Date().getTimezoneOffset() * 60) / 1800) / 2, rel = diff ? ` <small>${diff > 0 ? '+' : '−'}${Math.abs(diff)} h</small>` : '';
         setChip('time', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>${txt} local${rel}`); };
-      clearInterval(clockT); paint(); clockT = setInterval(() => { if (!document.getElementById('r3Chips')?.isConnected || !st) return clearInterval(clockT); paint(); }, 20000);
+      clearInterval(window.__r3clk); paint(); window.__r3clk = setInterval(() => { if (!st) return clearInterval(window.__r3clk); paint(); }, 20000);   // one clock only: an old place's clock must not keep overwriting the new one
     }
     function tickWind(dt){
       if (!wKmh) return; const sp = .6 + wKmh / 12, cx2 = orb.follow ? fc.x : orb.x, cz2 = orb.follow ? fc.z : orb.z, R2 = Math.max(12, Math.min(60, orb.R * 1.6));
@@ -1061,6 +1060,6 @@
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
   }
-  function close(keepOpen){ try { kmSync(null); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
+  function close(keepOpen){ try { kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
   window.Rain3D = { open, close, flyTo, goTo: p => !!(st && st.goTo(p)) };
 })();
