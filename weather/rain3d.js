@@ -454,6 +454,7 @@
     const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     const sv = { on: false, yaw: 0, pitch: .15, x: 0, z: 0 };
+    const orb = { follow: true, x: 0, z: 0, R: 30, Y: 14 };   // what auto-orbit circles: the pinned town, or wherever you let go
     let orbA = null; const orbFromCam = () => { if (cam) orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x); };
     function placeFocus(x, z, k = 1){   // pin, dot and orbit centre at a point; k = how far the beam reaches down (0 = tucked into the dot)
       fc.x = x; fc.z = z; fc3.set(x, hAt(x, z) + 1.5, z);
@@ -461,7 +462,7 @@
     }
     // choosing a place flies there: an eased glide that rises a little on long trips, so the ground has time to load on the way
     let flight = null;
-    function setFocus(o){ sv.on = false;
+    function setFocus(o){ sv.on = false; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
       fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null;
       labels.forEach(l => { l.home = o.name ? l.name === o.name : l.home0; });
       const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
@@ -482,7 +483,7 @@
     const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
     const kmU = km, mU = 1 / (1000 * kmU);       // scene units per metre across the ground
     const nearTown = p => Math.hypot(p.x - fc.x, p.z - fc.z) < 2.2;
-    const minH = p => nearTown(p) || mode === 'map' ? .006 : .3;
+    const minH = p => nearTown(p) || mode === 'map' || !orb.follow ? .006 : .3;
     const LIM = half * 1.5, clampPos = p => { p.x = Math.max(-LIM, Math.min(LIM, p.x)); p.z = Math.max(-LIM, Math.min(LIM, p.z)); p.y = Math.max(hAt(p.x, p.z) + minH(p), Math.min(90, p.y)); };
     const closeUp = { started: false, done: new Set() };
     const latOf = z => n - (z + half) / G * (n - s), lonOf = x => w + (x + half) / G * (e - w);
@@ -516,7 +517,9 @@
     }
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
     const MODES = {
-      orbit:  t => { const a = orbA, up = flight ? flight.arc : 0; return [new THREE.Vector3(fc.x + Math.cos(a) * 30, 14 + up, fc.z + Math.sin(a) * 30), fc3]; },
+      orbit:  t => { const a = orbA, up = flight ? flight.arc : 0;
+        if (orb.follow){ orb.x = fc.x; orb.z = fc.z; return [new THREE.Vector3(fc.x + Math.cos(a) * orb.R, orb.Y + up, fc.z + Math.sin(a) * orb.R), fc3]; }
+        const g = hAt(orb.x, orb.z); return [new THREE.Vector3(orb.x + Math.cos(a) * orb.R, g + orb.Y, orb.z + Math.sin(a) * orb.R), new THREE.Vector3(orb.x, g, orb.z)]; },
       through:t => { const c = rainC(), u = ((t * 5) % 140) - 70, p = new THREE.Vector3(c.x - dir.z * u, 0, c.z + dir.x * u); p.y = Math.max(3.6, hAt(p.x, p.z) + 1.5); return [p, p.clone().add(new THREE.Vector3(-dir.z * 12, -.6, dir.x * 12))]; },
       rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(fc.x - dir.x * (6 + 44 * e), 1.6 + 40 * e, fc.z - dir.z * (6 + 44 * e)), fc3]; },
       top:    t => { const a = t * .06, c = rainC(), mx = (fc.x + c.x) / 2, mz = (fc.z + c.z) / 2; return [new THREE.Vector3(mx + Math.sin(a) * 6, 95, mz + Math.cos(a) * 6), new THREE.Vector3(mx, 0, mz)]; },
@@ -546,11 +549,11 @@
       if (Math.hypot(nx - fc.x, nz - fc.z) < 1.2){ sv.x = nx; sv.z = nz; } }
     function setMode(m){
       if (m === 'stand') sv.on = false;
-      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to move · pinch to zoom · two fingers to turn and tilt · tap a town name to centre on it';
+      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to move · pinch to zoom · two fingers to turn and tilt · let go and it keeps circling · tap a town name to fly there';
       if (m === 'map' && mode !== 'map') toMap();
       if (m === 'orbit' && mode !== 'orbit') orbFromCam();
       mode = m; mT = 0;
-      chips.style.display = m === 'map' ? 'flex' : 'none';
+      chips.style.display = 'none';
     }
     chips.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m === 'home'){ setFocus({ x: px, z: pz, lat: here.lat, lon: here.lon }); setMode('orbit'); return; } setMode(b.dataset.m); };
     setMode('orbit');
@@ -565,7 +568,7 @@
       const note = document.getElementById('r3Note'); note.textContent = `Centred on ${l.name}`; note.style.display = ''; clearTimeout(tapAt.t); tapAt.t = setTimeout(() => { note.style.display = 'none'; }, 2200);
       return true;
     }
-    let glide = null, lastMove = 0;
+    let glide = null, lastMove = 0, resumeT = 0;
     const minDist = () => nearTown(tgt) || dist < 3 ? .03 : .3;
     el.addEventListener('pointerdown', ev => { el.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); downAt = pts.size === 1 ? [ev.clientX, ev.clientY, performance.now()] : null; prev2 = null; });
     el.addEventListener('pointermove', ev => {
@@ -590,9 +593,15 @@
         prev2 = { dd, ang, my };
       }
     });
-    const up = ev => { if (downAt && performance.now() - downAt[2] < 500) tapAt(ev.clientX, ev.clientY); downAt = null; pts.delete(ev.pointerId); prev2 = null; };
+    // let go and it goes straight back to circling, around whatever you were looking at, at the height you left it
+    function resumeOrbit(){
+      if (mode !== 'map') return; glide = null;
+      orb.follow = false; orb.x = tgt.x; orb.z = tgt.z; orb.R = Math.max(.02, Math.hypot(cam.position.x - tgt.x, cam.position.z - tgt.z)); orb.Y = cam.position.y - hAt(tgt.x, tgt.z);
+      orbA = Math.atan2(cam.position.z - tgt.z, cam.position.x - tgt.x); look.copy(tgt); mode = 'orbit'; mT = 0;
+    }
+    const up = ev => { if (downAt && performance.now() - downAt[2] < 500) tapAt(ev.clientX, ev.clientY); downAt = null; pts.delete(ev.pointerId); prev2 = null; if (!pts.size) resumeOrbit(); };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode === 'stand'){ standGrab(); standWalk(-ev.deltaY * .0008); return; } if (mode !== 'map') setMode('map'); dist = Math.max(minDist(), Math.min(160, dist * Math.exp(ev.deltaY * .002))); }, { passive: false });
+    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode === 'stand'){ standGrab(); standWalk(-ev.deltaY * .0008); return; } if (mode !== 'map') setMode('map'); dist = Math.max(minDist(), Math.min(160, dist * Math.exp(ev.deltaY * .002))); lastMove = performance.now(); clearTimeout(resumeT); resumeT = setTimeout(resumeOrbit, 700); }, { passive: false });
     function mapCam(dt){
       if (glide){ const k2 = 1 - Math.exp(-dt * 3); tgt.x += (glide.x - tgt.x) * k2; tgt.z += (glide.z - tgt.z) * k2; dist += (glide.d - dist) * k2; if (Math.hypot(glide.x - tgt.x, glide.z - tgt.z) < .05) glide = null; }
       tgt.x = Math.max(-LIM, Math.min(LIM, tgt.x)); tgt.z = Math.max(-LIM, Math.min(LIM, tgt.z)); tgt.y = hAt(tgt.x, tgt.z);
@@ -619,7 +628,9 @@
         if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map') mapCam(dt);
       else {
-        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight) orbA += dt * .12; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
+        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight) orbA += dt * (orb.follow ? .12 : .12 * Math.min(1.6, Math.max(.5, 6 / Math.max(1, orb.R))));
+        if (orb.follow){ const ke = 1 - Math.exp(-dt * .9); orb.R += (30 - orb.R) * ke; orb.Y += (14 - orb.Y) * ke; }
+        else if (orb.R < 1.6 && performance.now() - lastMove > 800) loadCloseUpAt(orb.x, orb.z); const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt * (frames.length - 1) / 15); show(ft); }
