@@ -246,7 +246,7 @@
         for (let y = 0; y < G; y++){ const yy = y - sy; if (yy < 0 || yy >= G) continue; for (let x = 0; x < G; x++){ const xx = x - sx; if (xx < 0 || xx >= G) continue; const v = L[yy * G + xx]; if (v > dec) g[y * G + x] = v - dec; } }
         grids.push(g); frames.push({ t: frames[nowIdx].t + j * dtF, future: true }); } }
     // clock times are shown in the viewed place's own time zone once it's known (radar times, storm arrivals)
-    let placeTZ = null; const hm = d => { try { return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', ...(placeTZ ? { timeZone: placeTZ } : {}) }); } catch { return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); } };
+    let placeTZ = null; const guessOff = Math.round(here.lon / 15) * 3600; const hm = d => { try { return placeTZ ? d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: placeTZ }) : new Date(d.getTime() + guessOff * 1000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }); } catch { return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); } };
     const cellKm = 2 * bom.km / G, motion = { mx, my, dtF, kmh: Math.hypot(mx, my) * cellKm / (dtF / 3600) };
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
@@ -830,17 +830,19 @@
     const wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
     const wLines = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ color: 0xE6F0FF, transparent: true, opacity: 0, depthWrite: false })); wLines.frustumCulled = false; scene.add(wLines);
     const wv = new THREE.Vector2(); let wKmh = 0;
-    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto`).then(r => r.json()).then(j => {
+    const getWx = (tries) => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
       if (j.timezone){ placeTZ = j.timezone; lastLabel = ''; startClock(j.timezone, j.utc_offset_seconds); }   // redraw the timeline in local time
       const c = j.current; if (!c) return; wKmh = c.wind_speed_10m; const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
       windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
       const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
       setChip('wind', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>${Math.round(wKmh)} km/h ${pts}${c.wind_gusts_10m > wKmh + 10 ? ` · gusts ${Math.round(c.wind_gusts_10m)}` : ''}`);
-    }).catch(() => {});
+    }).catch(() => { if (tries > 0 && st) setTimeout(() => getWx(tries - 1), 2500); });   // retry: the local time depends on this
+    getWx(3);
+    startClock(null, guessOff);
     // -- the local time where you're looking (handy when you've flown somewhere in another time zone)
     function startClock(tz, off){
-      const paint = () => { let txt; try { txt = new Date().toLocaleTimeString('en-AU', { timeZone: tz, hour: 'numeric', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('en-AU', { timeZone: tz, weekday: 'short' }); }
-          catch { const d = new Date(Date.now() + (off + new Date().getTimezoneOffset() * 60) * 1000); txt = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); }
+      const paint = () => { let txt; try { if (!tz) throw 0; txt = new Date().toLocaleTimeString('en-AU', { timeZone: tz, hour: 'numeric', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('en-AU', { timeZone: tz, weekday: 'short' }); }
+          catch { const d = new Date(Date.now() + off * 1000); txt = d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }) + ' ' + d.toLocaleDateString('en-AU', { weekday: 'short', timeZone: 'UTC' }); }
         const diff = Math.round((off + new Date().getTimezoneOffset() * 60) / 1800) / 2, rel = diff ? ` <small>${diff > 0 ? '+' : '−'}${Math.abs(diff)} h</small>` : '';
         setChip('time', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>${txt} local${rel}`); };
       clearInterval(window.__r3clk); paint(); window.__r3clk = setInterval(() => { if (!st) return clearInterval(window.__r3clk); paint(); }, 20000);   // one clock only: an old place's clock must not keep overwriting the new one
