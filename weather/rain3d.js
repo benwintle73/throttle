@@ -707,68 +707,88 @@
     const ov = document.createElement('div'); ov.className = 'r3-fly'; view.after(ov); page.classList.add('flying');
     const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight;
     const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(W, H); ov.appendChild(ren.domElement);
-    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, W / H, .05, 600); scene.background = new THREE.Color('#0B1220'); scene.fog = new THREE.Fog('#24324F', 60, 220);
-    // map of the area between the two places
-    let mx0 = Math.min(mX(from.lon), mX(to.lon)), mx1 = Math.max(mX(from.lon), mX(to.lon)), my0 = Math.min(mY(from.lat), mY(to.lat)), my1 = Math.max(mY(from.lat), mY(to.lat));
-    const span = Math.max(mx1 - mx0, my1 - my0, 4 / 360), pad = span * .45; mx0 -= pad; mx1 += pad; my0 -= pad; my1 += pad;
-    { const cx = (mx0 + mx1) / 2, cy = (my0 + my1) / 2, sx = Math.max(mx1 - mx0, (my1 - my0) * .6), sy = Math.max(my1 - my0, (mx1 - mx0) * .6); mx0 = cx - sx / 2; mx1 = cx + sx / 2; my0 = cy - sy / 2; my1 = cy + sy / 2; }
-    const z = Math.max(3, Math.min(9, Math.floor(Math.log2(7 / Math.max(mx1 - mx0, my1 - my0))))), Wp = 100, Hp = 100 * (my1 - my0) / (mx1 - mx0);
-    const P = (lat, lon) => new THREE.Vector3((mX(lon) - mx0) / (mx1 - mx0) * Wp - Wp / 2, 0, (mY(lat) - my0) / (my1 - my0) * Hp - Hp / 2);
-    const S = 2048, cv = document.createElement('canvas'); cv.width = S; cv.height = Math.round(S * Math.min(1.6, Hp / Wp)); const cx2 = cv.getContext('2d'); cx2.fillStyle = '#1B2430'; cx2.fillRect(0, 0, cv.width, cv.height);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(Wp, Hp), new THREE.MeshBasicMaterial({ map: tex, color: 0xBFC6D2 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    const N = 2 ** z; for (let X = Math.floor(mx0 * N); X <= Math.floor(mx1 * N); X++) for (let Y = Math.floor(my0 * N); Y <= Math.floor(my1 * N); Y++){
-      const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { const x0 = (X / N - mx0) / (mx1 - mx0) * cv.width, y0 = (Y / N - my0) / (my1 - my0) * cv.height, w = cv.width / ((mx1 - mx0) * N); cx2.drawImage(im, x0, y0, w + 1, w * cv.height / cv.width * (mx1 - mx0) / (my1 - my0) + 1); tex.needsUpdate = true; };
-      im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`;
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, W / H, .004, 1200); scene.background = new THREE.Color('#05080F');
+    // the Earth as a globe (100 units = 6,371 km), wrapped in satellite photos; sharper photos where you leave from and arrive
+    const RE = 100, rad = Math.PI / 180, KU = 6371 / RE;
+    const V = (lat, lon, h = 0) => { const r = RE + h, la = lat * rad, lo = lon * rad; return new THREE.Vector3(r * Math.cos(la) * Math.sin(lo), r * Math.sin(la), r * Math.cos(la) * Math.cos(lo)); };
+    const texs = [];
+    function cap(latS, latN, lonW, lonE, z, nLat, nLon, lift, feather){
+      latS = Math.max(-85, latS); latN = Math.min(85, latN);
+      const mx0 = mX(lonW), mx1 = mX(lonE), my0 = mY(latN), my1 = mY(latS), N = 2 ** z;
+      const cw = Math.min(2048, Math.max(256, Math.round((mx1 - mx0) * N * 256))), ch = Math.min(2048, Math.max(256, Math.round((my1 - my0) * N * 256)));
+      const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const x = cv.getContext('2d'); x.fillStyle = '#0B2340'; x.fillRect(0, 0, cw, ch);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; texs.push(tex);
+      let left = 0; const fade = () => { if (!feather) return; const m = document.createElement('canvas'); m.width = cw; m.height = ch; const mx = m.getContext('2d');
+        mx.drawImage(cv, 0, 0); x.clearRect(0, 0, cw, ch); x.drawImage(m, 0, 0); x.globalCompositeOperation = 'destination-in';
+        const f = Math.round(Math.min(cw, ch) * .18); for (const [g, rx, ry, rw, rh] of [[x.createLinearGradient(0, 0, f, 0), 0, 0, cw, ch], [x.createLinearGradient(cw, 0, cw - f, 0), 0, 0, cw, ch], [x.createLinearGradient(0, 0, 0, f), 0, 0, cw, ch], [x.createLinearGradient(0, ch, 0, ch - f), 0, 0, cw, ch]]){
+          g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = g; x.fillRect(rx, ry, rw, rh); } x.globalCompositeOperation = 'source-over'; tex.needsUpdate = true; };
+      for (let X = Math.floor(mx0 * N); X <= Math.min(N - 1, Math.floor(mx1 * N - 1e-9)); X++) for (let Y = Math.max(0, Math.floor(my0 * N)); Y <= Math.min(N - 1, Math.floor(my1 * N - 1e-9)); Y++){
+        left++; const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = im.onerror = () => { if (im.naturalWidth){ const px = (X / N - mx0) / (mx1 - mx0) * cw, py = (Y / N - my0) / (my1 - my0) * ch, w = cw / ((mx1 - mx0) * N), h = ch / ((my1 - my0) * N); x.drawImage(im, px, py, w + .6, h + .6); tex.needsUpdate = true; } if (--left === 0) fade(); };
+        im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`;
+      }
+      if (!left) fade();
+      const pos = [], uv = [], idx = [];
+      for (let i = 0; i <= nLat; i++) for (let j = 0; j <= nLon; j++){ const lat = latN - (latN - latS) * i / nLat, lon = lonW + (lonE - lonW) * j / nLon, v = V(lat, lon, lift);
+        pos.push(v.x, v.y, v.z); uv.push((mX(lon) - mx0) / (mx1 - mx0), 1 - (mY(lat) - my0) / (my1 - my0)); }
+      for (let i = 0; i < nLat; i++) for (let j = 0; j < nLon; j++){ const a2 = i * (nLon + 1) + j, b2 = a2 + 1, c2 = a2 + nLon + 1, d2 = c2 + 1; idx.push(a2, c2, b2, b2, c2, d2); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: !!feather, depthWrite: !feather })); scene.add(m); return m;
     }
-    const A = P(from.lat, from.lon), B = P(to.lat, to.lon), rad = Math.PI / 180,
-      dKm = 2 * 6371 * Math.asin(Math.sqrt(Math.sin((to.lat - from.lat) * rad / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(to.lat * rad) * Math.sin((to.lon - from.lon) * rad / 2) ** 2)),
-      kmU = (mx1 - mx0) * 40075 * Math.cos(to.lat * rad) / Wp;   // km per map unit near the destination
-    const fmt = kmTxt;
+    cap(-85, 85, -180, 180, 3, 96, 192, 0, false);                                   // whole Earth
+    const det = (p, d) => { const dl = d, dn = d / Math.max(.3, Math.cos(p.lat * rad)); cap(p.lat - dl, p.lat + dl, p.lon - dn, p.lon + dn, d > 3 ? 6 : 7, 32, 32, .01, true).renderOrder = 1; };
+    det(to, 3.2); det(from, 3.2);
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(RE * 1.018, 64, 32), new THREE.MeshBasicMaterial({ color: 0x5FA8FF, transparent: true, opacity: .16, side: THREE.BackSide, depthWrite: false })));   // thin blue air
+    { const sg = new THREE.BufferGeometry(), sp2 = []; for (let i = 0; i < 1500; i++){ const v = new THREE.Vector3().randomDirection().multiplyScalar(900); sp2.push(v.x, v.y, v.z); }
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(sp2, 3)); scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: .7 }))); }
     const tag = (name, at) => { const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 34px -apple-system,system-ui,sans-serif'; const tw = Math.ceil(x.measureText(name).width) + 30; c.width = tw; c.height = 56;
       x.font = '700 34px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(10,16,28,.7)'; x.beginPath(); x.roundRect(0, 0, tw, 56, 28); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(name, 15, 29);
-      const t2 = new THREE.CanvasTexture(c); t2.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t2, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.045 * tw / 56, .045, 1); sp.center.set(.5, -.4); sp.position.copy(at); scene.add(sp); };
-    if (from.name) tag(from.name, A); tag(to.name, B);
-    const pink = new THREE.MeshBasicMaterial({ color: 0xFF2E78 }), dot = kmBall(); scene.add(dot); const ball = t2 => dot.setText(t2); ball(fmt(dKm));
-    const trailG = new THREE.BufferGeometry(), tp = new Float32Array(600 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
-    scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .8 })));
-    const mark = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 8), new THREE.MeshBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .75 })); mark.position.copy(A); scene.add(mark);
-    // flight plan
-    const dir = B.clone().sub(A), len = Math.max(1, dir.length()); dir.normalize();
-    const yawT = Math.atan2(dir.x, dir.z), dur = Math.max(4.5, Math.min(9, 3.5 + dKm / 350)), lift = Math.max(10, Math.min(38, len * .3));
-    let hold = 1.2, yaw = yawT + .9, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0; const look = new THREE.Vector3();
-    bomP.then(b => { ready = b || 'fail'; }, () => { ready = 'fail'; });   // resolves with the new scene's radar size once that scene is built
-    let dive = null;
+      const t2 = new THREE.CanvasTexture(c); t2.colorSpace = THREE.SRGBColorSpace; texs.push(t2); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t2, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.045 * tw / 56, .045, 1); sp.center.set(.5, -.4); sp.position.copy(at); sp.renderOrder = 8; scene.add(sp); };
+    const As = V(from.lat, from.lon), Bs = V(to.lat, to.lon); if (from.name) tag(from.name, V(from.lat, from.lon, .05)); tag(to.name, V(to.lat, to.lon, .05));
+    const dKm = kmBetween(from, to), a = As.clone().normalize(), b = Bs.clone().normalize(), om = Math.max(1e-4, a.angleTo(b));
+    const slerp = e => a.clone().multiplyScalar(Math.sin((1 - e) * om)).add(b.clone().multiplyScalar(Math.sin(e * om))).divideScalar(Math.sin(om));
+    const dot = kmBall(); dot.renderOrder = 9; scene.add(dot); dot.setText(kmTxt(dKm));
+    const trailG = new THREE.BufferGeometry(), tp = new Float32Array(800 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
+    scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .85 })));
+    // flight plan: start a little above where you are, rise on long trips, glide down onto the town
+    const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(5, Math.min(140, om * RE * .85)), h0 = 1.4;   // long trips climb high enough to see the curve of the Earth
+    const north = n => new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
+    let F = north(a), hold = 1.2, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0, roll = 0, dive = null; const look = new THREE.Vector3(), up = new THREE.Vector3();
+    bomP.then(r => { ready = r || 'fail'; }, () => { ready = 'fail'; });
     requestAnimationFrame(() => { ov.style.opacity = 1; });
     travel.lastAng = await new Promise(done => {
       const step = now => {
         raf = requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
-        const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = 1.2 + Math.sin(Math.PI * e) * lift;
-        const pos = A.clone().lerp(B, e); pos.y = h; dot.position.copy(pos);
-        if (u < 1){ const want = yawT, dy = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)), turn = dy * Math.min(1, dt * 1.4); yaw += turn; var roll = Math.max(-.45, Math.min(.45, -turn / Math.max(dt, .001) * .35)); }
-        else { yaw += dt * .45; var roll = -.22; }   // waiting for the radar: circle the town, banked
-        if (n < 600 && u < 1){ tp.set([pos.x, h, pos.z], n * 3); n++; trailG.setDrawRange(0, n); trailG.attributes.position.needsUpdate = true; }
-        mark.scale.y = Math.max(.001, h); mark.position.set(pos.x, h / 2, pos.z); mark.visible = u >= 1;
-        ball(u < 1 ? fmt(dKm * (1 - e)) : '✓');
+        const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = h0 + Math.sin(Math.PI * e) * lift;
+        const nrm = slerp(e).normalize(), pos = nrm.clone().multiplyScalar(RE + h); dot.position.copy(pos);
+        dot.setText(u < 1 ? kmTxt(dKm * (1 - e)) : '✓');
+        if (n < 800 && u < 1 && hold < 0){ tp.set([pos.x, pos.y, pos.z], n * 3); n++; trailG.setDrawRange(0, n); trailG.attributes.position.needsUpdate = true; }
         if (dive){   // last moments: glide into exactly the view the rain map opens with, so the swap is invisible
-          dive.t += dt; const v = Math.min(1, dive.t / 1.6), q = v * v * (3 - 2 * v); dot.material.opacity = 1 - Math.min(1, v * 2.5);
-          cam.position.lerpVectors(dive.p0, dive.p1, q); look.lerpVectors(dive.l0, B, q); cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(dive.r0 * (1 - q));
+          dive.t += dt; const v = Math.min(1, dive.t / 1.8), q = v * v * (3 - 2 * v); dot.material.opacity = 1 - Math.min(1, v * 2.5);
+          cam.position.lerpVectors(dive.p0, dive.p1, q); look.lerpVectors(dive.l0, Bs, q); up.lerpVectors(dive.u0, dive.u1, q).normalize(); cam.up.copy(up); cam.lookAt(look); cam.rotateZ(dive.r0 * (1 - q));
           ren.render(scene, cam); if (v >= 1 && !out){ out = 1; done(dive.ang); } return;
         }
-        const back = u >= 1 ? 12 : 11 + h * .45;
-        cam.position.set(pos.x - Math.sin(yaw) * back, h + 4 + h * .3, pos.z - Math.cos(yaw) * back);
-        look.set(pos.x + Math.sin(yaw) * 10, h * .35, pos.z + Math.cos(yaw) * 10); cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(roll);
+        // heading: turn toward the destination along the curve of the Earth, banking as it turns
+        const T = u < 1 ? slerp(Math.min(1, e + .002)).sub(slerp(e)).normalize() : null;
+        const Fp = F.clone().sub(nrm.clone().multiplyScalar(F.dot(nrm))).normalize(); let Fn;
+        if (T && hold < .3){ const Tp = T.sub(nrm.clone().multiplyScalar(T.dot(nrm))).normalize(); Fn = Fp.clone().lerp(Tp, Math.min(1, dt * 1.6)).normalize(); }
+        else if (!T) Fn = Fp.clone().applyAxisAngle(nrm, dt * .45); else Fn = Fp;
+        const turn = Math.atan2(Fp.clone().cross(Fn).dot(nrm), Fp.dot(Fn)); roll += (Math.max(-.45, Math.min(.45, -turn / Math.max(dt, .001) * .35)) - roll) * Math.min(1, dt * 3); F = Fn;
+        const back = 2.5 + h * 1.1, rise = 1.2 + h * .55;
+        cam.position.copy(pos).addScaledVector(F, -back).addScaledVector(nrm, rise);
+        look.copy(pos).addScaledVector(F, 3 + h * .4).addScaledVector(nrm, -h * .55); cam.up.copy(nrm); cam.lookAt(look); cam.rotateZ(roll);
         ren.render(scene, cam);
         if (u >= 1 && ready){
           if (ready === 'fail'){ if (!out){ out = 1; done(null); } return; }
-          const cu = 2 * ready.km / G / kmU, ang = Math.atan2(cam.position.z - B.z, cam.position.x - B.x);   // the 3D view's units in map units
-          dive = { t: 0, ang, r0: roll, p0: cam.position.clone(), l0: look.clone(), p1: new THREE.Vector3(B.x + Math.cos(ang) * 14 * cu, 70 * cu, B.z + Math.sin(ang) * 14 * cu) };
+          const nb = Bs.clone().normalize(), E = new THREE.Vector3(0, 1, 0).cross(nb).normalize(), No = nb.clone().cross(E).normalize(), cu = (2 * ready.km / G) / KU;
+          const d = cam.position.clone().sub(Bs), ang = Math.atan2(d.dot(No.clone().negate()), d.dot(E));   // the 3D view's x is east and z is south
+          const p1 = Bs.clone().addScaledVector(E, Math.cos(ang) * 14 * cu).addScaledVector(No, -Math.sin(ang) * 14 * cu).addScaledVector(nb, 70 * cu);
+          dive = { t: 0, ang, r0: roll, p0: cam.position.clone(), l0: look.clone(), u0: cam.up.clone(), u1: nb, p1 };
         }
       };
       raf = requestAnimationFrame(step);
     });
-    return { ang: travel.lastAng, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); ren.forceContextLoss(); tex.dispose(); ov.remove(); }, 900); }, ready };
+    return { ang: travel.lastAng, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); ren.forceContextLoss(); texs.forEach(t2 => t2.dispose()); ov.remove(); }, 900); } };
   }
   async function flyTo(to, bomP){
     if (!st) return false; const from = st.where();
