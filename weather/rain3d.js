@@ -54,7 +54,9 @@
   // ground: OpenStreetMap tiles stitched under the radar area, darkened so the rain stands out
   // ---- minimal Mapbox Vector Tile reader (OpenFreeMap / OpenMapTiles schema) ----
   let vtURL = null;
-  async function vtile(z, X, Y){
+  const vtCache = new Map();
+  function vtile(z, X, Y){ const k = z + '/' + X + '/' + Y; if (!vtCache.has(k)) vtCache.set(k, vtile0(z, X, Y)); return vtCache.get(k); }
+  async function vtile0(z, X, Y){
     try {
       if (!vtURL) vtURL = fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]);
       const u = (await vtURL).replace('{z}', z).replace('{x}', X).replace('{y}', Y), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
@@ -65,7 +67,7 @@
     let p = 0; const vint = () => { let r = 0, sh = 0, c; do { c = b[p++]; r += (c & 127) * 2 ** sh; sh += 7; } while (c & 128); return r; };
     const skip = t => { if (t === 0) vint(); else if (t === 1) p += 8; else if (t === 2) p += vint(); else if (t === 5) p += 4; };
     const str = (e) => new TextDecoder().decode(b.subarray(p, e));
-    const out = [];
+    const out = []; out.places = [];
     while (p < b.length){ const k = vint(), f = k >> 3, t = k & 7;
       if (f !== 3 || t !== 2){ skip(t); continue; }
       const le = vint() + p; let name = '', ext = 4096; const keys = [], vals = [], feats = [];
@@ -77,13 +79,15 @@
         else if (f2 === 2 && t2 === 2){ const l = vint(); feats.push([p, p + l]); p += l; }
         else skip(t2);
       }
-      if (name !== 'transportation') continue;
+      if (name !== 'transportation' && name !== 'place') continue; const isPlace = name === 'place';
       const save = p;
       for (const [fs, fe] of feats){ p = fs; let tags = [], geo = [];
         while (p < fe){ const k3 = vint(), f3 = k3 >> 3, t3 = k3 & 7;
           if ((f3 === 2 || f3 === 4) && t3 === 2){ const e = vint() + p, a = []; while (p < e) a.push(vint()); if (f3 === 2) tags = a; else geo = a; }
           else skip(t3); }
-        let cls = null, brunnel = null; for (let i = 0; i < tags.length; i += 2){ const kk = keys[tags[i]]; if (kk === 'class') cls = vals[tags[i + 1]]; }
+        let cls = null, nm = null; for (let i = 0; i < tags.length; i += 2){ const kk = keys[tags[i]]; if (kk === 'class') cls = vals[tags[i + 1]]; else if (kk === 'name:en' || (kk === 'name' && !nm)) nm = vals[tags[i + 1]] || nm; }
+        if (isPlace){ if (!nm || !/^(city|town|village|hamlet)$/.test(cls) || geo.length < 3) continue;
+          const zz = (v) => (v >>> 1) ^ -(v & 1); out.places.push({ name: nm, kind: cls === 'hamlet' ? 'village' : cls, u: zz(geo[1]) / ext, v: zz(geo[2]) / ext }); continue; }
         if (!RD[cls]) continue;
         const lines = []; let cx = 0, cy = 0, i = 0, cur = null;
         while (i < geo.length){ const c = geo[i++], id = c & 7, n = c >> 3;
@@ -168,7 +172,17 @@
     return null;
   }
   // towns and cities inside the radar area; kept on the phone for a week once loaded (towns don't move)
-  async function towns(b, id){
+  // town names from the same OpenStreetMap vector tiles as the roads (fast and reliable); Overpass only as a fallback
+  async function tilePlaces(b, km){
+    const [[s, w], [n, e]] = b, z = km >= 512 ? 8 : km >= 256 ? 9 : 10;
+    const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+    const jobs = []; for (let X = Math.floor(tx(w)); X <= Math.floor(tx(e)); X++) for (let Y = Math.floor(ty(n)); Y <= Math.floor(ty(s)); Y++) jobs.push(vtile(z, X, Y).then(t => (t && t.places || []).map(p => {
+      const lon = (X + p.u) / 2 ** z * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (Y + p.v) / 2 ** z))) * 180 / Math.PI;
+      return { name: p.name, lat: +lat.toFixed(4), lon: +lon.toFixed(4), kind: p.kind, pop: p.kind === 'city' ? 60000 : 0 }; })));
+    const seen = new Set(); return (await Promise.all(jobs)).flat().filter(p => { const k = p.name + Math.round(p.lat * 20) + Math.round(p.lon * 20); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  async function towns(b, id, km){
+    try { const t = await tilePlaces(b, km); if (t.length) return t; } catch {}
     const key = 'wx_r3_towns_' + id;
     try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && c.list.length && Date.now() - c.t < 7 * 864e5) return c.list; } catch {}
     const [[s, w], [n, e]] = b, j = await overpass(`[out:json][timeout:25];node[place~"^(city|town|village)$"](${s},${w},${n},${e});out;`);
@@ -211,7 +225,7 @@
     msg.style.display = 'none';
     // towns arrive whenever they're ready, without holding up the view
     if (data.places) st && st.addPlaces(data.places);
-    else towns(bom.bounds, bom.id).then(pl => { if (pl.length) data.places = pl; if (st) st.addPlaces(pl); });
+    else towns(bom.bounds, bom.id, bom.km).then(pl => { if (pl.length) data.places = pl; if (st) st.addPlaces(pl); });
   }
 
   function build(bom, here, frames, grids, groundCanvas, elev, outerCanvas){
@@ -283,7 +297,7 @@
         try {
           const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${part.map(l => l.lat.toFixed(3)).join(',')}&longitude=${part.map(l => l.lon.toFixed(3)).join(',')}&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
           let j = await r.json(); if (!Array.isArray(j)) j = [j];
-          j.forEach((d, k) => { const l = part[k]; if (l && d.daily){ l.hi = d.daily.temperature_2m_max[0]; l.lo = d.daily.temperature_2m_min[0]; if (st) drawLabel(l); } });
+          j.forEach((d, k) => { const l = part[k]; if (l && d.daily){ l.hi = d.daily.temperature_2m_max[0]; l.lo = d.daily.temperature_2m_min[0]; if (st && l.sp.material.map) drawLabel(l); } });
         } catch {}
       }
     }
@@ -297,13 +311,14 @@
           const sp = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false, opacity: 0 }));
           sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(tx, hAt(tx, tz) + .5, tz); scene.add(sp);
           const lab = { sp, home: homeTown && homeTown.t === t, home0: homeTown && homeTown.t === t, big: city, small: t.kind === 'village', x: tx, z: tz, lat: t.lat, lon: t.lon, name: t.name };
-          drawLabel(lab); labels.push(lab);
+          const f = city ? 40 : lab.small ? 28 : 32, hh = city ? .042 : lab.small ? .031 : .036; sp.scale.set(hh * (t.name.length * f * .58 + 28 + f * 2.6) / (f + 22), hh, 1);   // size guess until the tag is first drawn
+          if (lab.home) drawLabel(lab); labels.push(lab);
         }
       });
       const glow = document.createElement('canvas'); glow.width = glow.height = 64; { const x = glow.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
         gr.addColorStop(0, 'rgba(255,214,140,.8)'); gr.addColorStop(.3, 'rgba(255,190,110,.3)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); }
       const gTex = new THREE.CanvasTexture(glow);
-      near.forEach(({ t, x: tx, z: tz }) => {
+      near.filter(o => o.t.kind !== 'village').forEach(({ t, x: tx, z: tz }) => {
         const r = t.kind === 'city' ? 3.2 : t.kind === 'town' ? 1.1 + Math.min(.8, t.pop / 12000) : .45;
         const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: gTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: t.kind === 'village' ? .25 : .45 }));
         m.rotation.x = -Math.PI / 2; m.position.set(tx, hAt(tx, tz) + .08, tz); m.renderOrder = 1; m.userData.op = m.material.opacity; glows.push(m); scene.add(m);
@@ -327,14 +342,15 @@
         for (const [l, until] of lblOn){ if (!l.home && until === Infinity) lblOn.set(l, lblClock + 3); else if (!ok(l) || (!l.home && lblClock > until)) lblOn.delete(l); }
         labels.forEach(l => { if (l.home && ok(l) && !lblOn.has(l)) lblOn.set(l, Infinity); });
         // anything now overlapping (camera moved): the later one gives way
-        const kept = []; for (const [l] of lblOn){ const bx = box(l); if (!l.home && kept.some(q => hit(bx, q))) lblOn.delete(l); else kept.push(bx); }
+        const big = (p2, q) => { const ix = Math.min(p2[2], q[2]) - Math.max(p2[0], q[0]), iy = Math.min(p2[3], q[3]) - Math.max(p2[1], q[1]); return ix > 0 && iy > 0 && ix * iy > .35 * Math.min((p2[2] - p2[0]) * (p2[3] - p2[1]), (q[2] - q[0]) * (q[3] - q[1])); };
+        const kept = []; for (const [l] of lblOn){ const bx = box(l); if (!l.home && kept.some(q => big(bx, q))) lblOn.delete(l); else kept.push(bx); }   // only give way when they really pile up
         // still-fading names count as taken space so nothing lands on top of them
         labels.forEach(l => { if (!lblOn.has(l) && l.sp.material.opacity > .08 && frus.containsPoint(l.sp.position)) kept.push(box(l)); });
         if (lblOn.size < 6){
           const cand = labels.filter(l => !lblOn.has(l) && l.sp.material.opacity < .05 && ok(l)).sort((a3, b3) => (a3.seen || 0) - (b3.seen || 0) || (b3.big - a3.big));
           const need = [];
           for (const l of cand){ if (lblOn.size >= 6) break; const bx = box(l); if (kept.some(q => hit(bx, q))) continue;
-            kept.push(bx); lblOn.set(l, lblClock + 3 + lblOn.size * .45); l.seen = lblClock; if (l.hi == null && !l.req) need.push(l);
+            if (!l.sp.material.map) drawLabel(l); kept.push(box(l)); lblOn.set(l, lblClock + 3 + lblOn.size * .45); l.seen = lblClock; if (l.hi == null && !l.req) need.push(l);
             if (lblOn.size >= 6 || cand.length > 6) break; }   // one new name per tick, so they come in one after another
           if (need.length) addTemps(need);
         }
@@ -439,12 +455,27 @@
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     const sv = { on: false, yaw: 0, pitch: .15, x: 0, z: 0 };
     let orbA = null; const orbFromCam = () => { if (cam) orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x); };
+    function placeFocus(x, z){   // pin, dot and orbit centre at a point
+      fc.x = x; fc.z = z; fc3.set(x, hAt(x, z) + 1.5, z);
+      const g1 = hAt(x, z); pin.scale.y = (TOP + 2 - g1) / (TOP + 2); pin.position.set(x, g1 + (TOP + 2 - g1) / 2, z); dot.position.x = x; dot.position.z = z;
+    }
+    // choosing a place flies there: an eased glide that rises a little on long trips, so the ground has time to load on the way
+    let flight = null;
     function setFocus(o){ sv.on = false;
-      fc.x = o.x; fc.z = o.z; fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null; fc3.set(o.x, hAt(o.x, o.z) + 1.5, o.z);
+      fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null;
       labels.forEach(l => { l.home = o.name ? l.name === o.name : l.home0; });
-      // the pin moves to the chosen town
-      const g1 = hAt(o.x, o.z); pin.scale.y = (TOP + 2 - g1) / (TOP + 2); pin.position.set(o.x, g1 + (TOP + 2 - g1) / 2, o.z); dot.position.x = o.x; dot.position.z = o.z;
-      const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize(); mT = 0; orbFromCam();
+      const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
+      const d = Math.hypot(o.x - fc.x, o.z - fc.z);
+      if (d < .05 || !cam){ placeFocus(o.x, o.z); orbFromCam(); return; }
+      flight = { x0: fc.x, z0: fc.z, x1: o.x, z1: o.z, t: 0, dur: Math.max(3, Math.min(7, 2.2 + d / 8)), lift: Math.min(14, d * .35), d0: dist };
+      glide = null;
+    }
+    function tickFlight(dt){
+      if (!flight) return; const f = flight; f.t += dt; const u = Math.min(1, f.t / f.dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+      const ox = fc.x, oz = fc.z; placeFocus(f.x0 + (f.x1 - f.x0) * e, f.z0 + (f.z1 - f.z0) * e); flight.arc = Math.sin(Math.PI * e) * f.lift;
+      if (mode === 'map'){ tgt.x += fc.x - ox; tgt.z += fc.z - oz; dist = f.d0 + flight.arc * 1.6; }
+      else if (mode === 'orbit') orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x);   // keep facing along the way
+      if (u >= 1){ flight = null; orbFromCam(); }
     }
     const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
     const kmU = km, mU = 1 / (1000 * kmU);       // scene units per metre across the ground
@@ -483,7 +514,7 @@
     }
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
     const MODES = {
-      orbit:  t => { const a = orbA; return [new THREE.Vector3(fc.x + Math.cos(a) * 30, 14, fc.z + Math.sin(a) * 30), fc3]; },
+      orbit:  t => { const a = orbA, up = flight ? flight.arc : 0; return [new THREE.Vector3(fc.x + Math.cos(a) * 30, 14 + up, fc.z + Math.sin(a) * 30), fc3]; },
       through:t => { const c = rainC(), u = ((t * 5) % 140) - 70, p = new THREE.Vector3(c.x - dir.z * u, 0, c.z + dir.x * u); p.y = Math.max(3.6, hAt(p.x, p.z) + 1.5); return [p, p.clone().add(new THREE.Vector3(-dir.z * 12, -.6, dir.x * 12))]; },
       rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(fc.x - dir.x * (6 + 44 * e), 1.6 + 40 * e, fc.z - dir.z * (6 + 44 * e)), fc3]; },
       top:    t => { const a = t * .06, c = rainC(), mx = (fc.x + c.x) / 2, mz = (fc.z + c.z) / 2; return [new THREE.Vector3(mx + Math.sin(a) * 6, 95, mz + Math.cos(a) * 6), new THREE.Vector3(mx, 0, mz)]; },
@@ -530,7 +561,7 @@
       const hit = ray.intersectObjects(vis)[0]; if (!hit) return false;
       const l = labels.find(q => q.sp === hit.object); setFocus(l);
       const note = document.getElementById('r3Note'); note.textContent = `Centred on ${l.name}`; note.style.display = ''; clearTimeout(tapAt.t); tapAt.t = setTimeout(() => { note.style.display = 'none'; }, 2200);
-      if (mode === 'map'){ glide = { x: l.x, z: l.z, d: Math.min(dist, 10) }; } return true;
+      return true;
     }
     let glide = null, lastMove = 0;
     const minDist = () => nearTown(tgt) || dist < 3 ? .03 : .3;
@@ -576,11 +607,17 @@
     document.getElementById('r3Play').textContent = '❚❚';
     document.getElementById('r3Credit').textContent = `${bom.rv ? 'Radar: RainViewer' : `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology`} · Imagery © Esri, Maxar, Earthstar Geographics · Roads and places © OpenStreetMap contributors (OpenFreeMap) · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
     show(ft);
+    const perf = { n: 0, t: 0, last: performance.now() };
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
+      tickFlight(dt);
+      // keep it smooth on phones: if frames come slowly, draw at a lower resolution
+      perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
+      if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
+        if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map') mapCam(dt);
       else {
-        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; orbA += dt * .12; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
+        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight) orbA += dt * .12; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt * (frames.length - 1) / 15); show(ft); }
