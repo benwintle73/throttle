@@ -756,7 +756,10 @@
       x.fillStyle = 'rgba(150,152,140,.35)'; [[50, 50, 9], [74, 44, 6], [68, 72, 11], [44, 78, 6], [82, 66, 5]].forEach(([a, b, rr]) => { x.beginPath(); x.arc(a, b, rr, 0, 7); x.fill(); }); x.restore();
       moonS.material.map.needsUpdate = true; }
     let sunV = new THREE.Vector3(0, 1, 0), moonV = new THREE.Vector3(0, -1, 0);
-    function placeOrbs(){
+    const cmp = document.getElementById('r3Cmp'), dial = cmp && cmp.querySelector('.r3-dial'), cmpTxt = cmp && cmp.querySelector('b'); let lastHd = 999;
+    function tickCompass(){ if (!cmp) return; const f = look.clone().sub(cam.position), hd = (Math.atan2(f.x, -f.z) * 180 / Math.PI + 360) % 360;   // which way the camera faces (0 = north)
+      if (Math.abs(hd - lastHd) < .5) return; lastHd = hd; dial.style.transform = `rotate(${-hd}deg)`; dial.style.setProperty('--hd', hd + 'deg'); cmpTxt.textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(hd / 45) % 8]; }
+    function placeOrbs(){ tickCompass();
       // shown in their true compass direction, with height in the sky squeezed down so they sit in view as you circle
       const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
       sunS.position.copy(cam.position).addScaledVector(low(sunV), 340); moonS.position.copy(cam.position).addScaledVector(low(moonV), 330);
@@ -773,8 +776,8 @@
       const col = i => mixC(mixC(SK.night[i], SK.day[i], day), SK.dawn[i], tw * .75);
       const top = col(0), mid = col(1), hor = col(2); paintSky('#' + top.getHexString(), '#' + mid.getHexString(), '#' + hor.getHexString());
       const fogc = mixC(hor, mid, .35); scene.fog.color.copy(fogc); cloudMat.uniforms.fogC.value.copy(fogc); mat.uniforms.fogC.value.copy(fogc);
-      sunL.position.copy(sd.v.clone().multiplyScalar(100).setY(Math.max(8, sd.v.y * 100))); sunL.intensity = .15 + 1.65 * day; sunL.color.copy(mixC(C('#ffffff'), C('#FFB27A'), tw));
-      ambL.intensity = .38 + 1.2 * day; ambL.color.copy(mixC(C('#6E80B8'), C('#ffffff'), day)); litU.value = .25 + .75 * Math.max(day, tw * .6);
+      (sd.v.y > -.05 ? sunL.position.copy(sd.v.clone().multiplyScalar(100).setY(Math.max(8, sd.v.y * 100))) : sunL.position.copy(moonV.clone().multiplyScalar(100).setY(Math.max(30, moonV.y * 100))));   // light from the moon's side at night sunL.intensity = .55 + 1.25 * day; sunL.color.copy(day > .05 ? mixC(C('#ffffff'), C('#FFB27A'), tw) : C('#B8C8F0'));
+      ambL.intensity = 1.05 + .55 * day; ambL.color.copy(mixC(C('#9FB2E6'), C('#ffffff'), day)); litU.value = .5 + .5 * Math.max(day, tw * .6);   // at night the land stays softly lit, as if by moonlight
       stars.material.opacity = Math.max(0, .85 - day * 1.6); far.material.color.copy(mixC(C('#0A1220'), C('#2A3850'), day));
     }
     // -- wind: real wind for this place slants the rain and drifts faint streaks across the ground
