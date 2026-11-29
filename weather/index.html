@@ -853,6 +853,7 @@
   .tm-foot .day-more{margin:0}
   .tm-radar{display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.16);color:inherit;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
   .tm-radar svg{width:16px;height:16px}
+  .tm-btns{display:flex;gap:8px}
   .tm-hint{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;opacity:.7}
   .tm-hint .chev{width:14px;height:14px}
   /* ===== Local news ===== */
@@ -1262,6 +1263,12 @@
   #r3View{position:absolute;inset:0}
   #r3View canvas{display:block;width:100%;height:100%}
   .r3-top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#0B1220cc,transparent);pointer-events:none}
+  .r3-find{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 74px);z-index:6;background:rgba(14,20,34,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:10px;max-height:60dvh;overflow-y:auto;color:#fff}
+  .r3-find form{display:flex;gap:8px}.r3-find input{flex:1;min-width:0;font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.1);border:0;border-radius:12px;padding:11px 12px;outline:none}
+  .r3-find .r3-x{border:0;background:none;color:#8FCBFF;font:inherit;font-weight:600;font-size:15px;padding:0 6px}
+  .r3-find h6{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;opacity:.5;margin:12px 6px 4px;font-weight:700}
+  .r3-find .r3-row{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:inherit;padding:10px 8px;border-radius:12px}.r3-find .r3-row:active{background:rgba(255,255,255,.1)}
+  .r3-find .r3-row b{font-size:15px;font-weight:600}.r3-find .r3-row small{display:block;font-size:12px;opacity:.6}
   .r3-top b{font-size:22px;display:block}.r3-top small{font-size:13px;opacity:.8}.r3-top button{pointer-events:auto}
   .r3-msg{position:absolute;left:12%;right:12%;top:38%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
   .r3-spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.18);border-top-color:#5AB8FF;animation:r3s .9s linear infinite}
@@ -1547,9 +1554,11 @@
 </div>
 <div class="r3" id="r3Page">
   <div id="r3View"></div>
+  <div class="r3-find" id="r3Find" style="display:none"><form id="r3Form" autocomplete="off"><input id="r3Q" type="search" placeholder="Search a town or place" enterkeyhint="go"><button type="button" class="r3-x" onclick="r3FindClose()">Done</button></form><div id="r3List"></div></div>
   <div class="r3-top">
     <div><b>3D rain</b><small id="r3Time"></small></div>
-    <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <span style="display:flex;gap:8px"><button class="icon-btn" onclick="r3Find()" aria-label="Find a place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
   </div>
   <div class="r3-note" id="r3Note" style="display:none"></div>
   <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
@@ -1752,7 +1761,7 @@ function dailyCardHTML(days, d){
   if (open) return `<section class="card daily-card open" id="dailyCard">
       <h2 class="fold" onclick="toggleDaily()">${svgCal()} 7-day forecast${CHEV}</h2>
       ${days.join('')}
-      <div class="tm-foot"><button class="tm-radar" onclick="event.stopPropagation();openRadar()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Rain radar</button><button class="day-more" onclick="toggleDaily()">Show less</button></div>
+      <div class="tm-foot"><span class="tm-btns"><button class="tm-radar" onclick="event.stopPropagation();openRadar()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Rain radar</button><button class="tm-radar" onclick="event.stopPropagation();go3D()">🌧 3D rain</button></span><button class="day-more" onclick="toggleDaily()">Show less</button></div>
     </section>`;
   const i = dy.time.length > 1 ? 1 : 0, code = dy.weather_code[i], p = dy.precipitation_probability_max[i];
   const long = new Date(dy.time[i] + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'long' });
@@ -1764,7 +1773,7 @@ function dailyCardHTML(days, d){
         <div class="tm-t"><b>${r0(dy.temperature_2m_max[i])}°</b><span>${r0(dy.temperature_2m_min[i])}°</span></div>
       </div>
       ${strip ? `<div class="tm-strip">${strip}</div>` : ''}
-      <div class="tm-foot"><button class="tm-radar" onclick="event.stopPropagation();openRadar()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Rain radar</button><span class="tm-hint">7 days${CHEV}</span></div>
+      <div class="tm-foot"><span class="tm-btns"><button class="tm-radar" onclick="event.stopPropagation();openRadar()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Rain radar</button><button class="tm-radar" onclick="event.stopPropagation();go3D()">🌧 3D rain</button></span><span class="tm-hint">7 days${CHEV}</span></div>
     </section>`;
 }
 function toggleDaily(){ store.set('wx_daily_open', !store.get('wx_daily_open', false), true); if (lastData) render(lastData); }
@@ -4148,10 +4157,42 @@ function showFrame(i){
 }
 function playRadar(){ stopRadar(); $('rpPlay').textContent = '❚❚'; let i = 0; rTimer = setInterval(() => { showFrame(i); i = (i + 1) % rFrames.length; if (i === 0) { clearInterval(rTimer); setTimeout(() => { if ($('rpPlay').textContent === '❚❚') playRadar(); }, 1200); } }, 500); }
 function stopRadar(){ clearInterval(rTimer); rTimer = null; $('rpPlay').textContent = '▶'; }
+// straight to 3D rain from the forecast card: finds the BoM radar for this place first
+async function go3D(){
+  let bom; try { bom = await loadBom(); } catch (e) { toast(e.message === 'outside' ? 'No BoM radar covers here' : 'Radar not responding — try again soon'); return; }
+  rBom = bom; open3D();
+}
 async function open3D(){
   if (!rBom) return; stopRadar();
   try { if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); } catch { toast('3D view couldn’t load'); return; }
   Rain3D.open({ ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon });
+}
+// 3D rain: jump to a favourite or any searched place; a place outside this radar loads the radar that covers it
+let r3Res = [], r3T;
+function r3Rows(list, tag){ return list.map((p, i) => `<button class="r3-row" data-k="${tag}${i}"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</button>`).join(''); }
+function r3Draw(){
+  const q = $('r3Q').value.trim();
+  $('r3List').innerHTML = q.length >= 2 ? (r3Res.length ? r3Rows(r3Res, 'r') : '<h6>No places found</h6>')
+    : `<h6>Favourites</h6>${saved.length ? r3Rows(saved, 'f') : '<h6 style="text-transform:none;letter-spacing:0">Tap ☆ on a place in the app to add favourites</h6>'}`;
+}
+function r3Find(){ $('r3Find').style.display = ''; $('r3Q').value = ''; r3Res = []; r3Draw(); }
+function r3FindClose(){ $('r3Find').style.display = 'none'; $('r3Q').blur(); }
+$('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
+  const q = $('r3Q').value.trim(); if (q.length < 2){ r3Res = []; return r3Draw(); }
+  try { const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=7&language=en&format=json`)).json();
+    r3Res = (j.results || []).map(x => ({ name: x.name, sub: [x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude })); } catch { r3Res = []; }
+  r3Draw(); }, 250); };
+$('r3Form').onsubmit = e => { e.preventDefault(); if (r3Res[0]) r3Go(r3Res[0]); };
+$('r3List').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; r3Go((k[0] === 'f' ? saved : r3Res)[+k.slice(1)]); };
+async function r3Go(p){
+  r3FindClose(); const note = $('r3Note');
+  if (Rain3D.goTo(p)){ note.textContent = `Centred on ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2200); return; }
+  note.textContent = `Finding the radar for ${p.name}…`; note.style.display = '';
+  try {
+    const j = await (await fetch(`${SB_URL}/functions/v1/weather-radar?lat=${p.lat.toFixed(3)}&lon=${p.lon.toFixed(3)}&km=${store.get('wx_radar_km', 128)}`)).json();
+    if (j.outside || !j.frames || !j.frames.length) throw new Error(j.outside ? 'outside' : 'none');
+    note.style.display = 'none'; Rain3D.open({ ...j, base: SB_URL }, { lat: p.lat, lon: p.lon });
+  } catch (e) { note.textContent = e.message === 'outside' ? `No BoM radar covers ${p.name}` : `Couldn’t load the radar for ${p.name}`; setTimeout(() => { note.style.display = 'none'; }, 3500); }
 }
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); }
 $('rpClose').onclick = closeRadar;
@@ -4786,7 +4827,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '2.95', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '2.97', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

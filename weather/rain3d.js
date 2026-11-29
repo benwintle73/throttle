@@ -241,20 +241,40 @@
 
     // towns (added once OpenStreetMap answers): a scatter of low houses sized to the town, plus name labels that take turns
     const labels = [], glows = [];
+    // name tag: town name, plus today's high and low once the forecast arrives
+    function drawLabel(l){
+      const f = l.big ? 40 : l.small ? 28 : 32, H = f + 22, c = document.createElement('canvas'), x = c.getContext('2d'), fnt = `700 ${f}px -apple-system,system-ui,sans-serif`, sm = `600 ${Math.round(f * .8)}px -apple-system,system-ui,sans-serif`;
+      x.font = fnt; const nw = x.measureText(l.name).width; let hw = 0, lw = 0;
+      const hi = l.hi != null ? Math.round(l.hi) + '°' : '', lo = l.lo != null ? Math.round(l.lo) + '°' : '';
+      if (hi){ x.font = sm; hw = x.measureText(hi).width; lw = x.measureText(lo).width; }
+      const tw = Math.ceil(nw + (hi ? 18 + hw + 10 + lw : 0)) + 28; c.width = tw; c.height = H;
+      x.fillStyle = 'rgba(10,16,28,.6)'; x.beginPath(); x.roundRect(0, 0, tw, H, H / 2); x.fill(); x.textBaseline = 'middle';
+      x.font = fnt; x.fillStyle = '#fff'; x.fillText(l.name, 14, H / 2 + 1);
+      if (hi){ x.font = sm; x.fillStyle = '#FFB36B'; x.fillText(hi, 14 + nw + 18, H / 2 + 1); x.fillStyle = '#8FCBFF'; x.fillText(lo, 14 + nw + 18 + hw + 10, H / 2 + 1); }
+      const old = l.sp.material.map, tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace; l.sp.material.map = tex2; l.sp.material.needsUpdate = true; if (old) old.dispose();
+      const hh = l.big ? .042 : l.small ? .031 : .036; l.sp.scale.set(hh * tw / H, hh, 1);
+    }
+    async function addTemps(only){
+      const ls = (only || labels.filter(l => !l.small)).filter(l => l.hi == null && !l.req); if (!ls.length) return; ls.forEach(l => { l.req = true; });
+      for (let i = 0; i < ls.length; i += 80){ const part = ls.slice(i, i + 80);
+        try {
+          const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${part.map(l => l.lat.toFixed(3)).join(',')}&longitude=${part.map(l => l.lon.toFixed(3)).join(',')}&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+          let j = await r.json(); if (!Array.isArray(j)) j = [j];
+          j.forEach((d, k) => { const l = part[k]; if (l && d.daily){ l.hi = d.daily.temperature_2m_max[0]; l.lo = d.daily.temperature_2m_min[0]; if (st) drawLabel(l); } });
+        } catch {}
+      }
+    }
     function addPlaces(places){
       const near = places.map(t => ({ t, x: (t.lon - w) / (e - w) * G - half, z: (n - t.lat) / (n - s) * G - half })).filter(o => Math.abs(o.x) < half && Math.abs(o.z) < half);
       let homeTown = null, hd = 1e9; near.forEach(o => { const d = Math.hypot(o.x - px, o.z - pz); if (d < hd && o.t.kind !== 'village'){ hd = d; homeTown = o; } });
       if (homeTown && hd < 3) townName = homeTown.t.name;
       near.forEach(({ t, x: tx, z: tz }) => {
         const city = t.kind === 'city', town = t.kind === 'town', big = city && t.pop > 50000;
-        if (t.kind !== 'village'){
-          const c = document.createElement('canvas'), x = c.getContext('2d'), f = city ? 40 : 32; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
-          const tw = Math.ceil(x.measureText(t.name).width) + 28; c.width = tw; c.height = f + 22; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
-          x.fillStyle = 'rgba(10,16,28,.6)'; x.beginPath(); x.roundRect(0, 0, tw, f + 22, (f + 22) / 2); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t.name, 14, (f + 22) / 2 + 1);
-          const tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace;
-          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex2, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false, opacity: 0 }));
-          const hh = city ? .042 : .036; sp.scale.set(hh * tw / (f + 22), hh, 1); sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(tx, hAt(tx, tz) + .5, tz); scene.add(sp);
-          labels.push({ sp, home: homeTown && homeTown.t === t, home0: homeTown && homeTown.t === t, big: city, x: tx, z: tz, lat: t.lat, lon: t.lon, name: t.name });
+        {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false, opacity: 0 }));
+          sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(tx, hAt(tx, tz) + .5, tz); scene.add(sp);
+          const lab = { sp, home: homeTown && homeTown.t === t, home0: homeTown && homeTown.t === t, big: city, small: t.kind === 'village', x: tx, z: tz, lat: t.lat, lon: t.lon, name: t.name };
+          drawLabel(lab); labels.push(lab);
         }
       });
       const glow = document.createElement('canvas'); glow.width = glow.height = 64; { const x = glow.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -268,15 +288,24 @@
     }
     let townName = 'Your town';
     // only a few names at once: your own town stays, the nearest others take turns fading in and out
-    let lblT = 0, lblI = 0; const tmpV = new THREE.Vector3(), frus = new THREE.Frustum(), pm = new THREE.Matrix4();
+    let lblT = 1, lblI = 0, lblSet = new Set(); const tmpV = new THREE.Vector3(), frus = new THREE.Frustum(), pm = new THREE.Matrix4();
     function tickLabels(dt){
       if (!labels.length) return;
-      lblT += dt; if (lblT > 3.5){ lblT = 0; lblI++; }
-      pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frus.setFromProjectionMatrix(pm);
-      const cand = labels.filter(l => !l.home && frus.containsPoint(l.sp.position) && l.sp.position.distanceTo(cam.position) < 110)
-        .sort((a3, b3) => (a3.sp.position.distanceTo(cam.position) - (a3.big ? 25 : 0)) - (b3.sp.position.distanceTo(cam.position) - (b3.big ? 25 : 0))).slice(0, 8);
-      const show2 = new Set(); for (let k = 0; k < Math.min(2, cand.length); k++) show2.add(cand[(lblI * 2 + k) % cand.length]);
-      labels.forEach(l => { const want2 = l.home || show2.has(l) ? 1 : 0, m = l.sp.material; m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3); l.sp.visible = m.opacity > .02; });
+      lblT += dt;
+      if (lblT > .25){ lblT = 0;   // pick which names fit on screen without overlapping: your town first, then cities, then the nearest
+        pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frus.setFromProjectionMatrix(pm);
+        const W2 = el.clientWidth, H2 = el.clientHeight, boxes = [], want = new Set(), need = [];
+        const cand = labels.filter(l => frus.containsPoint(l.sp.position)).map(l => ({ l, d: l.sp.position.distanceTo(cam.position) }))
+          .filter(o => o.l.home || o.d < (o.l.small ? 14 : o.l.big ? 160 : 90))
+          .sort((a3, b3) => (b3.l.home - a3.l.home) || (a3.d - (a3.l.big ? 30 : 0) - (a3.l.small ? -6 : 0)) - (b3.d - (b3.l.big ? 30 : 0) - (b3.l.small ? -6 : 0)));
+        for (const { l } of cand){ if (want.size >= 14) break;
+          tmpV.copy(l.sp.position).project(cam); const cx = (tmpV.x + 1) / 2 * W2, cy = (1 - tmpV.y) / 2 * H2, hp = l.sp.scale.y * H2 * .5 + 4, wp = hp * l.sp.scale.x / l.sp.scale.y;
+          const bx = [cx - wp / 2, cy - hp, cx + wp / 2, cy];
+          if (!l.home && boxes.some(q => bx[0] < q[2] && bx[2] > q[0] && bx[1] < q[3] && bx[3] > q[1])) continue;
+          boxes.push(bx); want.add(l); if (l.hi == null && !l.req) need.push(l); }
+        lblSet = want; if (need.length) addTemps(need);
+      }
+      labels.forEach(l => { const want2 = l.home || lblSet.has(l) ? 1 : 0, m = l.sp.material; m.opacity += (want2 - m.opacity) * Math.min(1, dt * 4); l.sp.visible = m.opacity > .02; });
     }
 
     // ---- the rain field: each radar picture becomes a soft texture; between pictures the rain is slid along
@@ -532,9 +561,17 @@
     raf = requestAnimationFrame(loop);
     const onResize = () => { const w2 = host.clientWidth, h2 = host.clientHeight; renderer.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); };
     addEventListener('resize', onResize);
-    st = { addPlaces, stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    function goTo(p){
+      const x = (p.lon - w) / (e - w) * G - half, z = (n - p.lat) / (n - s) * G - half; if (Math.abs(x) > half - 1 || Math.abs(z) > half - 1) return false;
+      let l = labels.find(q => q.name === p.name && Math.hypot(q.x - x, q.z - z) < 3) || labels.find(q => Math.hypot(q.x - x, q.z - z) < .6);
+      if (!l){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false, opacity: 0 }));
+        sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(x, hAt(x, z) + .5, z); scene.add(sp);
+        l = { sp, home: false, home0: false, big: false, small: false, x, z, lat: p.lat, lon: p.lon, name: p.name }; drawLabel(l); labels.push(l); addTemps([l]); }
+      setFocus(l); setMode('orbit'); return true;
+    }
+    st = { addPlaces(pl){ addPlaces(pl); addTemps(); }, goTo, stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   function close(keepOpen){ if (st){ st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
-  window.Rain3D = { open, close };
+  window.Rain3D = { open, close, goTo: p => !!(st && st.goTo(p)) };
 })();
