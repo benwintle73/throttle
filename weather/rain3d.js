@@ -685,7 +685,7 @@
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      tickFlight(dt); tickLive(dt); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
+      tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
@@ -928,10 +928,20 @@
   function kmBall(){
     const bc = document.createElement('canvas'); bc.width = bc.height = 256; const bx = bc.getContext('2d'), tex = new THREE.CanvasTexture(bc); tex.colorSpace = THREE.SRGBColorSpace; let cur = '';
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.15, .15, 1); sp.renderOrder = 9;
-    sp.setText = txt => { if (txt === cur) return; cur = txt; bx.clearRect(0, 0, 256, 256); bx.fillStyle = '#FF2E78'; bx.beginPath(); bx.arc(128, 128, 124, 0, 7); bx.fill(); bx.lineWidth = 6; bx.strokeStyle = 'rgba(255,255,255,.9)'; bx.stroke();
+    sp.material.visible = false; sp.setText = txt => { sp.cur = txt; if (txt === cur) return; cur = txt; bx.clearRect(0, 0, 256, 256); bx.fillStyle = '#FF2E78'; bx.beginPath(); bx.arc(128, 128, 124, 0, 7); bx.fill(); bx.lineWidth = 6; bx.strokeStyle = 'rgba(255,255,255,.9)'; bx.stroke();
       bx.fillStyle = '#fff'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; const [a1, a2] = txt.split(' '); bx.font = `800 ${a1.length > 4 ? 62 : 76}px -apple-system,system-ui,sans-serif`; bx.fillText(a1, 128, a2 ? 112 : 128);
       if (a2){ bx.font = '700 40px -apple-system,system-ui,sans-serif'; bx.fillText(a2, 128, 176); } tex.needsUpdate = true; };
     return sp;
+  }
+  // the distance ball is drawn as a page element on top of everything (the 3D sprite only tracks where it is)
+  function kmSync(sp, cam, el){
+    let d = document.getElementById('r3Km'); if (!d){ d = document.createElement('div'); d.id = 'r3Km'; document.getElementById('r3Page').appendChild(d); }
+    if (!sp || !sp.visible || sp.material.opacity < .02){ d.style.opacity = 0; return; }
+    const v = sp.position.clone().project(cam), r = el.getBoundingClientRect();
+    if (v.z > 1){ d.style.opacity = 0; return; }
+    d.style.transform = `translate(${(r.left + (v.x + 1) / 2 * r.width).toFixed(1)}px, ${(r.top + (1 - v.y) / 2 * r.height).toFixed(1)}px)`;
+    d.style.opacity = sp.material.opacity.toFixed(2);
+    if (d.dataset.t !== sp.cur){ d.dataset.t = sp.cur; const [a, b] = String(sp.cur).split(' '); d.innerHTML = `<b>${a}</b>${b ? `<small>${b}</small>` : ''}`; }
   }
   const kmTxt = k => (k >= 10 ? Math.round(k).toLocaleString('en-AU') : k.toFixed(1)) + ' km';
   const kmBetween = (a, b) => { const r = Math.PI / 180; return 2 * 6371 * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2)); };
@@ -1010,7 +1020,7 @@
         if (dive){   // last moments: glide into exactly the view the rain map opens with, so the swap is invisible
           dive.t += dt; const v = Math.min(1, dive.t / 2.6), q = v * v * (3 - 2 * v); dot.material.opacity = 1 - Math.min(1, v * 2.5);
           cam.position.lerpVectors(dive.p0, dive.p1, q); look.lerpVectors(dive.l0, Bs, q); up.lerpVectors(dive.u0, dive.u1, q).normalize(); cam.up.copy(up); cam.lookAt(look); cam.rotateZ(dive.r0 * (1 - q));
-          ren.render(scene, cam); if (v >= 1 && !out){ out = 1; done(dive.ang); } return;
+          ren.render(scene, cam); kmSync(dot, cam, ren.domElement); if (v >= 1 && !out){ out = 1; done(dive.ang); } return;
         }
         // heading: turn toward the destination along the curve of the Earth, banking as it turns
         const T = u < 1 ? slerp(Math.min(1, e + .002)).sub(slerp(e)).normalize() : null;
@@ -1024,7 +1034,7 @@
         if (blend && blend.t < 2.4){ blend.t += dt; const k = Math.min(1, blend.t / 2.4), q = k * k * (3 - 2 * k);
           cam.position.lerpVectors(blend.p, cam.position, q); look.lerpVectors(blend.l, look, q); cam.up.lerpVectors(blend.u, nrm, q).normalize(); cam.lookAt(look); cam.rotateZ(roll * q); }
         else { cam.lookAt(look); cam.rotateZ(roll); }
-        ren.render(scene, cam);
+        ren.render(scene, cam); kmSync(dot, cam, ren.domElement);
         if (ready && ready !== 'fail' && !readyAt) readyAt = t;
         if (u >= 1 && ready && (ready === 'fail' || t - readyAt > .9)){
           if (ready === 'fail'){ if (!out){ out = 1; done(null); } return; }
@@ -1036,7 +1046,7 @@
       };
       raf = requestAnimationFrame(step);
     });
-    return { ang: travel.lastAng, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); ren.forceContextLoss(); texs.forEach(t2 => t2.dispose()); ov.remove(); }, 900); } };
+    return { ang: travel.lastAng, finish(){ kmSync(null); ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); ren.forceContextLoss(); texs.forEach(t2 => t2.dispose()); ov.remove(); }, 900); } };
   }
   async function flyTo(to, bomP){
     if (!st) return false; const from = st.where();
@@ -1051,6 +1061,6 @@
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
   }
-  function close(keepOpen){ if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
+  function close(keepOpen){ try { kmSync(null); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
   window.Rain3D = { open, close, flyTo, goTo: p => !!(st && st.goTo(p)) };
 })();
