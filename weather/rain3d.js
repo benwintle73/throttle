@@ -285,7 +285,9 @@
       const hi = l.hi != null ? Math.round(l.hi) + '°' : '', lo = l.lo != null ? Math.round(l.lo) + '°' : '';
       if (hi){ x.font = sm; hw = x.measureText(hi).width; lw = x.measureText(lo).width; }
       const tw = Math.ceil(nw + (hi ? 18 + hw + 10 + lw : 0)) + 28; c.width = tw; c.height = H;
-      x.fillStyle = 'rgba(10,16,28,.6)'; x.beginPath(); x.roundRect(0, 0, tw, H, H / 2); x.fill(); x.textBaseline = 'middle';
+      x.fillStyle = l.home ? 'rgba(10,16,28,.78)' : 'rgba(10,16,28,.6)'; x.beginPath(); x.roundRect(l.home ? 3 : 0, l.home ? 3 : 0, l.home ? tw - 6 : tw, l.home ? H - 6 : H, (H - (l.home ? 6 : 0)) / 2); x.fill();
+      if (l.home){ x.lineWidth = 5; x.strokeStyle = '#FF2E78'; x.stroke(); }   // the town you picked has a pink edge
+      x.textBaseline = 'middle';
       x.font = fnt; x.fillStyle = '#fff'; x.fillText(l.name, 14, H / 2 + 1);
       if (hi){ x.font = sm; x.fillStyle = '#FFB36B'; x.fillText(hi, 14 + nw + 18, H / 2 + 1); x.fillStyle = '#8FCBFF'; x.fillText(lo, 14 + nw + 18 + hw + 10, H / 2 + 1); }
       const old = l.sp.material.map, tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace; l.sp.material.map = tex2; l.sp.material.needsUpdate = true; if (old) old.dispose();
@@ -349,7 +351,8 @@
         labels.forEach(l => { if (l.home && ok(l) && !lblOn.has(l)) lblOn.set(l, Infinity); });
         // anything now overlapping (camera moved): the later one gives way
         const big = (p2, q) => { const ix = Math.min(p2[2], q[2]) - Math.max(p2[0], q[0]), iy = Math.min(p2[3], q[3]) - Math.max(p2[1], q[1]); return ix > 0 && iy > 0 && ix * iy > .35 * Math.min((p2[2] - p2[0]) * (p2[3] - p2[1]), (q[2] - q[0]) * (q[3] - q[1])); };
-        const kept = []; for (const [l] of lblOn){ const bx = box(l); if (!l.home && kept.some(q => big(bx, q))) lblOn.delete(l); else kept.push(bx); }   // only give way when they really pile up
+        const kept = [], homes = []; for (const [l] of lblOn) if (l.home){ const bx = box(l); kept.push(bx); homes.push(bx); }
+        for (const [l] of lblOn){ if (l.home) continue; const bx = box(l); if (homes.some(q => hit(bx, q)) || kept.some(q => big(bx, q))) lblOn.delete(l); else kept.push(bx); }   // nothing ever sits on your town's tag   // only give way when they really pile up
         // still-fading names count as taken space so nothing lands on top of them
         labels.forEach(l => { if (!lblOn.has(l) && l.sp.material.opacity > .08 && frus.containsPoint(l.sp.position)) kept.push(box(l)); });
         if (lblOn.size < 6){
@@ -473,7 +476,7 @@
     let flight = null;
     function setFocus(o){ sv.on = false; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
       fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null;
-      labels.forEach(l => { l.home = o.name ? l.name === o.name : l.home0; });
+      labels.forEach(l => { const was = l.home; l.home = o.name ? l.name === o.name : l.home0; if (was !== l.home && l.sp.material.map) drawLabel(l); });
       const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
       const d = Math.hypot(o.x - fc.x, o.z - fc.z);
       if (d < .05 || !cam){ placeFocus(o.x, o.z); orbFromCam(); return; }
@@ -676,7 +679,7 @@
     const ov = document.createElement('div'); ov.className = 'r3-fly'; view.after(ov); page.classList.add('flying');
     const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight;
     const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(W, H); ov.appendChild(ren.domElement);
-    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, W / H, .05, 600); scene.background = new THREE.Color('#0B1220'); scene.fog = new THREE.Fog('#24324F', 60, 220);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, W / H, .05, 600); scene.background = new THREE.Color('#0B1220'); scene.fog = new THREE.Fog('#24324F', 60, 220);
     // map of the area between the two places
     let mx0 = Math.min(mX(from.lon), mX(to.lon)), mx1 = Math.max(mX(from.lon), mX(to.lon)), my0 = Math.min(mY(from.lat), mY(to.lat)), my1 = Math.max(mY(from.lat), mY(to.lat));
     const span = Math.max(mx1 - mx0, my1 - my0, 4 / 360), pad = span * .45; mx0 -= pad; mx1 += pad; my0 -= pad; my1 += pad;
@@ -691,12 +694,20 @@
       im.onload = () => { const x0 = (X / N - mx0) / (mx1 - mx0) * cv.width, y0 = (Y / N - my0) / (my1 - my0) * cv.height, w = cv.width / ((mx1 - mx0) * N); cx2.drawImage(im, x0, y0, w + 1, w * cv.height / cv.width * (mx1 - mx0) / (my1 - my0) + 1); tex.needsUpdate = true; };
       im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`;
     }
-    const A = P(from.lat, from.lon), B = P(to.lat, to.lon), dKm = Math.hypot(...[(to.lat - from.lat) * 111, (to.lon - from.lon) * 111 * Math.cos(to.lat * Math.PI / 180)]);
+    const A = P(from.lat, from.lon), B = P(to.lat, to.lon), rad = Math.PI / 180,
+      dKm = 2 * 6371 * Math.asin(Math.sqrt(Math.sin((to.lat - from.lat) * rad / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(to.lat * rad) * Math.sin((to.lon - from.lon) * rad / 2) ** 2)),
+      kmU = (mx1 - mx0) * 40075 * Math.cos(to.lat * rad) / Wp;   // km per map unit near the destination
+    // the travelling ball is the pin's head, with the distance left written inside it
+    const bc = document.createElement('canvas'); bc.width = bc.height = 256; const bx = bc.getContext('2d'), btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace; let bTxt = '';
+    const ball = txt => { if (txt === bTxt) return; bTxt = txt; bx.clearRect(0, 0, 256, 256); bx.fillStyle = '#FF2E78'; bx.beginPath(); bx.arc(128, 128, 124, 0, 7); bx.fill(); bx.lineWidth = 6; bx.strokeStyle = 'rgba(255,255,255,.9)'; bx.stroke();
+      bx.fillStyle = '#fff'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; const [a1, a2] = txt.split(' '); bx.font = `800 ${a1.length > 4 ? 62 : 76}px -apple-system,system-ui,sans-serif`; bx.fillText(a1, 128, a2 ? 112 : 128);
+      if (a2){ bx.font = '700 40px -apple-system,system-ui,sans-serif'; bx.fillText(a2, 128, 176); } btex.needsUpdate = true; };
+    const pill = { lastChild: {} }; const fmt = k => (k >= 10 ? Math.round(k).toLocaleString('en-AU') : k.toFixed(1)) + ' km'; ball(fmt(dKm));
     const tag = (name, at) => { const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 34px -apple-system,system-ui,sans-serif'; const tw = Math.ceil(x.measureText(name).width) + 30; c.width = tw; c.height = 56;
       x.font = '700 34px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(10,16,28,.7)'; x.beginPath(); x.roundRect(0, 0, tw, 56, 28); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(name, 15, 29);
       const t2 = new THREE.CanvasTexture(c); t2.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t2, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.045 * tw / 56, .045, 1); sp.center.set(.5, -.4); sp.position.copy(at); scene.add(sp); };
     if (from.name) tag(from.name, A); tag(to.name, B);
-    const pink = new THREE.MeshBasicMaterial({ color: 0xFF2E78 }), dot = new THREE.Mesh(new THREE.SphereGeometry(.28, 16, 12), pink); scene.add(dot);
+    const pink = new THREE.MeshBasicMaterial({ color: 0xFF2E78 }), dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: btex, depthTest: false, transparent: true, sizeAttenuation: false })); dot.scale.set(.15, .15, 1); dot.renderOrder = 9; scene.add(dot);
     const trailG = new THREE.BufferGeometry(), tp = new Float32Array(600 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
     scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .8 })));
     const mark = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 8), new THREE.MeshBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .75 })); mark.position.copy(A); scene.add(mark);
@@ -704,9 +715,10 @@
     const dir = B.clone().sub(A), len = Math.max(1, dir.length()); dir.normalize();
     const yawT = Math.atan2(dir.x, dir.z), dur = Math.max(4.5, Math.min(9, 3.5 + dKm / 350)), lift = Math.max(10, Math.min(38, len * .3));
     let yaw = yawT + .9, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0; const look = new THREE.Vector3();
-    bomP.then(b => { ready = b || 'fail'; }, () => { ready = 'fail'; });
+    bomP.then(b => { ready = b || 'fail'; }, () => { ready = 'fail'; });   // resolves with the new scene's radar size once that scene is built
+    let dive = null;
     requestAnimationFrame(() => { ov.style.opacity = 1; });
-    await new Promise(done => {
+    travel.lastAng = await new Promise(done => {
       const step = now => {
         raf = requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
         const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = 1.2 + Math.sin(Math.PI * e) * lift;
@@ -715,24 +727,33 @@
         else { yaw += dt * .45; var roll = -.22; }   // waiting for the radar: circle the town, banked
         if (n < 600 && u < 1){ tp.set([pos.x, h, pos.z], n * 3); n++; trailG.setDrawRange(0, n); trailG.attributes.position.needsUpdate = true; }
         mark.scale.y = Math.max(.001, h); mark.position.set(pos.x, h / 2, pos.z); mark.visible = u >= 1;
+        ball(u < 1 ? fmt(dKm * (1 - e)) : '✓');
+        if (dive){   // last moments: glide into exactly the view the rain map opens with, so the swap is invisible
+          dive.t += dt; const v = Math.min(1, dive.t / 1.6), q = v * v * (3 - 2 * v); dot.material.opacity = 1 - Math.min(1, v * 2.5);
+          cam.position.lerpVectors(dive.p0, dive.p1, q); look.lerpVectors(dive.l0, B, q); cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(dive.r0 * (1 - q));
+          ren.render(scene, cam); if (v >= 1 && !out){ out = 1; done(dive.ang); } return;
+        }
         const back = u >= 1 ? 12 : 11 + h * .45;
         cam.position.set(pos.x - Math.sin(yaw) * back, h + 4 + h * .3, pos.z - Math.cos(yaw) * back);
         look.set(pos.x + Math.sin(yaw) * 10, h * .35, pos.z + Math.cos(yaw) * 10); cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(roll);
         ren.render(scene, cam);
-        if (u >= 1 && ready && !out){ out = 1; done(); }
+        if (u >= 1 && ready){
+          if (ready === 'fail'){ if (!out){ out = 1; done(null); } return; }
+          const cu = 2 * ready.km / G / kmU, ang = Math.atan2(cam.position.z - B.z, cam.position.x - B.x);   // the 3D view's units in map units
+          dive = { t: 0, ang, r0: roll, p0: cam.position.clone(), l0: look.clone(), p1: new THREE.Vector3(B.x + Math.cos(ang) * 14 * cu, 70 * cu, B.z + Math.sin(ang) * 14 * cu) };
+        }
       };
       raf = requestAnimationFrame(step);
     });
-    return { yaw, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); tex.dispose(); ov.remove(); }, 900); }, ready };
+    return { ang: travel.lastAng, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); tex.dispose(); ov.remove(); }, 900); }, ready };
   }
   async function flyTo(to, bomP){
     if (!st) return false; const from = st.where();
-    const ovP = travel({ ...from, name: from.name || null }, to, bomP);
-    const b = await bomP.catch(() => null);
-    if (b){ await open(b, { lat: to.lat, lon: to.lon, name: to.name }, true); }
-    const f = await ovP;
-    if (b && st) st.arrive(f.yaw + Math.PI / 2);
-    f.finish(); return !!b;
+    // the flight waits until the new rain map is fully built, then dives into its opening view
+    const builtP = bomP.then(async b => { if (!b) return null; await open(b, { lat: to.lat, lon: to.lon, name: to.name }); return st ? b : null; }).catch(() => null);
+    const f = await travel({ ...from, name: from.name || null }, to, builtP);
+    const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
+    f.finish(); return ok;
   }
   function close(keepOpen){ if (st){ st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
   window.Rain3D = { open, close, flyTo, goTo: p => !!(st && st.goTo(p)) };
