@@ -583,7 +583,7 @@
         mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; orbA += dt * .12; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
-      if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt / 1.1); show(ft); }
+      if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt * (frames.length - 1) / 15); show(ft); }
       tickLabels(dt); tickLightning(dt);
       glows.forEach(g => { const d2 = Math.hypot(cam.position.x - g.position.x, cam.position.z - g.position.z) + (cam.position.y - g.position.y) * 2; g.material.opacity = g.userData.op * Math.max(0, Math.min(1, (d2 - 1.5) / 4)); });
       { const dh = Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z), op = Math.max(0, Math.min(1, (dh - 1) / 3)); pin.material.opacity = .7 * op; pin.visible = dot.visible = op > .02; }
