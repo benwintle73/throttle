@@ -50,16 +50,19 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 .grp{cursor:pointer}.grp .s{color:var(--muted);font-size:14px;font-weight:400;display:block}
 .tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:#e6f0ea;color:var(--pine);white-space:nowrap}
 .tag.w{background:#f4eded;color:var(--muted)}
+.ver{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.22);padding:4px 9px;border-radius:99px;z-index:5}
 .danger{background:none;color:#f6dede;text-decoration:underline;font-weight:600;width:100%;margin-top:4px}
 </style>
 </head>
 <body>
+<div class="ver" id="ver"></div>
 <div class="wrap" id="app"></div>
 
 <div class="modal" id="modal"><div class="card"><h2 id="mTitle"></h2><p id="mText" class="hint"></p><div class="row" style="margin-top:14px"><button class="ghost" id="mNo">Cancel</button><button id="mYes" style="flex:1">Yes</button></div></div></div>
 
 <script>
 {
+const VERSION='1.4';
 const KEY='nolimits-secret-santa';
 const STORE='ss-organiser-v1';
 const $=s=>document.querySelector(s);
@@ -257,7 +260,21 @@ function route(){
   else renderHome();
 }
 window.addEventListener('hashchange',route);
+$('#ver').textContent='v'+VERSION;
 route();
+
+// --- auto-update: check version.json and reload when a new version is live ---
+let revealed=false;document.addEventListener('click',e=>{if(e.target.closest('#gift'))revealed=true});
+async function checkUpdate(){
+  if(revealed||$('#modal').classList.contains('on'))return;
+  try{
+    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const v=(await r.json()).version;
+    if(v&&v!==VERSION&&new URLSearchParams(location.search).get('v')!==v){location.replace(location.pathname+'?v='+encodeURIComponent(v)+location.hash)}
+  }catch(e){}
+}
+checkUpdate();setInterval(checkUpdate,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 }
 </script>
 </body>
