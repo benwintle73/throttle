@@ -245,6 +245,8 @@
     { const L = grids[nowIdx]; for (let j = 1; j <= nF; j++){ const sx = Math.round(mx * j), sy = Math.round(my * j), g = new Uint8Array(G * G), dec = Math.floor(j / 4);
         for (let y = 0; y < G; y++){ const yy = y - sy; if (yy < 0 || yy >= G) continue; for (let x = 0; x < G; x++){ const xx = x - sx; if (xx < 0 || xx >= G) continue; const v = L[yy * G + xx]; if (v > dec) g[y * G + x] = v - dec; } }
         grids.push(g); frames.push({ t: frames[nowIdx].t + j * dtF, future: true }); } }
+    // clock times are shown in the viewed place's own time zone once it's known (radar times, storm arrivals)
+    let placeTZ = null; const hm = d => { try { return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', ...(placeTZ ? { timeZone: placeTZ } : {}) }); } catch { return d.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); } };
     const cellKm = 2 * bom.km / G, motion = { mx, my, dtF, kmh: Math.hypot(mx, my) * cellKm / (dtF / 3600) };
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
@@ -469,8 +471,8 @@
       const U = cloudMat.uniforms; U.texA.value = texs[k]; U.texB.value = texs[k2]; U.mixF.value = k2 === k ? 0 : f;
       U.shA.value.set(sx * f / G, sy * f / G); U.shB.value.set(sx * (1 - f) / G, sy * (1 - f) / G); if (k2 === k) U.shB.value.set(0, 0);
       const tt = new Date((frames[k].t + (frames[k2].t - frames[k].t) * f) * 1000), ago = Math.round((Date.now() - tt) / 60000);
-      const label = `${tt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
-      if (!lastLabel){ const tf = t => new Date(t * 1000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+      const label = `${hm(tt)} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
+      if (!lastLabel){ const tf = t => hm(new Date(t * 1000));
         const np = (nowIdx / (frames.length - 1) * 100).toFixed(1);
         document.getElementById('r3Time').innerHTML = `<span class="r3tl"><span>${tf(frames[0].t)}</span><i><b id="r3TlBar"></b><u style="left:${np}%"></u><s style="left:${np}%"></s></i><span>${tf(frames[frames.length - 1].t)}</span><em id="r3TlTag"></em></span>`; lastLabel = label; }
       const bar = document.getElementById('r3TlBar'); if (bar){ bar.style.width = (ft / Math.max(1, frames.length - 1) * 100).toFixed(1) + '%'; bar.classList.toggle('fc', ft > nowIdx + .02); }
@@ -786,7 +788,7 @@
     const wLines = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ color: 0xE6F0FF, transparent: true, opacity: 0, depthWrite: false })); wLines.frustumCulled = false; scene.add(wLines);
     const wv = new THREE.Vector2(); let wKmh = 0;
     fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto`).then(r => r.json()).then(j => {
-      if (j.timezone) startClock(j.timezone, j.utc_offset_seconds);
+      if (j.timezone){ placeTZ = j.timezone; lastLabel = ''; startClock(j.timezone, j.utc_offset_seconds); }   // redraw the timeline in local time
       const c = j.current; if (!c) return; wKmh = c.wind_speed_10m; const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
       windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
       const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
@@ -831,7 +833,7 @@
       const bearing = Math.atan2(motion.mx, -motion.my) * 180 / Math.PI, mh = cells ? m.clone().divideScalar(cells) : new THREE.Vector2();
       const hits = moving ? labels.filter(l => !l.small).map(l => { const rx = l.x - p.x, rz = l.z - p.z, along = rx * mh.x + rz * mh.y, side = Math.abs(rx * mh.y - rz * mh.x); return { l, along, side }; })
         .filter(o => o.along > 0 && o.side < 4 + o.along * .15).map(o => ({ name: o.l.name, min: o.along / perMin })).filter(o => frames[k].t * 1000 + o.min * 60000 > Date.now() - 5 * 60000 && o.min < 180).sort((a, b) => a.min - b.min).slice(0, 3) : [];
-      const clock = m2 => new Date(frames[k].t * 1000 + m2 * 60000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+      const clock = m2 => hm(new Date(frames[k].t * 1000 + m2 * 60000));
       const strength = lv >= 11 ? 'Severe storm' : lv >= 9 ? 'Thunderstorm' : lv >= 6 ? 'Heavy rain' : 'Rain';
       stormCard.innerHTML = `<button data-x aria-label="Close">×</button><b>${strength}</b><small>about ${MMH[lv]} mm/h at its heaviest</small>
         <p>${moving ? `Moving ${compass(bearing)} at about ${Math.round(motion.kmh)} km/h` : 'Barely moving'}</p>
