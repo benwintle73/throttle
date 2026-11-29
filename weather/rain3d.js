@@ -508,11 +508,11 @@
     }
     function tickFlight(dt){
       if (pinBall && !flight && pinBall.visible){ pinBall.material.opacity -= dt * 2; if (pinBall.material.opacity <= 0) pinBall.visible = false; }
-      if (!flight) return; const f = flight, R = .6; if (f.hold > 0){ f.hold -= dt; pinBall.position.copy(dot.position); return; } f.t += dt;   // beam pulls up into the dot, the dot travels, then the beam shoots down onto the town
+      if (!flight) return; const f = flight, R = .6; if (f.hold > 0){ f.hold -= dt; const gl = hAt(fc.x, fc.z); pinBall.position.set(fc.x, Math.min(dot.position.y, gl + Math.max(.05, (cam.position.y - gl) * .7)), fc.z); return; } f.t += dt;   // beam pulls up into the dot, the dot travels, then the beam shoots down onto the town
       const u = Math.min(1, Math.max(0, (f.t - R) / f.dur)), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
       const k = f.t < R ? 1 - f.t / R : f.t < R + f.dur ? 0 : Math.min(1, (f.t - R - f.dur) / R), kk = k * k * (3 - 2 * k);
       const ox = fc.x, oz = fc.z; placeFocus(f.x0 + (f.x1 - f.x0) * e, f.z0 + (f.z1 - f.z0) * e, kk); flight.arc = Math.sin(Math.PI * e) * f.lift;
-      pinBall.position.copy(dot.position); pinBall.setText(u >= 1 ? '✓' : kmTxt(f.km * (1 - e)));
+      { const gl = hAt(fc.x, fc.z); pinBall.position.set(fc.x, Math.min(dot.position.y, gl + Math.max(.05, (cam.position.y - gl) * .7)), fc.z); } pinBall.setText(u >= 1 ? '✓' : kmTxt(f.km * (1 - e)));
       if (mode === 'map'){ tgt.x += fc.x - ox; tgt.z += fc.z - oz; dist = f.d0 + flight.arc * 1.6; }
       else if (mode === 'orbit') orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x);   // keep facing along the way
       if (f.t >= R * 2 + f.dur){ flight = null; placeFocus(f.x1, f.z1, 1); orbFromCam(); }
@@ -939,8 +939,11 @@
     let d = document.getElementById('r3Km'); if (!d){ d = document.createElement('div'); d.id = 'r3Km'; document.getElementById('r3Page').appendChild(d); }
     if (!sp || !sp.visible || sp.material.opacity < .02){ d.style.opacity = 0; return; }
     const v = sp.position.clone().project(cam), r = el.getBoundingClientRect();
-    if (v.z > 1){ d.style.opacity = 0; return; }
-    d.style.transform = `translate(${(r.left + (v.x + 1) / 2 * r.width).toFixed(1)}px, ${(r.top + (1 - v.y) / 2 * r.height).toFixed(1)}px)`;
+    // keep the bubble on screen: if its spot is above, below or behind the view, pin it to the nearest edge of a safe area
+    let px = r.left + (v.x + 1) / 2 * r.width, py = r.top + (1 - v.y) / 2 * r.height;
+    if (v.z > 1){ px = r.left + r.width - px + r.left; py = r.top + r.height * .32; }
+    px = Math.max(r.left + 60, Math.min(r.left + r.width - 60, px)); py = Math.max(r.top + 250, Math.min(r.top + r.height - 230, py));
+    d.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     d.style.opacity = sp.material.opacity.toFixed(2);
     if (d.dataset.t !== sp.cur){ d.dataset.t = sp.cur; const [a, b] = String(sp.cur).split(' '); d.innerHTML = `<b>${a}</b>${b ? `<small>${b}</small>` : ''}`; }
   }
