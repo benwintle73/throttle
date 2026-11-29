@@ -76,23 +76,44 @@
       return (j.elements || []).filter(t => t.tags && t.tags.name).map(t => ({ name: t.tags.name, lat: t.lat, lon: t.lon, kind: t.tags.place, pop: +(t.tags.population || 0) }));
     } catch { return []; }
   }
+  const cache = new Map();
+  function progress(pct, step){
+    const bar = document.getElementById('r3Bar'), p = document.getElementById('r3Pct'), st2 = document.getElementById('r3Step');
+    if (bar) bar.style.width = Math.round(pct) + '%'; if (p) p.textContent = Math.round(pct) + '%'; if (st2 && step) st2.textContent = step;
+  }
   async function open(bom, here){
     const page = document.getElementById('r3Page'); page.classList.add('open');
-    const msg = document.getElementById('r3Msg'); msg.textContent = 'Building the rain…'; msg.style.display = '';
-    try { if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); }
-    catch { msg.textContent = '3D view couldn’t load. Check your connection.'; return; }
+    const msg = document.getElementById('r3Msg'); msg.style.display = ''; document.getElementById('r3Err').textContent = '';
     close(true);
-    const frames = bom.frames.slice(-10), base = bom.base + '/functions/v1/weather-radar?img=';
-    let grids;
-    try { grids = await Promise.all(frames.map(f => frameGrid(base + f.name + '&v=2'))); }
-    catch { msg.textContent = 'Radar pictures didn’t load. Try again in a minute.'; return; }
-    const [tex, elev, places] = await Promise.all([groundTexture(bom.bounds, bom.km), elevGrid(bom.bounds, bom.km), towns(bom.bounds)]);
+    const frames = bom.frames.slice(-10), base = bom.base + '/functions/v1/weather-radar?img=', key = bom.id + frames[frames.length - 1].name;
+    let done = 0, got = 0; const left = new Set(['3D engine', 'radar', 'map', 'hills']);
+    const label = () => left.size ? 'Loading ' + [...left].map(k => k === 'radar' ? `radar pictures ${got}/${frames.length}` : k).join(', ') : 'Almost there…';
+    const bump = (w, k) => { done += w; if (k) left.delete(k); progress(Math.min(99, done), label()); };
+    progress(0, label());
+    let data = cache.get(key);
+    if (!data){
+      const fail = t => { document.getElementById('r3Err').textContent = t; throw new Error(t); };
+      try {
+        const threeP = THREE ? Promise.resolve() : import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').then(m => { THREE = m; });
+        const [ , grids, tex, elev] = await Promise.all([
+          threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
+          Promise.all(frames.map(f => frameGrid(base + f.name + '&v=2').then(g => { got++; bump(50 / frames.length, got === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
+          groundTexture(bom.bounds, bom.km).then(t => { bump(20, 'map'); return t; }),
+          elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
+        ]);
+        data = { grids, tex, elev, places: null };
+        cache.set(key, data);
+      } catch { return; }
+    }
     if (!page.classList.contains('open')) return;
-    build(bom, here, frames, grids, tex, elev, places);
+    progress(100, 'Ready'); build(bom, here, frames, data.grids, data.tex, data.elev);
     msg.style.display = 'none';
+    // towns arrive whenever they're ready, without holding up the view
+    if (data.places) st && st.addPlaces(data.places);
+    else towns(bom.bounds).then(pl => { data.places = pl; if (st) st.addPlaces(pl); });
   }
 
-  function build(bom, here, frames, grids, groundCanvas, elev, places){
+  function build(bom, here, frames, grids, groundCanvas, elev){
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -124,28 +145,46 @@
     const ph = hAt(px, pz); pin.scale.y = (TOP + 2 - ph) / (TOP + 2); pin.position.set(px, ph + (TOP + 2 - ph) / 2, pz); scene.add(pin);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xFF2E78 })); dot.position.set(px, TOP + 2.2, pz); scene.add(dot);
 
-    // towns: a cluster of little buildings (sized by town size, illustrative) and a name label for cities and towns
-    const bld = []; const labels = new THREE.Group(); scene.add(labels);
-    const sz = t => t.kind === 'city' ? 1 : t.kind === 'town' ? .45 : .14;
-    places.forEach(t => {
-      const tx = (t.lon - w) / (e - w) * G - half, tz = (n - t.lat) / (n - s) * G - half; if (Math.abs(tx) > half || Math.abs(tz) > half) return;
-      const k = sz(t), cnt = Math.round(6 + k * 70 + Math.min(60, t.pop / 800)), rad = .35 + k * 1.6 + Math.min(1.2, t.pop / 40000);
-      for (let i = 0; i < cnt; i++){ const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * rad, x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r, core = 1 - r / rad;
-        bld.push([x, z, .05 + Math.random() * .08, .08 + Math.random() * (.12 + core * (k > .9 ? .9 : .25))]); }
-      if (t.kind !== 'village'){
-        const c = document.createElement('canvas'), x = c.getContext('2d'), f = t.kind === 'city' ? 44 : 34; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
-        const tw = Math.ceil(x.measureText(t.name).width) + 28; c.width = tw; c.height = f + 22; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
-        x.fillStyle = 'rgba(10,16,28,.55)'; x.beginPath(); x.roundRect(0, 0, tw, f + 22, (f + 22) / 2); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t.name, 14, (f + 22) / 2 + 1);
-        const tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace;
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex2, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false }));
-        const hh = t.kind === 'city' ? .05 : .04; sp.scale.set(hh * tw / (f + 22), hh, 1); sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(tx, hAt(tx, tz) + .8, tz); labels.add(sp);
+    // towns (added once OpenStreetMap answers): a scatter of low houses sized to the town, plus name labels that take turns
+    const labels = [];
+    function addPlaces(places){
+      const bld = [];
+      const near = places.map(t => ({ t, x: (t.lon - w) / (e - w) * G - half, z: (n - t.lat) / (n - s) * G - half })).filter(o => Math.abs(o.x) < half && Math.abs(o.z) < half);
+      let homeTown = null, hd = 1e9; near.forEach(o => { const d = Math.hypot(o.x - px, o.z - pz); if (d < hd && o.t.kind !== 'village'){ hd = d; homeTown = o; } });
+      near.forEach(({ t, x: tx, z: tz }) => {
+        const city = t.kind === 'city', town = t.kind === 'town', big = city && t.pop > 50000;
+        const cnt = city ? (big ? 700 : 400) : town ? 90 + Math.min(160, t.pop / 60) : 14, rad = city ? (big ? 2.6 : 1.8) : town ? .7 + Math.min(.7, t.pop / 15000) : .22;
+        for (let i = 0; i < cnt; i++){ const a2 = Math.random() * 6.28, r = Math.sqrt(Math.random()) * rad, core = 1 - r / rad;
+          // houses are low; only big cities get a few taller buildings in the middle
+          const ht = big && core > .8 && Math.random() < .25 ? .08 + Math.random() * .14 : .012 + Math.random() * (core > .7 && !(t.kind === 'village') ? .035 : .02);
+          bld.push([tx + Math.cos(a2) * r, tz + Math.sin(a2) * r, .025 + Math.random() * .035, ht]); }
+        if (t.kind !== 'village'){
+          const c = document.createElement('canvas'), x = c.getContext('2d'), f = city ? 40 : 32; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
+          const tw = Math.ceil(x.measureText(t.name).width) + 28; c.width = tw; c.height = f + 22; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
+          x.fillStyle = 'rgba(10,16,28,.6)'; x.beginPath(); x.roundRect(0, 0, tw, f + 22, (f + 22) / 2); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t.name, 14, (f + 22) / 2 + 1);
+          const tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace;
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex2, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false, opacity: 0 }));
+          const hh = city ? .042 : .036; sp.scale.set(hh * tw / (f + 22), hh, 1); sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(tx, hAt(tx, tz) + .5, tz); scene.add(sp);
+          labels.push({ sp, home: homeTown && homeTown.t === t, big: city });
+        }
+      });
+      if (bld.length){
+        const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xFFFFFF }), bld.length), Mb = new THREE.Matrix4(), qb = new THREE.Quaternion(), vb = new THREE.Vector3(), sb = new THREE.Vector3(), up3 = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+        bld.forEach(([x, z, wd, ht], i) => { qb.setFromAxisAngle(up3, Math.random() * 1.6); vb.set(x, hAt(x, z) + ht / 2, z); sb.set(wd, ht, wd * (.7 + Math.random() * .6)); Mb.compose(vb, qb, sb); bm.setMatrixAt(i, Mb);
+          const roof = Math.random(); bm.setColorAt(i, roof < .45 ? col.setHSL(.02, .45, .45) : roof < .8 ? col.setHSL(.58, .08, .68) : col.setHSL(.1, .2, .82)); });
+        scene.add(bm);
       }
-    });
-    if (bld.length){
-      const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xE8E2D6 }), bld.length), Mb = new THREE.Matrix4(), qb = new THREE.Quaternion(), vb = new THREE.Vector3(), sb = new THREE.Vector3();
-      bld.forEach(([x, z, wd, ht], i) => { qb.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 1.6); vb.set(x, hAt(x, z) + ht / 2, z); sb.set(wd, ht, wd * (.7 + Math.random() * .6)); Mb.compose(vb, qb, sb); bm.setMatrixAt(i, Mb);
-        bm.setColorAt(i, new THREE.Color().setHSL(.08 + Math.random() * .05, .15, .72 + Math.random() * .2)); });
-      scene.add(bm);
+    }
+    // only a few names at once: your own town stays, the nearest others take turns fading in and out
+    let lblT = 0, lblI = 0; const tmpV = new THREE.Vector3(), frus = new THREE.Frustum(), pm = new THREE.Matrix4();
+    function tickLabels(dt){
+      if (!labels.length) return;
+      lblT += dt; if (lblT > 3.5){ lblT = 0; lblI++; }
+      pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); frus.setFromProjectionMatrix(pm);
+      const cand = labels.filter(l => !l.home && frus.containsPoint(l.sp.position) && l.sp.position.distanceTo(cam.position) < 110)
+        .sort((a3, b3) => (a3.sp.position.distanceTo(cam.position) - (a3.big ? 25 : 0)) - (b3.sp.position.distanceTo(cam.position) - (b3.big ? 25 : 0))).slice(0, 8);
+      const show2 = new Set(); for (let k = 0; k < Math.min(2, cand.length); k++) show2.add(cand[(lblI * 2 + k) % cand.length]);
+      labels.forEach(l => { const want2 = l.home || show2.has(l) ? 1 : 0, m = l.sp.material; m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3); l.sp.visible = m.opacity > .02; });
     }
 
     // ---- the rain field: each radar picture becomes a soft texture; between pictures the rain is slid along
@@ -291,6 +330,7 @@
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt / 1.1); show(ft); }
+      tickLabels(dt);
       scene.fog.far = 170 + cam.position.y * 2; scene.fog.near = 60 + cam.position.y;
       cloudMat.uniforms.fogN.value = mat.uniforms.fogN.value = scene.fog.near; cloudMat.uniforms.fogF.value = mat.uniforms.fogF.value = scene.fog.far;
       cloudMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
@@ -300,7 +340,7 @@
     raf = requestAnimationFrame(loop);
     const onResize = () => { const w2 = host.clientWidth, h2 = host.clientHeight; renderer.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); };
     addEventListener('resize', onResize);
-    st = { stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    st = { addPlaces, stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   function close(keepOpen){ if (st){ st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }

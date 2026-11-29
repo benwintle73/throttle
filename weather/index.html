@@ -1263,7 +1263,14 @@
   #r3View canvas{display:block;width:100%;height:100%}
   .r3-top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 14px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#0B1220cc,transparent);pointer-events:none}
   .r3-top b{font-size:22px;display:block}.r3-top small{font-size:13px;opacity:.8}.r3-top button{pointer-events:auto}
-  .r3-msg{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:16px;opacity:.85}
+  .r3-msg{position:absolute;left:12%;right:12%;top:38%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+  .r3-spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.18);border-top-color:#5AB8FF;animation:r3s .9s linear infinite}
+  @keyframes r3s{to{transform:rotate(360deg)}}
+  .r3-msg b{font-size:30px;font-weight:700}
+  .r3-barw{width:100%;height:8px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+  .r3-barw i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#5AB8FF,#7C5CFF);transition:width .35s ease}
+  .r3-msg span{font-size:14px;opacity:.8}
+  .r3-msg em{font-style:normal;font-size:14px;color:#FF9A9A}
   .r3-pad{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 170px);display:grid;grid-template-columns:repeat(3,52px);gap:8px}
   .r3-pad button{width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.25);background:rgba(20,30,50,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:20px;touch-action:none;-webkit-user-select:none;user-select:none}
   .r3-pad button:active{background:rgba(90,184,255,.5)}
@@ -1537,7 +1544,7 @@
     <div><b>3D rain</b><small id="r3Time"></small></div>
     <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  <div class="r3-msg" id="r3Msg">Building the rain…</div>
+  <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
   <div class="r3-pad" id="r3Pad" style="display:none">
     <button id="r3Up" aria-label="Climb">⤒</button><button id="r3Fwd" aria-label="Fly forward">▲</button><button id="r3Home" aria-label="Back to start">⌂</button>
     <button id="r3Down" aria-label="Descend">⤓</button><button id="r3Back" aria-label="Fly back">▼</button><span></span>
@@ -4775,7 +4782,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '2.76', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '2.77', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
