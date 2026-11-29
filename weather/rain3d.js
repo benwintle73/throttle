@@ -55,7 +55,7 @@
   // ---- minimal Mapbox Vector Tile reader (OpenFreeMap / OpenMapTiles schema) ----
   let vtURL = null;
   const vtCache = new Map();
-  function vtile(z, X, Y){ const k = z + '/' + X + '/' + Y; if (!vtCache.has(k)) vtCache.set(k, vtile0(z, X, Y)); return vtCache.get(k); }
+  function vtile(z, X, Y){ const k = z + '/' + X + '/' + Y; if (!vtCache.has(k)){ vtCache.set(k, vtile0(z, X, Y)); if (vtCache.size > 400) vtCache.delete(vtCache.keys().next().value); } return vtCache.get(k); }
   async function vtile0(z, X, Y){
     try {
       if (!vtURL) vtURL = fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]);
@@ -217,7 +217,7 @@
           elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
         ]);
         data = { grids, tex, outerTex, elev, places: null };
-        cache.set(key, data);
+        cache.set(key, data); while (cache.size > 2) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
       } catch { return; }
     }
     if (!page.classList.contains('open')) return;
@@ -466,7 +466,7 @@
     const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     const sv = { on: false, yaw: 0, pitch: .15, x: 0, z: 0 };
-    const orb = { follow: true, x: 0, z: 0, R: 30, Y: 14 };   // what auto-orbit circles: the pinned town, or wherever you let go
+    const orb = { follow: true, x: 0, z: 0, R: 30, Y: 14, tR: 30, tY: 14, spin: .12 };   // what auto-orbit circles: the pinned town, or wherever you let go
     let orbA = null; const orbFromCam = () => { if (cam) orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x); };
     function placeFocus(x, z, k = 1){   // pin, dot and orbit centre at a point; k = how far the beam reaches down (0 = tucked into the dot)
       fc.x = x; fc.z = z; fc3.set(x, hAt(x, z) + 1.5, z);
@@ -474,20 +474,24 @@
     }
     // choosing a place flies there: an eased glide that rises a little on long trips, so the ground has time to load on the way
     let flight = null;
-    function setFocus(o){ sv.on = false; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
+    let pinBall = null; const flight0 = { lat: 0, lon: 0 };
+    function setFocus(o){ sv.on = false; flight0.lat = fc.lat; flight0.lon = fc.lon; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
       fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null;
       labels.forEach(l => { const was = l.home; l.home = o.name ? l.name === o.name : l.home0; if (was !== l.home && l.sp.material.map) drawLabel(l); });
       const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
       const d = Math.hypot(o.x - fc.x, o.z - fc.z);
       if (d < .05 || !cam){ placeFocus(o.x, o.z); orbFromCam(); return; }
-      flight = { x0: fc.x, z0: fc.z, x1: o.x, z1: o.z, t: 0, dur: Math.max(3, Math.min(7, 2.2 + d / 8)), lift: Math.min(14, d * .35), d0: dist };
+      const km0 = kmBetween({ lat: flight0.lat, lon: flight0.lon }, o); if (!pinBall){ pinBall = kmBall(); scene.add(pinBall); } pinBall.setText(kmTxt(km0)); pinBall.material.opacity = 1; pinBall.visible = true;
+      flight = { arc: 0, km: km0, hold: 1.1, x0: fc.x, z0: fc.z, x1: o.x, z1: o.z, t: 0, dur: Math.max(3, Math.min(7, 2.2 + d / 8)), lift: Math.min(14, d * .35), d0: dist };
       glide = null;
     }
     function tickFlight(dt){
-      if (!flight) return; const f = flight, R = .6; f.t += dt;   // beam pulls up into the dot, the dot travels, then the beam shoots down onto the town
+      if (pinBall && !flight && pinBall.visible){ pinBall.material.opacity -= dt * 2; if (pinBall.material.opacity <= 0) pinBall.visible = false; }
+      if (!flight) return; const f = flight, R = .6; if (f.hold > 0){ f.hold -= dt; pinBall.position.copy(dot.position); return; } f.t += dt;   // beam pulls up into the dot, the dot travels, then the beam shoots down onto the town
       const u = Math.min(1, Math.max(0, (f.t - R) / f.dur)), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
       const k = f.t < R ? 1 - f.t / R : f.t < R + f.dur ? 0 : Math.min(1, (f.t - R - f.dur) / R), kk = k * k * (3 - 2 * k);
       const ox = fc.x, oz = fc.z; placeFocus(f.x0 + (f.x1 - f.x0) * e, f.z0 + (f.z1 - f.z0) * e, kk); flight.arc = Math.sin(Math.PI * e) * f.lift;
+      pinBall.position.copy(dot.position); pinBall.setText(u >= 1 ? '✓' : kmTxt(f.km * (1 - e)));
       if (mode === 'map'){ tgt.x += fc.x - ox; tgt.z += fc.z - oz; dist = f.d0 + flight.arc * 1.6; }
       else if (mode === 'orbit') orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x);   // keep facing along the way
       if (f.t >= R * 2 + f.dur){ flight = null; placeFocus(f.x1, f.z1, 1); orbFromCam(); }
@@ -495,7 +499,7 @@
     const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
     const kmU = km, mU = 1 / (1000 * kmU);       // scene units per metre across the ground
     const nearTown = p => Math.hypot(p.x - fc.x, p.z - fc.z) < 2.2;
-    const minH = p => nearTown(p) || mode === 'map' || !orb.follow ? .006 : .3;
+    const minH = p => nearTown(p) || mode === 'map' || orb.R < 4 ? .006 : .3;
     const LIM = half * 1.5, clampPos = p => { p.x = Math.max(-LIM, Math.min(LIM, p.x)); p.z = Math.max(-LIM, Math.min(LIM, p.z)); p.y = Math.max(hAt(p.x, p.z) + minH(p), Math.min(90, p.y)); };
     const closeUp = { started: false, done: new Set() };
     const latOf = z => n - (z + half) / G * (n - s), lonOf = x => w + (x + half) / G * (e - w);
@@ -530,7 +534,7 @@
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
     const MODES = {
       orbit:  t => { const a = orbA, up = flight ? flight.arc : 0;
-        if (orb.follow){ orb.x = fc.x; orb.z = fc.z; return [new THREE.Vector3(fc.x + Math.cos(a) * orb.R, orb.Y + up, fc.z + Math.sin(a) * orb.R), fc3]; }
+        if (orb.follow){ orb.x = fc.x; orb.z = fc.z; const gl = hAt(fc.x, fc.z); return [new THREE.Vector3(fc.x + Math.cos(a) * orb.R, Math.max(gl + .01, orb.Y + up), fc.z + Math.sin(a) * orb.R), new THREE.Vector3(fc.x, gl + Math.min(1.5, orb.R * .05), fc.z)]; }
         const g = hAt(orb.x, orb.z); return [new THREE.Vector3(orb.x + Math.cos(a) * orb.R, g + orb.Y, orb.z + Math.sin(a) * orb.R), new THREE.Vector3(orb.x, g, orb.z)]; },
       through:t => { const c = rainC(), u = ((t * 5) % 140) - 70, p = new THREE.Vector3(c.x - dir.z * u, 0, c.z + dir.x * u); p.y = Math.max(3.6, hAt(p.x, p.z) + 1.5); return [p, p.clone().add(new THREE.Vector3(-dir.z * 12, -.6, dir.x * 12))]; },
       rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(fc.x - dir.x * (6 + 44 * e), 1.6 + 40 * e, fc.z - dir.z * (6 + 44 * e)), fc3]; },
@@ -561,7 +565,7 @@
       if (Math.hypot(nx - fc.x, nz - fc.z) < 1.2){ sv.x = nx; sv.z = nz; } }
     function setMode(m){
       if (m === 'stand') sv.on = false;
-      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to move · pinch to zoom · two fingers to turn and tilt · let go and it keeps circling · tap a town name to fly there';
+      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to spin · flick to set the speed · pinch to zoom · tap a town name to fly there';
       if (m === 'map' && mode !== 'map') toMap();
       if (m === 'orbit' && mode !== 'orbit') orbFromCam();
       mode = m; mT = 0;
@@ -586,6 +590,16 @@
     el.addEventListener('pointermove', ev => {
       if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId);
       if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) < 8) return;   // still a tap
+      if (mode === 'orbit'){   // in orbit you steer the orbit itself: drag to spin it (flick to set its speed), up/down to rise or drop, pinch to zoom
+        downAt = null; lastMove = performance.now(); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+        const g = orb.follow ? 0 : hAt(orb.x, orb.z);
+        if (pts.size === 1){ const now2 = performance.now(), da = (ev.clientX - ox) * 3 / el.clientWidth;
+          orbA += da; const dtm = Math.max(8, now2 - (orbVel.t || now2 - 16)) / 1000; orbVel.v = orbVel.v * .6 + (da / dtm) * .4; orbVel.t = now2;
+          const f = Math.exp((ev.clientY - oy) * .004); orb.Y = g + Math.max(.02, Math.min(120, (orb.Y - g) * f)); orb.tY = orb.Y; }
+        else if (pts.size === 2){ const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (prev2){ const f = Math.max(.8, Math.min(1.25, prev2.dd / dd)); zoomOrbit(f); } prev2 = { dd, ang: 0, my: 0 }; }
+        return;
+      }
       if (mode === 'stand'){
         downAt = null; standGrab(); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
         if (pts.size === 1){ const k = 2.2 / el.clientHeight; sv.yaw += (ev.clientX - ox) * k; sv.pitch = Math.max(-.6, Math.min(1.2, sv.pitch + (ev.clientY - oy) * k)); }
@@ -605,15 +619,18 @@
         prev2 = { dd, ang, my };
       }
     });
+    const orbVel = { v: 0, t: 0 };
+    function zoomOrbit(f){ const g = orb.follow ? hAt(fc.x, fc.z) : hAt(orb.x, orb.z), R2 = Math.max(.03, Math.min(90, orb.R * f)), k = R2 / orb.R;
+      orb.R = orb.tR = R2; orb.Y = orb.tY = g + Math.max(.015, Math.min(120, (orb.Y - g) * k)); }
     // let go and it goes straight back to circling, around whatever you were looking at, at the height you left it
     function resumeOrbit(){
       if (mode !== 'map') return; glide = null;
       orb.follow = false; orb.x = tgt.x; orb.z = tgt.z; orb.R = Math.max(.02, Math.hypot(cam.position.x - tgt.x, cam.position.z - tgt.z)); orb.Y = cam.position.y - hAt(tgt.x, tgt.z);
       orbA = Math.atan2(cam.position.z - tgt.z, cam.position.x - tgt.x); look.copy(tgt); mode = 'orbit'; mT = 0;
     }
-    const up = ev => { if (downAt && performance.now() - downAt[2] < 500) tapAt(ev.clientX, ev.clientY); downAt = null; pts.delete(ev.pointerId); prev2 = null; if (!pts.size) resumeOrbit(); };
+    const up = ev => { if (downAt && performance.now() - downAt[2] < 500) tapAt(ev.clientX, ev.clientY); downAt = null; pts.delete(ev.pointerId); prev2 = null; if (!pts.size){ if (mode === 'orbit' && orbVel.t && performance.now() - orbVel.t < 120) orb.spin = Math.max(-1.4, Math.min(1.4, orbVel.v)); orbVel.v = 0; orbVel.t = 0; resumeOrbit(); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode === 'stand'){ standGrab(); standWalk(-ev.deltaY * .0008); return; } if (mode !== 'map') setMode('map'); dist = Math.max(minDist(), Math.min(160, dist * Math.exp(ev.deltaY * .002))); lastMove = performance.now(); clearTimeout(resumeT); resumeT = setTimeout(resumeOrbit, 700); }, { passive: false });
+    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode === 'stand'){ standGrab(); standWalk(-ev.deltaY * .0008); return; } if (mode === 'orbit'){ zoomOrbit(Math.exp(ev.deltaY * .002)); lastMove = performance.now(); return; } if (mode !== 'map') setMode('map'); dist = Math.max(minDist(), Math.min(160, dist * Math.exp(ev.deltaY * .002))); }, { passive: false });
     function mapCam(dt){
       if (glide){ const k2 = 1 - Math.exp(-dt * 3); tgt.x += (glide.x - tgt.x) * k2; tgt.z += (glide.z - tgt.z) * k2; dist += (glide.d - dist) * k2; if (Math.hypot(glide.x - tgt.x, glide.z - tgt.z) < .05) glide = null; }
       tgt.x = Math.max(-LIM, Math.min(LIM, tgt.x)); tgt.z = Math.max(-LIM, Math.min(LIM, tgt.z)); tgt.y = hAt(tgt.x, tgt.z);
@@ -640,9 +657,9 @@
         if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map') mapCam(dt);
       else {
-        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight) orbA += dt * (orb.follow ? .12 : .12 * Math.min(1.6, Math.max(.5, 6 / Math.max(1, orb.R))));
-        if (orb.follow){ const ke = 1 - Math.exp(-dt * .9); orb.R += (30 - orb.R) * ke; orb.Y += (14 - orb.Y) * ke; }
-        else if (orb.R < 1.6 && performance.now() - lastMove > 800) loadCloseUpAt(orb.x, orb.z); const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
+        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size) orbA += dt * orb.spin;
+        if (orb.follow && !pts.size){ const ke = 1 - Math.exp(-dt * .9); orb.R += (orb.tR - orb.R) * ke; orb.Y += (orb.tY - orb.Y) * ke; }
+        if (orb.R < 1.6 && performance.now() - lastMove > 800) loadCloseUpAt(orb.x, orb.z); const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt * (frames.length - 1) / 15); show(ft); }
@@ -667,10 +684,21 @@
         l = { sp, home: false, home0: false, big: false, small: false, x, z, lat: p.lat, lon: p.lon, name: p.name }; drawLabel(l); labels.push(l); addTemps([l]); }
       setFocus(l); setMode('orbit'); return true;
     }
-    function arrive(ang){ orb.follow = true; orb.R = 14; orb.Y = 70; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
-    st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    function arrive(ang){ orb.follow = true; orb.R = 14; orb.Y = 70; orb.tR = 30; orb.tY = 14; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
+    st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
+  // a pink ball with the distance written in it (the pin's head while travelling)
+  function kmBall(){
+    const bc = document.createElement('canvas'); bc.width = bc.height = 256; const bx = bc.getContext('2d'), tex = new THREE.CanvasTexture(bc); tex.colorSpace = THREE.SRGBColorSpace; let cur = '';
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.15, .15, 1); sp.renderOrder = 9;
+    sp.setText = txt => { if (txt === cur) return; cur = txt; bx.clearRect(0, 0, 256, 256); bx.fillStyle = '#FF2E78'; bx.beginPath(); bx.arc(128, 128, 124, 0, 7); bx.fill(); bx.lineWidth = 6; bx.strokeStyle = 'rgba(255,255,255,.9)'; bx.stroke();
+      bx.fillStyle = '#fff'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; const [a1, a2] = txt.split(' '); bx.font = `800 ${a1.length > 4 ? 62 : 76}px -apple-system,system-ui,sans-serif`; bx.fillText(a1, 128, a2 ? 112 : 128);
+      if (a2){ bx.font = '700 40px -apple-system,system-ui,sans-serif'; bx.fillText(a2, 128, 176); } tex.needsUpdate = true; };
+    return sp;
+  }
+  const kmTxt = k => (k >= 10 ? Math.round(k).toLocaleString('en-AU') : k.toFixed(1)) + ' km';
+  const kmBetween = (a, b) => { const r = Math.PI / 180; return 2 * 6371 * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2)); };
   // ---- flying across the country to a place on another radar: a big map view, banking toward the town, while the new radar loads ----
   const mX = lon => (lon + 180) / 360, mY = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
   async function travel(from, to, bomP){
@@ -697,30 +725,25 @@
     const A = P(from.lat, from.lon), B = P(to.lat, to.lon), rad = Math.PI / 180,
       dKm = 2 * 6371 * Math.asin(Math.sqrt(Math.sin((to.lat - from.lat) * rad / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(to.lat * rad) * Math.sin((to.lon - from.lon) * rad / 2) ** 2)),
       kmU = (mx1 - mx0) * 40075 * Math.cos(to.lat * rad) / Wp;   // km per map unit near the destination
-    // the travelling ball is the pin's head, with the distance left written inside it
-    const bc = document.createElement('canvas'); bc.width = bc.height = 256; const bx = bc.getContext('2d'), btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace; let bTxt = '';
-    const ball = txt => { if (txt === bTxt) return; bTxt = txt; bx.clearRect(0, 0, 256, 256); bx.fillStyle = '#FF2E78'; bx.beginPath(); bx.arc(128, 128, 124, 0, 7); bx.fill(); bx.lineWidth = 6; bx.strokeStyle = 'rgba(255,255,255,.9)'; bx.stroke();
-      bx.fillStyle = '#fff'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; const [a1, a2] = txt.split(' '); bx.font = `800 ${a1.length > 4 ? 62 : 76}px -apple-system,system-ui,sans-serif`; bx.fillText(a1, 128, a2 ? 112 : 128);
-      if (a2){ bx.font = '700 40px -apple-system,system-ui,sans-serif'; bx.fillText(a2, 128, 176); } btex.needsUpdate = true; };
-    const pill = { lastChild: {} }; const fmt = k => (k >= 10 ? Math.round(k).toLocaleString('en-AU') : k.toFixed(1)) + ' km'; ball(fmt(dKm));
+    const fmt = kmTxt;
     const tag = (name, at) => { const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 34px -apple-system,system-ui,sans-serif'; const tw = Math.ceil(x.measureText(name).width) + 30; c.width = tw; c.height = 56;
       x.font = '700 34px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(10,16,28,.7)'; x.beginPath(); x.roundRect(0, 0, tw, 56, 28); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(name, 15, 29);
       const t2 = new THREE.CanvasTexture(c); t2.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t2, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.045 * tw / 56, .045, 1); sp.center.set(.5, -.4); sp.position.copy(at); scene.add(sp); };
     if (from.name) tag(from.name, A); tag(to.name, B);
-    const pink = new THREE.MeshBasicMaterial({ color: 0xFF2E78 }), dot = new THREE.Sprite(new THREE.SpriteMaterial({ map: btex, depthTest: false, transparent: true, sizeAttenuation: false })); dot.scale.set(.15, .15, 1); dot.renderOrder = 9; scene.add(dot);
+    const pink = new THREE.MeshBasicMaterial({ color: 0xFF2E78 }), dot = kmBall(); scene.add(dot); const ball = t2 => dot.setText(t2); ball(fmt(dKm));
     const trailG = new THREE.BufferGeometry(), tp = new Float32Array(600 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
     scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .8 })));
     const mark = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 8), new THREE.MeshBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .75 })); mark.position.copy(A); scene.add(mark);
     // flight plan
     const dir = B.clone().sub(A), len = Math.max(1, dir.length()); dir.normalize();
     const yawT = Math.atan2(dir.x, dir.z), dur = Math.max(4.5, Math.min(9, 3.5 + dKm / 350)), lift = Math.max(10, Math.min(38, len * .3));
-    let yaw = yawT + .9, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0; const look = new THREE.Vector3();
+    let hold = 1.2, yaw = yawT + .9, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0; const look = new THREE.Vector3();
     bomP.then(b => { ready = b || 'fail'; }, () => { ready = 'fail'; });   // resolves with the new scene's radar size once that scene is built
     let dive = null;
     requestAnimationFrame(() => { ov.style.opacity = 1; });
     travel.lastAng = await new Promise(done => {
       const step = now => {
-        raf = requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+        raf = requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
         const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = 1.2 + Math.sin(Math.PI * e) * lift;
         const pos = A.clone().lerp(B, e); pos.y = h; dot.position.copy(pos);
         if (u < 1){ const want = yawT, dy = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)), turn = dy * Math.min(1, dt * 1.4); yaw += turn; var roll = Math.max(-.45, Math.min(.45, -turn / Math.max(dt, .001) * .35)); }
@@ -745,7 +768,7 @@
       };
       raf = requestAnimationFrame(step);
     });
-    return { ang: travel.lastAng, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); tex.dispose(); ov.remove(); }, 900); }, ready };
+    return { ang: travel.lastAng, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); ren.forceContextLoss(); tex.dispose(); ov.remove(); }, 900); }, ready };
   }
   async function flyTo(to, bomP){
     if (!st) return false; const from = st.where();
