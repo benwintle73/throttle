@@ -1278,6 +1278,8 @@
   .r3-find h6{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;opacity:.5;margin:12px 6px 4px;font-weight:700}
   .r3-find .r3-row{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:inherit;padding:10px 8px;border-radius:12px}.r3-find .r3-row:active{background:rgba(255,255,255,.1)}
   .r3-find .r3-row b{font-size:15px;font-weight:600}.r3-find .r3-row small{display:block;font-size:12px;opacity:.6}
+  .r3-fly{position:absolute;inset:0;opacity:0;transition:opacity .8s}.r3-fly canvas{display:block;width:100%;height:100%}
+  .r3.flying .r3-msg,.r3.flying .r3-bot{display:none!important}
   .r3tl{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px}.r3tl i{display:block;width:110px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}.r3tl i b{display:block!important;height:100%;width:0;background:#8FCBFF;font-size:0}
   .r3-top b{font-size:22px;display:block}.r3-top small{font-size:13px;opacity:.8}.r3-top button{pointer-events:auto}
   .r3-msg{position:absolute;left:12%;right:12%;top:38%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
@@ -4183,13 +4185,13 @@ async function radar3D(lat, lon){
   return { id: `rv${lat.toFixed(1)}_${lon.toFixed(1)}`, name: 'RainViewer', km, rv: j.host, base: SB_URL, frames: fr, bounds: [[lat - dLat, lon - dLon], [lat + dLat, lon + dLon]] };
 }
 async function go3D(){
-  try { const b = await radar3D(current.lat, current.lon); stopRadar(); if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); Rain3D.open(b, { lat: current.lat, lon: current.lon }); }
+  try { const b = await radar3D(current.lat, current.lon); stopRadar(); if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); Rain3D.open(b, { lat: current.lat, lon: current.lon, name: current.name }); }
   catch { toast('Radar not responding — try again soon'); }
 }
 async function open3D(){
   if (!rBom) return; stopRadar();
   try { if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); } catch { toast('3D view couldn’t load'); return; }
-  Rain3D.open({ ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon });
+  Rain3D.open({ ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon, name: current.name });
 }
 // 3D rain: jump to a favourite or any searched place; a place outside this radar loads the radar that covers it
 let r3Res = [], r3T;
@@ -4211,9 +4213,9 @@ $('r3List').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) ret
 async function r3Go(p){
   r3FindClose(); const note = $('r3Note');
   if (Rain3D.goTo(p)){ note.textContent = `Centred on ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2200); return; }
-  note.textContent = `Finding the radar for ${p.name}…`; note.style.display = '';
-  try { const b = await radar3D(p.lat, p.lon); note.style.display = 'none'; Rain3D.open(b, { lat: p.lat, lon: p.lon }); }
-  catch { note.textContent = `Couldn’t load the radar for ${p.name}`; setTimeout(() => { note.style.display = 'none'; }, 3500); }
+  // another radar: fly across the map to it while it loads
+  const ok = await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, radar3D(p.lat, p.lon));
+  if (!ok){ note.textContent = `Couldn’t load the radar for ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 3500); }
 }
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); }
 $('rpClose').onclick = closeRadar;
@@ -4859,7 +4861,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.05', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.06', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

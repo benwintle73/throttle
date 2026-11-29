@@ -298,7 +298,7 @@
           const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${part.map(l => l.lat.toFixed(3)).join(',')}&longitude=${part.map(l => l.lon.toFixed(3)).join(',')}&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
           let j = await r.json(); if (!Array.isArray(j)) j = [j];
           j.forEach((d, k) => { const l = part[k]; if (l && d.daily){ l.hi = d.daily.temperature_2m_max[0]; l.lo = d.daily.temperature_2m_min[0]; if (st && l.sp.material.map) drawLabel(l); } });
-        } catch {}
+        } catch { part.forEach(l => { l.req = false; }); }
       }
     }
     function addPlaces(places){
@@ -315,6 +315,12 @@
           if (lab.home) drawLabel(lab); labels.push(lab);
         }
       });
+      // the place you chose always has its tag, even a small one the map leaves out
+      if (here.name){ let hl = labels.find(l => l.name === here.name && Math.hypot(l.x - px, l.z - pz) < 2.5);
+        if (!hl){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({ depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false, opacity: 0 }));
+          sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(px, hAt(px, pz) + .5, pz); scene.add(sp);
+          hl = { sp, big: false, small: false, x: px, z: pz, lat: here.lat, lon: here.lon, name: here.name }; labels.push(hl); }
+        labels.forEach(l => { l.home = l.home0 = l === hl; }); drawLabel(hl); addTemps([hl]); }
       const glow = document.createElement('canvas'); glow.width = glow.height = 64; { const x = glow.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
         gr.addColorStop(0, 'rgba(255,214,140,.8)'); gr.addColorStop(.3, 'rgba(255,190,110,.3)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); }
       const gTex = new THREE.CanvasTexture(glow);
@@ -355,6 +361,7 @@
           if (need.length) addTemps(need);
         }
       }
+      if (lblT === 0){ const miss = [...lblOn.keys()].filter(l => l.hi == null && !l.req); if (miss.length) addTemps(miss); }
       labels.forEach(l => { const want2 = lblOn.has(l) ? 1 : 0, m = l.sp.material; if (want2 && !m.map) drawLabel(l); m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3.5); l.sp.visible = m.opacity > .02; });
     }
 
@@ -657,9 +664,76 @@
         l = { sp, home: false, home0: false, big: false, small: false, x, z, lat: p.lat, lon: p.lon, name: p.name }; drawLabel(l); labels.push(l); addTemps([l]); }
       setFocus(l); setMode('orbit'); return true;
     }
-    st = { addPlaces(pl){ addPlaces(pl); addTemps(); }, goTo, stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    function arrive(ang){ orb.follow = true; orb.R = 14; orb.Y = 70; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
+    st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
+  // ---- flying across the country to a place on another radar: a big map view, banking toward the town, while the new radar loads ----
+  const mX = lon => (lon + 180) / 360, mY = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
+  async function travel(from, to, bomP){
+    const page = document.getElementById('r3Page'), view = document.getElementById('r3View');
+    if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    const ov = document.createElement('div'); ov.className = 'r3-fly'; view.after(ov); page.classList.add('flying');
+    const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight;
+    const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(W, H); ov.appendChild(ren.domElement);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, W / H, .05, 600); scene.background = new THREE.Color('#0B1220'); scene.fog = new THREE.Fog('#24324F', 60, 220);
+    // map of the area between the two places
+    let mx0 = Math.min(mX(from.lon), mX(to.lon)), mx1 = Math.max(mX(from.lon), mX(to.lon)), my0 = Math.min(mY(from.lat), mY(to.lat)), my1 = Math.max(mY(from.lat), mY(to.lat));
+    const span = Math.max(mx1 - mx0, my1 - my0, 4 / 360), pad = span * .45; mx0 -= pad; mx1 += pad; my0 -= pad; my1 += pad;
+    { const cx = (mx0 + mx1) / 2, cy = (my0 + my1) / 2, sx = Math.max(mx1 - mx0, (my1 - my0) * .6), sy = Math.max(my1 - my0, (mx1 - mx0) * .6); mx0 = cx - sx / 2; mx1 = cx + sx / 2; my0 = cy - sy / 2; my1 = cy + sy / 2; }
+    const z = Math.max(3, Math.min(9, Math.floor(Math.log2(7 / Math.max(mx1 - mx0, my1 - my0))))), Wp = 100, Hp = 100 * (my1 - my0) / (mx1 - mx0);
+    const P = (lat, lon) => new THREE.Vector3((mX(lon) - mx0) / (mx1 - mx0) * Wp - Wp / 2, 0, (mY(lat) - my0) / (my1 - my0) * Hp - Hp / 2);
+    const S = 2048, cv = document.createElement('canvas'); cv.width = S; cv.height = Math.round(S * Math.min(1.6, Hp / Wp)); const cx2 = cv.getContext('2d'); cx2.fillStyle = '#1B2430'; cx2.fillRect(0, 0, cv.width, cv.height);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(Wp, Hp), new THREE.MeshBasicMaterial({ map: tex, color: 0xBFC6D2 })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+    const N = 2 ** z; for (let X = Math.floor(mx0 * N); X <= Math.floor(mx1 * N); X++) for (let Y = Math.floor(my0 * N); Y <= Math.floor(my1 * N); Y++){
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { const x0 = (X / N - mx0) / (mx1 - mx0) * cv.width, y0 = (Y / N - my0) / (my1 - my0) * cv.height, w = cv.width / ((mx1 - mx0) * N); cx2.drawImage(im, x0, y0, w + 1, w * cv.height / cv.width * (mx1 - mx0) / (my1 - my0) + 1); tex.needsUpdate = true; };
+      im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`;
+    }
+    const A = P(from.lat, from.lon), B = P(to.lat, to.lon), dKm = Math.hypot(...[(to.lat - from.lat) * 111, (to.lon - from.lon) * 111 * Math.cos(to.lat * Math.PI / 180)]);
+    const tag = (name, at) => { const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 34px -apple-system,system-ui,sans-serif'; const tw = Math.ceil(x.measureText(name).width) + 30; c.width = tw; c.height = 56;
+      x.font = '700 34px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(10,16,28,.7)'; x.beginPath(); x.roundRect(0, 0, tw, 56, 28); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(name, 15, 29);
+      const t2 = new THREE.CanvasTexture(c); t2.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t2, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.045 * tw / 56, .045, 1); sp.center.set(.5, -.4); sp.position.copy(at); scene.add(sp); };
+    if (from.name) tag(from.name, A); tag(to.name, B);
+    const pink = new THREE.MeshBasicMaterial({ color: 0xFF2E78 }), dot = new THREE.Mesh(new THREE.SphereGeometry(.28, 16, 12), pink); scene.add(dot);
+    const trailG = new THREE.BufferGeometry(), tp = new Float32Array(600 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
+    scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .8 })));
+    const mark = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, 1, 8), new THREE.MeshBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .75 })); mark.position.copy(A); scene.add(mark);
+    // flight plan
+    const dir = B.clone().sub(A), len = Math.max(1, dir.length()); dir.normalize();
+    const yawT = Math.atan2(dir.x, dir.z), dur = Math.max(4.5, Math.min(9, 3.5 + dKm / 350)), lift = Math.max(10, Math.min(38, len * .3));
+    let yaw = yawT + .9, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0; const look = new THREE.Vector3();
+    bomP.then(b => { ready = b || 'fail'; }, () => { ready = 'fail'; });
+    requestAnimationFrame(() => { ov.style.opacity = 1; });
+    await new Promise(done => {
+      const step = now => {
+        raf = requestAnimationFrame(step); const dt = Math.min(.05, (now - last) / 1000); last = now; t += dt;
+        const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = 1.2 + Math.sin(Math.PI * e) * lift;
+        const pos = A.clone().lerp(B, e); pos.y = h; dot.position.copy(pos);
+        if (u < 1){ const want = yawT, dy = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw)), turn = dy * Math.min(1, dt * 1.4); yaw += turn; var roll = Math.max(-.45, Math.min(.45, -turn / Math.max(dt, .001) * .35)); }
+        else { yaw += dt * .45; var roll = -.22; }   // waiting for the radar: circle the town, banked
+        if (n < 600 && u < 1){ tp.set([pos.x, h, pos.z], n * 3); n++; trailG.setDrawRange(0, n); trailG.attributes.position.needsUpdate = true; }
+        mark.scale.y = Math.max(.001, h); mark.position.set(pos.x, h / 2, pos.z); mark.visible = u >= 1;
+        const back = u >= 1 ? 12 : 11 + h * .45;
+        cam.position.set(pos.x - Math.sin(yaw) * back, h + 4 + h * .3, pos.z - Math.cos(yaw) * back);
+        look.set(pos.x + Math.sin(yaw) * 10, h * .35, pos.z + Math.cos(yaw) * 10); cam.up.set(0, 1, 0); cam.lookAt(look); cam.rotateZ(roll);
+        ren.render(scene, cam);
+        if (u >= 1 && ready && !out){ out = 1; done(); }
+      };
+      raf = requestAnimationFrame(step);
+    });
+    return { yaw, finish(){ ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); tex.dispose(); ov.remove(); }, 900); }, ready };
+  }
+  async function flyTo(to, bomP){
+    if (!st) return false; const from = st.where();
+    const ovP = travel({ ...from, name: from.name || null }, to, bomP);
+    const b = await bomP.catch(() => null);
+    if (b){ await open(b, { lat: to.lat, lon: to.lon, name: to.name }, true); }
+    const f = await ovP;
+    if (b && st) st.arrive(f.yaw + Math.PI / 2);
+    f.finish(); return !!b;
+  }
   function close(keepOpen){ if (st){ st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
-  window.Rain3D = { open, close, goTo: p => !!(st && st.goTo(p)) };
+  window.Rain3D = { open, close, flyTo, goTo: p => !!(st && st.goTo(p)) };
 })();
