@@ -566,7 +566,7 @@
       if (Math.hypot(nx - fc.x, nz - fc.z) < 1.2){ sv.x = nx; sv.z = nz; } }
     function setMode(m){
       if (m === 'stand') sv.on = false;
-      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to spin · flick to set the speed · pinch to zoom · tap a town name to fly there';
+      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to spin · flick to set the speed · tap a town name to fly there';
       if (m === 'map' && mode !== 'map') toMap();
       if (m === 'orbit' && mode !== 'orbit') orbFromCam();
       mode = m; mT = 0;
@@ -621,6 +621,10 @@
       }
     });
     const orbVel = { v: 0, t: 0 };
+    // three set heights, always orbiting: above the clouds, the standard view, and just under the cloud base
+    const HTS = { high: [44, 30], mid: [30, 14], low: [13, 4.2] }, hts = document.getElementById('r3Hts');
+    function setHeight(k){ const v = HTS[k]; if (!v) return; orb.follow = true; orb.tR = v[0]; orb.tY = v[1]; hts.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.h === k)); }
+    if (hts){ hts.onclick = e => { const b = e.target.closest('button'); if (b) setHeight(b.dataset.h); }; setHeight((hts.querySelector('.on') || {}).dataset?.h || 'mid'); }
     function zoomOrbit(f){ const g = orb.follow ? hAt(fc.x, fc.z) : hAt(orb.x, orb.z), R2 = Math.max(.03, Math.min(90, orb.R * f)), k = R2 / orb.R;
       orb.R = orb.tR = R2; orb.Y = orb.tY = g + Math.max(.015, Math.min(120, (orb.Y - g) * k)); }
     // let go and it goes straight back to circling, around whatever you were looking at, at the height you left it
@@ -687,7 +691,7 @@
       setFocus(l); setMode('orbit'); return true;
     }
     function fadeSky(to, secs, wait = 0){ visGo.to = to; visGo.rate = 1 / Math.max(.1, secs); visGo.wait = wait; }
-    function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 24; orb.Y = 22; orb.tR = 30; orb.tY = 14; orb.spin = 0; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
+    function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 24; orb.Y = 22; orb.spin = 0; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
     st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
