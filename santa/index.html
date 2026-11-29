@@ -51,6 +51,8 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 .tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:#e6f0ea;color:var(--pine);white-space:nowrap}
 .tag.w{background:#f4eded;color:var(--muted)}
 .ver{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.22);padding:4px 9px;border-radius:99px;z-index:5}
+.timer{display:inline-flex;flex-direction:column;align-items:center;background:rgba(0,0,0,.25);border-radius:16px;padding:10px 22px;margin-top:22px}.timer span{font-size:14px;color:#f6dede}.timer b{font:400 44px/1.1 "DM Serif Display",serif;color:#fff;font-variant-numeric:tabular-nums}.timer.low b{color:var(--gold)}
+.req{background:#fff6dc;border-radius:12px;padding:10px 12px;margin:6px 0;font-weight:600;cursor:pointer}
 .danger{background:none;color:#f6dede;text-decoration:underline;font-weight:600;width:100%;margin-top:4px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -63,7 +65,7 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 
 <script>
 {
-const VERSION='1.9';
+const VERSION='2.1';
 const KEY='nolimits-secret-santa';
 const STORE='ss-organiser-v1';
 const $=s=>document.querySelector(s);
@@ -178,6 +180,7 @@ function bindCloud(){
 
 function linkFor(p){
   const g=G(),base=location.href.split('#')[0];
+  if(p.t)return base+'#k-'+p.t;
   return base+'#'+encode({g:p.g,r:p.r,e:g.event,b:cleanBudget(g.budget)||'50',d:g.date||defaultDate()});
 }
 
@@ -201,11 +204,11 @@ function renderHome(){
   <div class="card">
     <h2>Your Secret Santas</h2>
     <form class="row" id="newF"><input id="gn" placeholder="e.g. Wintle family" autocomplete="off"><button>Create</button></form>
-    <ul>${db.groups.map(g=>`<li class="grp" data-open="${esc(g.id)}"><span class="n">${esc(g.event)}<span class="s">${g.names.length} people · ${esc(money(g.budget))} · ${esc(fmtDate(g.date))}</span></span><span class="tag ${g.pairs?'':'w'}">${g.pairs?'Drawn':'Setting up'}</span></li>`).join('')}</ul>
+    <ul>${db.groups.map(g=>`<li class="grp" data-open="${esc(g.id)}"><span class="n">${esc(g.event)}<span class="s">${g.names.length} people · ${esc(money(g.budget))} · ${esc(fmtDate(g.date))}</span></span><span class="tag ${g.pairs||g.links?'':'w'}">${g.pairs||g.links?'Drawn':'Setting up'}</span></li>`).join('')}</ul>
     ${db.groups.length?'':'<p class="empty">None yet. Give your first one a name above.</p>'}
   </div>
   <div class="card" id="sync">${cloudCard()}</div>`;
-  bindCloud();
+  bindCloud();loadRequests();
   $('#newF').onsubmit=e=>{e.preventDefault();const g=newGroup($('#gn').value.trim());db.groups.unshift(g);save();cur=g.id;renderSetup()};
   document.querySelectorAll('[data-open]').forEach(li=>li.onclick=()=>{cur=li.dataset.open;renderSetup()});
 }
@@ -213,7 +216,7 @@ function renderHome(){
 // --- one group ---
 function renderSetup(){
   const st=G();if(!st)return renderHome();
-  const locked=!!st.pairs;
+  const locked=!!(st.pairs||st.links);
   $('#app').innerHTML=`
   <button class="back" id="backB">‹ All Secret Santas</button>
   <h1>${esc(st.event)}</h1>
@@ -242,6 +245,12 @@ function renderSetup(){
 }
 
 function renderLinks(st){
+  if(st.links)return `<div class="card">
+    <h2>Send these links</h2>
+    <p class="hint" style="margin-top:0">Names were drawn on the server, so no one can see who got who. Each link opens once: the person gets 5 minutes to see and save their name, then it stops working. If you open someone’s link, theirs will be used up.</p>
+    <ul>${st.links.map((p,i)=>`<li style="flex-wrap:wrap"><span class="n">${esc(p.g)}<span class="s" id="os${i}" style="color:var(--muted);font-size:13px;font-weight:400;display:block">…</span></span><button data-sh="${i}">Send</button><button class="ghost" data-cp="${i}">Copy</button><button class="ghost" data-rs="${i}">New link</button></li>`).join('')}</ul>
+  </div>
+  <button class="danger" id="resetB">Start over (new draw)</button>`;
   return `<div class="card">
     <h2>Send these links</h2>
     <p class="hint" style="margin-top:0">Each link only shows that person who they’re buying for. Don’t open other people’s links.</p>
@@ -270,17 +279,48 @@ function bind(st){
     setTimeout(()=>{sl.textContent='Save list';sl.disabled=false},3500);
   };
   const d=$('#drawB');
-  if(d)d.onclick=()=>ask('Draw names?',`This locks the list of ${st.names.length} people and creates their links.`,()=>{st.pairs=drawAvoiding(st);save();renderSetup()});
+  if(d)d.onclick=()=>{
+    if(!sb||!user)return ask('Sign in first','To keep the draw secret, names are drawn on the server. Sign in on the main screen (Keep them in the cloud), then come back and draw.',renderHome);
+    ask('Draw names?',`This locks the list of ${st.names.length} people and creates their links.`,async()=>{
+      d.disabled=true;d.textContent='Drawing…';
+      st.updated=Date.now();saveLocal();clearTimeout(pushT);await push();
+      const {data,error}=await sb.rpc('santa_draw',{p_group:st.id,p_names:st.names});
+      if(error){d.disabled=false;d.textContent='Draw names';return ask('Couldn’t draw',error.message||'Check your internet and try again.',()=>{})}
+      st.links=data.map(r=>({g:r.giver,t:r.token}));st.pairs=null;save();renderSetup();
+    });
+  };
   const r=$('#resetB');
-  if(r)r.onclick=()=>ask('Start over and redraw?','Careful: this throws away the current draw. Everyone’s already-sent link will still show their old person, which won’t match the new draw, so you’d have to resend every link.',()=>{st.pairs=null;save();renderSetup()},'RESET');
-  $('#delB').onclick=()=>ask(`Delete ${st.event}?`,'This removes the group and its draw from your account. Links already sent will still open.',()=>{db.groups=db.groups.filter(g=>g.id!==st.id);saveLocal();cloudDelete(st.id);renderHome()},'DELETE');
+  if(r)r.onclick=()=>ask('Start over and redraw?','Careful: this throws away the current draw. Everyone’s already-sent link will still show their old person, which won’t match the new draw, so you’d have to resend every link.',async()=>{if(st.links&&sb&&user)await sb.rpc('santa_clear',{p_group:st.id});st.pairs=null;st.links=null;save();renderSetup()},'RESET');
+  $('#delB').onclick=()=>ask(`Delete ${st.event}?`,'This removes the group and its draw from your account. Links already sent will still open.',async()=>{if(st.links&&sb&&user)await sb.rpc('santa_clear',{p_group:st.id});db.groups=db.groups.filter(g=>g.id!==st.id);saveLocal();cloudDelete(st.id);renderHome()},'DELETE');
   document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=async()=>{
-    const p=st.pairs[+b.dataset.sh],url=linkFor(p);
+    const p=(st.links||st.pairs)[+b.dataset.sh],url=linkFor(p);
     const text=`Hi ${p.g}! 🎅 Here’s your ${st.event} link — tap to see who you’re buying for. Keep it secret!`;
     if(navigator.share){try{await navigator.share({title:st.event,text,url});mark(b);return}catch(e){if(e.name==='AbortError')return}}
     copy(`${text}\n${url}`,b);
   });
-  document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copy(linkFor(st.pairs[+b.dataset.cp]),b));
+  document.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copy(linkFor((st.links||st.pairs)[+b.dataset.cp]),b));
+  document.querySelectorAll('[data-rs]').forEach(b=>b.onclick=()=>{
+    const p=st.links[+b.dataset.rs];
+    ask(`New link for ${p.g}?`,'Their old link stops working and they get a fresh link with a new 5 minutes. You’ll need to send them the new link.',async()=>{
+      const {data,error}=await sb.rpc('santa_resend',{p_group:st.id,p_giver:p.g});
+      if(error)return ask('Couldn’t make a new link',error.message||'Try again.',()=>{});
+      p.t=data;save();renderSetup();
+    });
+  });
+  if(st.links&&sb&&user)loadStatus(st);
+}
+async function loadRequests(){
+  if(!sb||!user)return;const {data}=await sb.rpc('santa_requests');if(!data||!data.length||cur)return;
+  const box=document.createElement('div');box.className='card';
+  box.innerHTML=`<h2>🔔 New link requests (${data.length})</h2>`+data.map(r=>{const g=db.groups.find(x=>x.id===r.group_id);return `<div class="req" data-go="${esc(r.group_id)}">${esc(r.giver)} · ${esc(g?g.event:'')}</div>`}).join('');
+  const first=$('#app .card');if(first)first.before(box);
+  box.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{cur=el.dataset.go;renderSetup()});
+}
+async function loadStatus(st){
+  const {data}=await sb.rpc('santa_status',{p_group:st.id});if(!data)return;
+  st.links.forEach((p,i)=>{const r=data.find(x=>x.giver===p.g),el=$('#os'+i);if(!el)return;
+    el.textContent=r&&r.requested_at?'🔔 Wants a new link':!r||!r.opened_at?'Not opened yet':r.expired?`Opened ${new Date(r.opened_at).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})} · link used up`:'Opened · viewing now';
+    if(r&&r.requested_at){el.style.color='var(--red)';el.style.fontWeight='700';const rb=document.querySelector(`[data-rs="${i}"]`);if(rb){rb.style.background='var(--gold)'}}});
 }
 function mark(b){b.textContent='Sent ✓'}
 async function copy(t,b){
@@ -344,8 +384,57 @@ async function saveImage(ready,btn){
   btn.disabled=false;
 }
 
+// --- server reveal: one-time link with a 5-minute window ---
+const closed=(g,txt)=>`<div class="reveal">${g?`<p class="hi">Hi ${esc(g)} 🎅</p>`:''}<p class="sub" style="margin-top:20px">${txt}</p></div>`;
+function expiredView(g,tok,first){
+  $('#app').innerHTML=closed(g,(first?'Time’s up. This link has now closed.':'This link has already been opened and has now closed.')+'<br><br>Didn’t save your name? Tap below and your organiser will be asked to send you a fresh link.')
+    .replace(/<\/div>$/,'<button class="big" id="reqB" style="background:var(--gold);color:var(--deep);max-width:320px;margin:22px auto 0;display:block">Request a new link</button><p class="shh" id="reqM"></p></div>');
+  $('#reqB').onclick=async()=>{const b=$('#reqB');b.disabled=true;b.textContent='Sending…';
+    const {data,error}=await sb.rpc('santa_request',{p_token:tok});
+    if(error||!data||data.status!=='ok'){b.disabled=false;b.textContent='Request a new link';$('#reqM').textContent='Couldn’t send the request. Check your internet and try again.';return}
+    b.textContent='Request sent ✓';$('#reqM').textContent='Your organiser has been told. Watch your messages for a fresh link.'};
+}
+async function serverReveal(tok){
+  $('#app').innerHTML='<div class="reveal"><p class="sub">Loading…</p></div>';
+  if(!sb){$('#app').innerHTML=closed('','Couldn’t connect. Check your internet and open the link again.');return}
+  const {data:pk,error}=await sb.rpc('santa_peek',{p_token:tok});
+  if(error||!pk){$('#app').innerHTML=closed('','Couldn’t connect. Check your internet and open the link again.');return}
+  if(pk.status==='invalid'){$('#app').innerHTML=closed('','This link isn’t valid any more. Ask whoever sent it for a new one.');return}
+  if(pk.status==='expired')return expiredView(pk.giver,tok,false);
+  $('#app').innerHTML=`<div class="reveal">
+    <p class="hi">Hi ${esc(pk.giver)} 🎅</p>
+    <p class="sub">${esc(title(pk.event))}</p>
+    <div id="box"><button class="gift" id="gift" aria-label="Reveal who you’re buying for">${GIFT}</button>
+    <p class="sub">Tap the present when you’re ready.</p>
+    <p class="meta" style="font-size:14px;line-height:1.45">This link only opens once. You’ll have <b>5 minutes</b> to see who you got and save it to your phone, then it closes.</p></div>
+  </div>`;
+  const go=async()=>{
+    revealed=true;$('#gift').disabled=true;
+    const {data:r,error:e2}=await sb.rpc('santa_reveal',{p_token:tok});
+    if(r&&r.status==='expired')return expiredView(pk.giver,tok,false);
+    if(e2||!r||r.status!=='ok'){$('#app').innerHTML=closed(pk.giver,'Couldn’t open your name. Check your internet and try again.');return}
+    const d={g:r.giver,r:r.receiver,e:r.event,b:r.budget,d:r.date};
+    const meta=[d.b?`Budget: ${esc(money(d.b))}`:'',d.d?`Swap: ${esc(fmtDate(d.d))}`:''].filter(Boolean).join(' · ');
+    $('#box').innerHTML=`<div class="pop">
+      <div class="timer"><span>Save it now. This link closes in</span><b id="cd">5:00</b></div>
+      <p class="sub" style="margin:18px 0 0">You’re buying a gift for</p>
+      <p class="name">${esc(d.r)}</p>${meta?`<div class="meta">${meta}</div>`:''}
+      <button class="big" id="saveB" style="background:var(--gold);color:var(--deep);max-width:320px;margin:26px auto 0;display:block">Save to camera roll</button>
+      <p class="shh">🤫 Keep it secret.</p></div>`;
+    const ready=makeImage(d);ready.catch(()=>{});
+    $('#saveB').onclick=()=>saveImage(ready,$('#saveB'));
+    const end=Date.now()+r.seconds_left*1000;
+    const tick=()=>{const left=Math.max(0,Math.round((end-Date.now())/1000));
+      if(!left){clearInterval(iv);return expiredView(d.g,tok,true)}
+      $('#cd').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;$('#cd').parentNode.classList.toggle('low',left<=60)};
+    const iv=setInterval(tick,1000);tick();
+  };
+  if(pk.status==='open')go();else $('#gift').onclick=go;
+}
+
 function route(){
   const t=location.hash.slice(1);
+  if(t.startsWith('k-'))return serverReveal(t.slice(2));
   const d=t?decode(t):null;
   if(d&&d.g&&d.r)renderReveal(d);
   else if(t){$('#app').innerHTML='<div class="reveal"><p class="hi">Hmm, that link doesn’t look right</p><p class="sub">Ask your organiser to send it again.</p></div>'}
@@ -357,7 +446,7 @@ route();
 startCloud();
 
 // --- auto-update: check version.json and reload when a new version is live ---
-let revealed=false;document.addEventListener('click',e=>{if(e.target.closest('#gift'))revealed=true});
+var revealed=false;document.addEventListener('click',e=>{if(e.target.closest('#gift'))revealed=true});
 async function checkUpdate(){
   if(revealed||$('#modal').classList.contains('on'))return;
   try{
