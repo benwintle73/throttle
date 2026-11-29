@@ -244,14 +244,17 @@
     const gt = new THREE.CanvasTexture(groundCanvas); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 4;
     // heights: metres -> scene units (1 unit = 1 cell), stretched x3 so hills read; capped below the clouds
     const EX = 3, toU = m => Math.min(TOP - 1.5, m / 1000 * (G / (2 * bom.km)) * EX);
-    const hAtCell = (gx, gy) => toU(elev[Math.max(0, Math.min(G - 1, gy)) * G + Math.max(0, Math.min(G - 1, gx))]);
+    // the radar area is a circle: hills settle down to the flat outer map just inside the ring
+    const ringFall = (gx, gy) => { const r = Math.hypot(gx - (G - 1) / 2, gy - (G - 1) / 2) / (G / 2); return r < .9 ? 1 : r > 1 ? 0 : 1 - (r - .9) / .1 * ((r - .9) / .1) * (3 - 2 * (r - .9) / .1); };
+    const hAtCell = (gx, gy) => { gx = Math.max(0, Math.min(G - 1, gx)); gy = Math.max(0, Math.min(G - 1, gy)); return toU(elev[gy * G + gx]) * ringFall(gx, gy); };
     const hAt = (x, z) => { const fx = x + half - .5, fz = z + half - .5, ix = Math.floor(fx), iz = Math.floor(fz), ax = fx - ix, az = fz - iz;
       return (hAtCell(ix, iz) * (1 - ax) + hAtCell(ix + 1, iz) * ax) * (1 - az) + (hAtCell(ix, iz + 1) * (1 - ax) + hAtCell(ix + 1, iz + 1) * ax) * az; };
     const gg = new THREE.PlaneGeometry(G, G, G - 1, G - 1), gp = gg.attributes.position;
     for (let i = 0; i < gp.count; i++) gp.setZ(i, hAtCell(i % G, Math.floor(i / G)));
     gg.computeVertexNormals();
     scene.add(new THREE.AmbientLight(0xffffff, 1.6)); const sunL = new THREE.DirectionalLight(0xffffff, 1.8); sunL.position.set(-40, 60, -20); scene.add(sunL);
-    const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: gt }));
+    const am = document.createElement('canvas'); am.width = am.height = 512; { const ax = am.getContext('2d'), gr = ax.createRadialGradient(256, 256, 250, 256, 256, 256); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000'); ax.fillStyle = gr; ax.fillRect(0, 0, 512, 512); }
+    const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: gt, alphaMap: new THREE.CanvasTexture(am), alphaTest: .5 }));   // square corners cut away: only the round radar area stands up
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
     const ot = new THREE.CanvasTexture(outerCanvas); ot.colorSpace = THREE.SRGBColorSpace;
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(G * 3, G * 3), new THREE.MeshLambertMaterial({ map: ot }));
