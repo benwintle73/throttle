@@ -63,7 +63,7 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 
 <script>
 {
-const VERSION='1.6';
+const VERSION='1.7';
 const KEY='nolimits-secret-santa';
 const STORE='ss-organiser-v1';
 const $=s=>document.querySelector(s);
@@ -218,6 +218,7 @@ function renderSetup(){
     <ul>${st.names.map((n,i)=>`<li><span class="n">${esc(n)}</span><button class="x" data-rm="${i}" aria-label="Remove ${esc(n)}">×</button></li>`).join('')}</ul>
     ${st.names.length?'':'<p class="empty">No one added yet.</p>'}
   </div>
+  <button class="big" id="saveL" style="background:#fff;color:var(--pine);margin-bottom:10px" ${st.names.length?'':'disabled'}>Save list</button>
   <button class="big" id="drawB" ${st.names.length<3?'disabled':''}>Draw names</button>
   <p class="hint" style="color:#f6dede;text-align:center">${st.names.length<3?'Add at least 3 people.':'You won’t see who got who.'}</p>`}
   <button class="danger" id="delB">Delete this Secret Santa</button>`;
@@ -245,6 +246,13 @@ function bind(st){
     st.names.push(v);save();renderSetup();$('#nm').focus();
   };
   document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{st.names.splice(+b.dataset.rm,1);save();renderSetup()});
+  const sl=$('#saveL');
+  if(sl)sl.onclick=async()=>{
+    sl.disabled=true;sl.textContent='Saving…';save();
+    if(user){clearTimeout(pushT);await push();sl.textContent=/Couldn/.test(syncState)?'Saved on this phone — cloud sync failed':'Saved ✓ Come back any time to add more'}
+    else sl.textContent='Saved on this phone ✓ Sign in on the main screen to save to the cloud';
+    setTimeout(()=>{sl.textContent='Save list';sl.disabled=false},3500);
+  };
   const d=$('#drawB');
   if(d)d.onclick=()=>ask('Draw names?',`This locks the list of ${st.names.length} people and creates their links.`,()=>{st.pairs=draw(st.names);save();renderSetup()});
   const r=$('#resetB');
