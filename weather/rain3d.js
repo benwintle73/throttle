@@ -30,18 +30,18 @@
   }
   // ground: OpenStreetMap tiles stitched under the radar area, darkened so the rain stands out
   async function groundTexture(b, km){
-    const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
-    x.fillStyle = '#1B2430'; x.fillRect(0, 0, 1024, 1024);
-    const [[s, w], [n, e]] = b, z = km >= 512 ? 7 : km >= 256 ? 8 : 9;
+    const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+    x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S);
+    const [[s, w], [n, e]] = b, z = km >= 512 ? 8 : km >= 256 ? 9 : 10;
     const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
     const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = [];
     for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push(new Promise(ok => {
       const im = new Image(); im.crossOrigin = 'anonymous';
-      im.onload = () => { try { x.drawImage(im, (X - x0) / (x1 - x0) * 1024, (Y - y0) / (y1 - y0) * 1024, 1024 / (x1 - x0) + 1, 1024 / (y1 - y0) + 1); } catch {} ok(); };
+      im.onload = () => { try { x.drawImage(im, (X - x0) / (x1 - x0) * S, (Y - y0) / (y1 - y0) * S, S / (x1 - x0) + 1, S / (y1 - y0) + 1); } catch {} ok(); };
       im.onerror = ok; im.src = `https://tile.openstreetmap.org/${z}/${X}/${Y}.png`;
     }));
     await Promise.all(jobs);
-    x.fillStyle = 'rgba(10,16,28,.55)'; x.fillRect(0, 0, 1024, 1024);
+    x.fillStyle = 'rgba(10,16,28,.38)'; x.fillRect(0, 0, S, S);
     return c;
   }
 
@@ -68,6 +68,14 @@
     } catch {}
     return out;
   }
+  // towns and cities inside the radar area, from OpenStreetMap
+  async function towns(b){
+    try {
+      const [[s, w], [n, e]] = b, q = `[out:json][timeout:20];node[place~"^(city|town|village)$"](${s},${w},${n},${e});out;`;
+      const r = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q)); const j = await r.json();
+      return (j.elements || []).filter(t => t.tags && t.tags.name).map(t => ({ name: t.tags.name, lat: t.lat, lon: t.lon, kind: t.tags.place, pop: +(t.tags.population || 0) }));
+    } catch { return []; }
+  }
   async function open(bom, here){
     const page = document.getElementById('r3Page'); page.classList.add('open');
     const msg = document.getElementById('r3Msg'); msg.textContent = 'Building the rain…'; msg.style.display = '';
@@ -78,13 +86,13 @@
     let grids;
     try { grids = await Promise.all(frames.map(f => frameGrid(base + f.name + '&v=2'))); }
     catch { msg.textContent = 'Radar pictures didn’t load. Try again in a minute.'; return; }
-    const [tex, elev] = await Promise.all([groundTexture(bom.bounds, bom.km), elevGrid(bom.bounds, bom.km)]);
+    const [tex, elev, places] = await Promise.all([groundTexture(bom.bounds, bom.km), elevGrid(bom.bounds, bom.km), towns(bom.bounds)]);
     if (!page.classList.contains('open')) return;
-    build(bom, here, frames, grids, tex, elev);
+    build(bom, here, frames, grids, tex, elev, places);
     msg.style.display = 'none';
   }
 
-  function build(bom, here, frames, grids, groundCanvas, elev){
+  function build(bom, here, frames, grids, groundCanvas, elev, places){
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -116,58 +124,107 @@
     const ph = hAt(px, pz); pin.scale.y = (TOP + 2 - ph) / (TOP + 2); pin.position.set(px, ph + (TOP + 2 - ph) / 2, pz); scene.add(pin);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xFF2E78 })); dot.position.set(px, TOP + 2.2, pz); scene.add(dot);
 
-    // which cells ever have rain, and how heavy at most
-    const peak = new Uint8Array(G * G); grids.forEach(g => g.forEach((v, i) => { if (v > peak[i]) peak[i] = v; }));
-    const cells = []; peak.forEach((v, i) => { if (v) cells.push(i); });
-
-    // clouds: one soft block per rainy cell, sized and coloured by the current frame
-    const cloud = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .32, depthWrite: false }), Math.max(1, cells.length));
-    cloud.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(cloud);
-    const cols = LEVELS.map(([r, g, b]) => new THREE.Color(r / 255, g / 255, b / 255));
-
-    // rain: streaks spread over rainy cells, more in heavier cells; each streak is shown or hidden per frame
-    const per = l => [0, 1, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 22][l];
-    let total = 0; cells.forEach(i => total += per(peak[i]));
-    const MAX = 70000, scaleN = total > MAX ? MAX / total : 1, drops = [];
-    cells.forEach(i => { const n = Math.max(1, Math.round(per(peak[i]) * scaleN)); for (let k = 0; k < n; k++) drops.push(i); });
-    const N = drops.length, pos = new Float32Array(N * 6), seed = new Float32Array(N * 2 * 3), vis = new Float32Array(N * 2), lv = new Float32Array(N * 2), rnd = new Float32Array(N);
-    drops.forEach((i, d) => {
-      const x = i % G - half + Math.random(), z = Math.floor(i / G) - half + Math.random(), ph = Math.random(); rnd[d] = Math.random();
-      for (let t = 0; t < 2; t++){ pos.set([x, t, z], (d * 2 + t) * 3); seed.set([ph, t, 0], (d * 2 + t) * 3); }
+    // towns: a cluster of little buildings (sized by town size, illustrative) and a name label for cities and towns
+    const bld = []; const labels = new THREE.Group(); scene.add(labels);
+    const sz = t => t.kind === 'city' ? 1 : t.kind === 'town' ? .45 : .14;
+    places.forEach(t => {
+      const tx = (t.lon - w) / (e - w) * G - half, tz = (n - t.lat) / (n - s) * G - half; if (Math.abs(tx) > half || Math.abs(tz) > half) return;
+      const k = sz(t), cnt = Math.round(6 + k * 70 + Math.min(60, t.pop / 800)), rad = .35 + k * 1.6 + Math.min(1.2, t.pop / 40000);
+      for (let i = 0; i < cnt; i++){ const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * rad, x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r, core = 1 - r / rad;
+        bld.push([x, z, .05 + Math.random() * .08, .08 + Math.random() * (.12 + core * (k > .9 ? .9 : .25))]); }
+      if (t.kind !== 'village'){
+        const c = document.createElement('canvas'), x = c.getContext('2d'), f = t.kind === 'city' ? 44 : 34; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
+        const tw = Math.ceil(x.measureText(t.name).width) + 28; c.width = tw; c.height = f + 22; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
+        x.fillStyle = 'rgba(10,16,28,.55)'; x.beginPath(); x.roundRect(0, 0, tw, f + 22, (f + 22) / 2); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(t.name, 14, (f + 22) / 2 + 1);
+        const tex2 = new THREE.CanvasTexture(c); tex2.colorSpace = THREE.SRGBColorSpace;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex2, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false }));
+        const hh = t.kind === 'city' ? .05 : .04; sp.scale.set(hh * tw / (f + 22), hh, 1); sp.center.set(.5, 0); sp.renderOrder = 5; sp.position.set(tx, hAt(tx, tz) + .8, tz); labels.add(sp);
+      }
     });
+    if (bld.length){
+      const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xE8E2D6 }), bld.length), Mb = new THREE.Matrix4(), qb = new THREE.Quaternion(), vb = new THREE.Vector3(), sb = new THREE.Vector3();
+      bld.forEach(([x, z, wd, ht], i) => { qb.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 1.6); vb.set(x, hAt(x, z) + ht / 2, z); sb.set(wd, ht, wd * (.7 + Math.random() * .6)); Mb.compose(vb, qb, sb); bm.setMatrixAt(i, Mb);
+        bm.setColorAt(i, new THREE.Color().setHSL(.08 + Math.random() * .05, .15, .72 + Math.random() * .2)); });
+      scene.add(bm);
+    }
+
+    // ---- the rain field: each radar picture becomes a soft texture; between pictures the rain is slid along
+    // the way the storm was moving (estimated by matching one picture to the next) and blended, so it moves smoothly
+    const texs = grids.map(g => { const d = new Uint8Array(G * G); for (let i = 0; i < G * G; i++) d[i] = Math.min(255, g[i] * 17);
+      const t = new THREE.DataTexture(d, G, G, THREE.RedFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
+    const shifts = grids.map((A, k) => {   // best match of picture k+1 against k, in cells
+      const B = grids[k + 1]; if (!B) return [0, 0];
+      let best = -1, bx = 0, by = 0;
+      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++){
+        let sum = 0;
+        for (let y = 8; y < G - 8; y += 2) for (let x = 8; x < G - 8; x += 2){ const a = A[y * G + x]; if (a) sum += a * B[(y + dy) * G + x + dx]; }
+        if (sum > best){ best = sum; bx = dx; by = dy; }
+      }
+      return [bx, by];
+    });
+    // where rain can appear at any moment: every rainy cell, widened by how far storms move
+    const reach = 2 + Math.max(...shifts.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
+    const any = new Uint8Array(G * G); grids.forEach(g => g.forEach((v, i) => { if (v) any[i] = 1; }));
+    const zone = []; for (let y = 0; y < G; y++) for (let x = 0; x < G; x++){
+      let hit = 0; for (let dy = -reach; dy <= reach && !hit; dy += 2) for (let dx = -reach; dx <= reach && !hit; dx += 2){ const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < G && xx >= 0 && xx < G && any[yy * G + xx]) hit = 1; }
+      if (hit) zone.push(y * G + x);
+    }
+    const fieldU = { texA: { value: texs[0] }, texB: { value: texs[0] }, mixF: { value: 0 }, shA: { value: new THREE.Vector2() }, shB: { value: new THREE.Vector2() }, halfG: { value: half }, gsz: { value: G } };
+    const FIELD = `uniform sampler2D texA; uniform sampler2D texB; uniform float mixF; uniform vec2 shA; uniform vec2 shB; uniform float halfG; uniform float gsz;
+      float rainAt(vec2 xz){ vec2 uv = (xz + halfG) / gsz; float a = texture2D(texA, uv - shA).r, b = texture2D(texB, uv + shB).r; return mix(a, b, mixF); }`;
+
+    // clouds: soft puffs (two per cell) that swell, darken and drift with the rain under them
+    const puff = document.createElement('canvas'); puff.width = puff.height = 128; { const x = puff.getContext('2d');
+      for (let i = 0; i < 26; i++){ const r = 18 + Math.random() * 26, cx = 64 + (Math.random() - .5) * 52, cy = 64 + (Math.random() - .5) * 40, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+        gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); } }
+    const puffT = new THREE.CanvasTexture(puff);
+    const cN = zone.length * 2, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN);
+    zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
+    const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1));
+    const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+      uniforms: { ...fieldU, puff: { value: puffT }, scale: { value: 1 }, fogC: { value: new THREE.Color('#0B1220') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      vertexShader: FIELD + `attribute float rnd; uniform float scale; varying float vI; varying float vD; varying float vR;
+        void main(){ float I = rainAt(position.xz); vI = I; vR = rnd; vec3 p = position; p.y += I * 1.6 + rnd * .4;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
+          gl_PointSize = I < .03 ? 0.0 : min(900.0, (2.2 + I * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
+      fragmentShader: `uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR;
+        void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
+          float a = texture2D(puff, uv).a * smoothstep(.03, .18, vI); if (a < .01) discard;
+          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)) * (.85 + .15 * (1.0 - gl_PointCoord.y));
+          float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0); gl_FragColor = vec4(mix(col, fogC, f), a * 1.25 * (1.0 - f)); }` });
+    const clouds = new THREE.Points(cGeo, cloudMat); clouds.frustumCulled = false; clouds.renderOrder = 2; scene.add(clouds);
+
+    // rain: streaks spread over the zone; each one shows when the field under it is wet enough
+    const per = Math.max(2, Math.min(16, Math.floor(80000 / Math.max(1, zone.length))));
+    const N = zone.length * per, pos = new Float32Array(N * 6), seed = new Float32Array(N * 6);
+    zone.forEach((i, k) => { for (let j = 0; j < per; j++){ const d = k * per + j, x = i % G - half + Math.random(), z = Math.floor(i / G) - half + Math.random(), ph = Math.random(), r = Math.random();
+      for (let t = 0; t < 2; t++){ pos.set([x, t, z], (d * 2 + t) * 3); seed.set([ph, t, r], (d * 2 + t) * 3); } } });
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
-    const visA = new THREE.BufferAttribute(vis, 1), lvA = new THREE.BufferAttribute(lv, 1);
-    visA.setUsage(THREE.DynamicDrawUsage); lvA.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('vis', visA); geo.setAttribute('lvl', lvA);
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      uniforms: { t: { value: 0 }, top: { value: TOP }, fogC: { value: new THREE.Color('#0B1220') } },
-      vertexShader: `attribute vec3 seed; attribute float vis; attribute float lvl; uniform float t; uniform float top; varying float vV; varying float vL; varying float vD;
-        void main(){ float sp = 9.0 + lvl * .5; float y = top - mod(seed.x * top + t * sp, top); vec3 p = vec3(position.x, y + seed.y * (.35 + lvl * .03), position.z);
-          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vV = vis; vL = lvl; vD = -mv.z; }`,
-      fragmentShader: `varying float vV; varying float vL; varying float vD; uniform vec3 fogC;
-        void main(){ if (vV < .5) discard; vec3 c = mix(vec3(.75,.85,1.0), vec3(.4,.6,1.0), clamp(vL / 15.0, 0.0, 1.0)); float f = clamp((vD - 60.0) / 110.0, 0.0, 1.0);
-          gl_FragColor = vec4(mix(c, fogC, f), .75 * (1.0 - f)); }`
-    });
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+      uniforms: { ...fieldU, t: { value: 0 }, top: { value: TOP }, fogC: { value: new THREE.Color('#0B1220') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      vertexShader: FIELD + `attribute vec3 seed; uniform float t; uniform float top; varying float vV; varying float vI; varying float vD;
+        void main(){ float I = rainAt(position.xz); vI = I; vV = step(seed.z, I * 1.7 - .04);
+          float sp = 9.0 + I * 8.0; float y = top - mod(seed.x * top + t * sp, top); vec3 p = vec3(position.x, y + seed.y * (.35 + I * .45), position.z);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z; }`,
+      fragmentShader: `varying float vV; varying float vI; varying float vD; uniform vec3 fogC; uniform float fogN; uniform float fogF;
+        void main(){ if (vV < .5) discard; vec3 c = mix(vec3(.78,.86,1.0), vec3(.45,.62,1.0), vI); float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0);
+          gl_FragColor = vec4(mix(c, fogC, f), .7 * (1.0 - f)); }` });
     const rain = new THREE.LineSegments(geo, mat); rain.frustumCulled = false; scene.add(rain);
+    // share the field uniforms between clouds and rain
+    ['texA','texB','mixF','shA','shB'].forEach(k => mat.uniforms[k] = cloudMat.uniforms[k]);
 
     const cents = grids.map(g => { let x = 0, z = 0, w = 0; g.forEach((l, i) => { if (l){ const q2 = l * l; x += (i % G - half + .5) * q2; z += (Math.floor(i / G) - half + .5) * q2; w += q2; } }); return w ? new THREE.Vector3(x / w, 0, z / w) : null; });
-    const M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
-    function show(fi){
-      const g = grids[fi];
-      cells.forEach((i, k) => {
-        const l = g[i], h = l ? .6 + l * .18 : 0;
-        v.set(i % G - half + .5, TOP + h / 2, Math.floor(i / G) - half + .5); sc.set(l ? 1 : 0, h || .001, l ? 1 : 0);
-        M.compose(v, q, sc); cloud.setMatrixAt(k, M); if (l) cloud.setColorAt(k, cols[l - 1]);
-      });
-      cloud.instanceMatrix.needsUpdate = true; if (cloud.instanceColor) cloud.instanceColor.needsUpdate = true;
-      for (let d = 0; d < N; d++){ const i = drops[d], l = g[i], on = l && rnd[d] < per(l) / per(peak[i]) ? 1 : 0; vis[d * 2] = vis[d * 2 + 1] = on; lv[d * 2] = lv[d * 2 + 1] = l; }
-      visA.needsUpdate = true; lvA.needsUpdate = true;
-      const f = frames[fi], tt = new Date(f.t * 1000), ago = Math.round((Date.now() - tt) / 60000);
-      document.getElementById('r3Time').textContent = `${tt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
-      document.getElementById('r3Slider').value = fi;
+    const centAt = ft => { const k = Math.floor(ft), f = ft - k, a = cents[k], b = cents[Math.min(k + 1, cents.length - 1)] || a; return a && b ? a.clone().lerp(b, f) : (a || b); };
+    let lastLabel = '';
+    function show(ft){
+      const k = Math.min(Math.floor(ft), frames.length - 1), f = ft - k, k2 = Math.min(k + 1, frames.length - 1), [sx, sy] = shifts[k];
+      const U = cloudMat.uniforms; U.texA.value = texs[k]; U.texB.value = texs[k2]; U.mixF.value = k2 === k ? 0 : f;
+      U.shA.value.set(sx * f / G, sy * f / G); U.shB.value.set(sx * (1 - f) / G, sy * (1 - f) / G); if (k2 === k) U.shB.value.set(0, 0);
+      const tt = new Date((frames[k].t + (frames[k2].t - frames[k].t) * f) * 1000), ago = Math.round((Date.now() - tt) / 60000);
+      const label = `${tt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
+      if (label !== lastLabel){ document.getElementById('r3Time').textContent = label; lastLabel = label; }
+      document.getElementById('r3Slider').value = ft;
     }
 
     // camera: automatic drone moves (default) or free flying. Touching the view switches to free flying.
@@ -175,7 +232,7 @@
     let cx = 0, cz = 0, wsum = 0; grids[grids.length - 1].forEach((l, i) => { if (l){ const wgt = l * l; cx += (i % G - half) * wgt; cz += (Math.floor(i / G) - half) * wgt; wsum += wgt; } });
     const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
-    const rainC = () => cents[fi] || cents.find(Boolean) || pin3;
+    const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
     const LIM = half * 1.5, clampPos = p => { p.x = Math.max(-LIM, Math.min(LIM, p.x)); p.z = Math.max(-LIM, Math.min(LIM, p.z)); p.y = Math.max(hAt(p.x, p.z) + .6, Math.min(90, p.y)); };
     const MODES = {
       orbit:  t => { const a = t * .12 + Math.atan2(dir.z, dir.x) + Math.PI; return [new THREE.Vector3(px + Math.cos(a) * 30, 14, pz + Math.sin(a) * 30), pin3]; },
@@ -215,14 +272,14 @@
     const hold = (id, f) => { const b = document.getElementById(id); b.onpointerdown = e => { e.preventDefault(); f(1); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => f(0); };
     hold('r3Fwd', on => fwd = on); hold('r3Back', on => fwd = -on); hold('r3Up', on => climb = on); hold('r3Down', on => climb = -on);
 
-    let fi = frames.length - 1, playing = true, lastStep = 0, raf = 0, last = performance.now();
-    const sl = document.getElementById('r3Slider'); sl.max = frames.length - 1;
-    sl.oninput = () => { playing = false; document.getElementById('r3Play').textContent = '▶'; fi = +sl.value; show(fi); };
+    let ft = frames.length - 1, playing = true, hold2 = 1.5, raf = 0, last = performance.now();
+    const sl = document.getElementById('r3Slider'); sl.max = frames.length - 1; sl.step = 'any';
+    sl.oninput = () => { playing = false; document.getElementById('r3Play').textContent = '▶'; ft = +sl.value; show(ft); };
     document.getElementById('r3Play').onclick = () => { playing = !playing; document.getElementById('r3Play').textContent = playing ? '❚❚' : '▶'; };
     document.getElementById('r3Play').textContent = '❚❚';
     document.getElementById('r3Home').onclick = () => setMode('orbit');
-    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Map © OpenStreetMap contributors · Heights exaggerated · 1 grid square ≈ ${Math.round(km * 8)} km`;
-    show(fi);
+    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Map © OpenStreetMap contributors · Heights exaggerated · Buildings illustrative · 1 grid square ≈ ${Math.round(km * 8)} km`;
+    show(ft);
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
       if (mode === 'free'){
@@ -233,15 +290,17 @@
         mT += dt; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * 1.6);
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
-      if (playing && now - lastStep > 700){ lastStep = now; fi = (fi + 1) % frames.length; show(fi); if (fi === frames.length - 1) lastStep = now + 1500; }
+      if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt / 1.1); show(ft); }
       scene.fog.far = 170 + cam.position.y * 2; scene.fog.near = 60 + cam.position.y;
+      cloudMat.uniforms.fogN.value = mat.uniforms.fogN.value = scene.fog.near; cloudMat.uniforms.fogF.value = mat.uniforms.fogF.value = scene.fog.far;
+      cloudMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
       mat.uniforms.t.value = now / 1000; dot.position.y = TOP + 2.2 + Math.sin(now / 400) * .2;
       renderer.render(scene, cam);
     };
     raf = requestAnimationFrame(loop);
     const onResize = () => { const w2 = host.clientWidth, h2 = host.clientHeight; renderer.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); };
     addEventListener('resize', onResize);
-    st = { stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); geo.dispose(); gt.dispose(); renderer.domElement.remove(); } };
+    st = { stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   function close(keepOpen){ if (st){ st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
