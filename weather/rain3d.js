@@ -687,7 +687,7 @@
       setFocus(l); setMode('orbit'); return true;
     }
     function fadeSky(to, secs, wait = 0){ visGo.to = to; visGo.rate = 1 / Math.max(.1, secs); visGo.wait = wait; }
-    function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 14; orb.Y = 70; orb.tR = 30; orb.tY = 14; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
+    function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 24; orb.Y = 22; orb.tR = 30; orb.tY = 14; orb.spin = 0; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
     st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
@@ -754,7 +754,7 @@
     const trailG = new THREE.BufferGeometry(), tp = new Float32Array(800 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
     scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .85 })));
     // flight plan: start a little above where you are, rise on long trips, glide down onto the town
-    const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(2.5, Math.min(22, om * RE * .28)), h0 = 1.4;   // climbs enough to see the Earth curve, not up into space
+    const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(2.5, Math.min(22, om * RE * .28)), h0 = .3;   // climbs enough to see the Earth curve, not up into space
     const north = n => new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
     let F = north(a), hold = 1.2, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0, roll = 0, dive = null; const look = new THREE.Vector3(), up = new THREE.Vector3();
     bomP.then(r => { ready = r || 'fail'; }, () => { ready = 'fail'; });
@@ -763,6 +763,7 @@
     if (pose){ const nA = a, E = new THREE.Vector3(0, 1, 0).cross(nA).normalize(), No = nA.clone().cross(E).normalize(), cu = pose.cellKm / KU;
       const g = v => As.clone().addScaledVector(E, v[0] * cu).addScaledVector(No, -v[2] * cu).addScaledVector(nA, v[1] * cu);
       blend = { p: g(pose.p), l: g(pose.l), u: nA.clone(), t: 0 }; cam.position.copy(blend.p); cam.up.copy(nA); cam.lookAt(blend.l); }
+    if (blend){ const fd = blend.l.clone().sub(blend.p); fd.sub(a.clone().multiplyScalar(fd.dot(a))); if (fd.lengthSq() > 1e-8) F = fd.normalize(); }
     requestAnimationFrame(() => { ov.style.opacity = 1; });
     travel.lastAng = await new Promise(done => {
       const step = now => {
@@ -772,17 +773,17 @@
         dot.setText(u < 1 ? kmTxt(dKm * (1 - e)) : '✓');
         if (n < 800 && u < 1 && hold < 0){ tp.set([pos.x, pos.y, pos.z], n * 3); n++; trailG.setDrawRange(0, n); trailG.attributes.position.needsUpdate = true; }
         if (dive){   // last moments: glide into exactly the view the rain map opens with, so the swap is invisible
-          dive.t += dt; const v = Math.min(1, dive.t / 1.8), q = v * v * (3 - 2 * v); dot.material.opacity = 1 - Math.min(1, v * 2.5);
+          dive.t += dt; const v = Math.min(1, dive.t / 2.6), q = v * v * (3 - 2 * v); dot.material.opacity = 1 - Math.min(1, v * 2.5);
           cam.position.lerpVectors(dive.p0, dive.p1, q); look.lerpVectors(dive.l0, Bs, q); up.lerpVectors(dive.u0, dive.u1, q).normalize(); cam.up.copy(up); cam.lookAt(look); cam.rotateZ(dive.r0 * (1 - q));
           ren.render(scene, cam); if (v >= 1 && !out){ out = 1; done(dive.ang); } return;
         }
         // heading: turn toward the destination along the curve of the Earth, banking as it turns
         const T = u < 1 ? slerp(Math.min(1, e + .002)).sub(slerp(e)).normalize() : null;
         const Fp = F.clone().sub(nrm.clone().multiplyScalar(F.dot(nrm))).normalize(); let Fn;
-        if (T && hold < .3){ const Tp = T.sub(nrm.clone().multiplyScalar(T.dot(nrm))).normalize(); Fn = Fp.clone().lerp(Tp, Math.min(1, dt * 1.6)).normalize(); }
-        else if (!T) Fn = Fp.clone().applyAxisAngle(nrm, dt * .45); else Fn = Fp;
-        const turn = Math.atan2(Fp.clone().cross(Fn).dot(nrm), Fp.dot(Fn)); roll += (Math.max(-.45, Math.min(.45, -turn / Math.max(dt, .001) * .35)) - roll) * Math.min(1, dt * 3); F = Fn;
-        const back = 2.5 + h * 1.1, rise = 1.2 + h * .55;
+        if (T && hold < .3){ const Tp = T.sub(nrm.clone().multiplyScalar(T.dot(nrm))).normalize(); Fn = Fp.dot(Tp) < -.95 ? Fp.clone().applyAxisAngle(nrm, dt * .7) : Fp.clone().lerp(Tp, Math.min(1, dt * .7)).normalize(); }
+        else if (!T) Fn = Fp.clone().applyAxisAngle(nrm, dt * .12); else Fn = Fp;
+        const turn = Math.atan2(Fp.clone().cross(Fn).dot(nrm), Fp.dot(Fn)); roll += (Math.max(-.3, Math.min(.3, -turn / Math.max(dt, .001) * .3)) - roll) * Math.min(1, dt * 1.5); F = Fn;
+        const back = 1.1 + h * 1.1, rise = .45 + h * .55;
         cam.position.copy(pos).addScaledVector(F, -back).addScaledVector(nrm, rise);
         look.copy(pos).addScaledVector(F, 3 + h * .4).addScaledVector(nrm, -h * .55); cam.up.copy(nrm);
         if (blend && blend.t < 2.4){ blend.t += dt; const k = Math.min(1, blend.t / 2.4), q = k * k * (3 - 2 * k);
@@ -793,7 +794,7 @@
           if (ready === 'fail'){ if (!out){ out = 1; done(null); } return; }
           const nb = Bs.clone().normalize(), E = new THREE.Vector3(0, 1, 0).cross(nb).normalize(), No = nb.clone().cross(E).normalize(), cu = (2 * ready.km / G) / KU;
           const d = cam.position.clone().sub(Bs), ang = Math.atan2(d.dot(No.clone().negate()), d.dot(E));   // the 3D view's x is east and z is south
-          const p1 = Bs.clone().addScaledVector(E, Math.cos(ang) * 14 * cu).addScaledVector(No, -Math.sin(ang) * 14 * cu).addScaledVector(nb, 70 * cu);
+          const p1 = Bs.clone().addScaledVector(E, Math.cos(ang) * 24 * cu).addScaledVector(No, -Math.sin(ang) * 24 * cu).addScaledVector(nb, 22 * cu);
           dive = { t: 0, ang, r0: roll, p0: cam.position.clone(), l0: look.clone(), u0: cam.up.clone(), u1: nb, p1 };
         }
       };
