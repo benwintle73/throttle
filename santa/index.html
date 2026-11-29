@@ -16,10 +16,11 @@ h1{font:400 40px/1.05 "DM Serif Display",Georgia,serif;color:#fff;margin:8px 0 6
 .card{background:var(--paper);border-radius:18px;padding:20px;box-shadow:0 12px 30px rgba(0,0,0,.25);margin-bottom:16px}
 h2{font:700 17px/1.3 "DM Sans",sans-serif;margin:0 0 12px}
 label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
-input{width:100%;font:16px "DM Sans",sans-serif;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input{display:block;width:100%;height:50px;margin:0;-webkit-appearance:none;appearance:none;font:16px "DM Sans",sans-serif;padding:0 12px;text-align:left;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 input:focus,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 .row{display:flex;gap:8px}.row input{flex:1}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input[type=date]{line-height:50px}input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}input[type=date]::-webkit-calendar-picker-indicator{margin:0}
+.two{display:grid;align-items:end;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 button{font:700 16px "DM Sans",sans-serif;min-height:46px;padding:0 18px;border:0;border-radius:10px;cursor:pointer;background:var(--pine);color:#fff}
 button.ghost{background:#f4eded;color:var(--ink)}
 button.big{width:100%;background:var(--red);font-size:18px;min-height:54px}
@@ -49,7 +50,7 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 .grp{cursor:pointer}.grp .s{color:var(--muted);font-size:14px;font-weight:400;display:block}
 .tag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:#e6f0ea;color:var(--pine);white-space:nowrap}
 .tag.w{background:#f4eded;color:var(--muted)}
-.danger{background:none;color:var(--red);width:100%;margin-top:4px}
+.danger{background:none;color:#f6dede;text-decoration:underline;font-weight:600;width:100%;margin-top:4px}
 </style>
 </head>
 <body>
@@ -134,7 +135,7 @@ function renderSetup(){
   $('#app').innerHTML=`
   <button class="back" id="backB">‹ All Secret Santas</button>
   <h1>${esc(st.event)}</h1>
-  <p class="sub">Add everyone, draw, then send each person their private link.</p>
+  <p class="sub">Secret Santa</p>
   <div class="card">
     <h2>Details</h2>
     <label for="ev">Name</label><input id="ev" value="${esc(st.event)}" ${locked?'disabled':''}>
@@ -146,6 +147,7 @@ function renderSetup(){
   ${locked?renderLinks(st):`
   <div class="card">
     <h2>People (${st.names.length})</h2>
+    <p class="hint" style="margin:-6px 0 12px">Add everyone, draw, then send each person their private link.</p>
     <form class="row" id="addF"><input id="nm" placeholder="Add a name" autocomplete="off"><button>Add</button></form>
     <ul>${st.names.map((n,i)=>`<li><span class="n">${esc(n)}</span><button class="x" data-rm="${i}" aria-label="Remove ${esc(n)}">×</button></li>`).join('')}</ul>
     ${st.names.length?'':'<p class="empty">No one added yet.</p>'}
@@ -197,13 +199,14 @@ async function copy(t,b){
 }
 
 // --- reveal view ---
+const title=e=>{e=(e||'').trim();return !e||/secret santa/i.test(e)?(e||'Secret Santa'):e+' Secret Santa'};
 const GIFT=`<svg viewBox="0 0 200 200" aria-hidden="true"><rect x="30" y="80" width="140" height="100" rx="8" fill="#1f4d3a"/><rect x="30" y="80" width="140" height="18" fill="#163a2b"/><rect x="22" y="62" width="156" height="30" rx="6" fill="#2b6a50"/><rect x="90" y="62" width="20" height="118" fill="#f2c14e"/><path d="M100 62c-20-30-48-28-46-12s30 14 46 12z" fill="#f2c14e"/><path d="M100 62c20-30 48-28 46-12s-30 14-46 12z" fill="#e0a92e"/><circle cx="100" cy="62" r="8" fill="#f7d77a"/></svg>`;
 
 function renderReveal(d){
   const meta=[d.b?`Budget: ${esc(money(d.b))}`:'',d.d?`Swap: ${esc(fmtDate(d.d))}`:''].filter(Boolean).join(' · ');
   $('#app').innerHTML=`<div class="reveal">
     <p class="hi">Hi ${esc(d.g)} 🎅</p>
-    <p class="sub">${esc(d.e||'Secret Santa')}</p>
+    <p class="sub">${esc(title(d.e))}</p>
     <div id="box"><button class="gift" id="gift" aria-label="Reveal who you’re buying for">${GIFT}</button>
     <p class="sub">Tap the present to reveal who you’re buying for</p></div>
   </div>`;
@@ -229,7 +232,7 @@ async function saveImage(d,btn){
     await new Promise(r=>{img.onload=r;img.onerror=r});
     try{x.drawImage(img,W/2-130,150,260,260)}catch(e){}
     x.fillStyle='#fff';fit(`Hi ${d.g}`,'Spx "DM Serif Display", Georgia, serif',72,W-140);x.fillText(`Hi ${d.g}`,W/2,500);
-    x.fillStyle='#f6dede';x.font='40px "DM Sans", sans-serif';x.fillText(d.e||'Secret Santa',W/2,575);
+    x.fillStyle='#f6dede';x.font='40px "DM Sans", sans-serif';x.fillText(title(d.e),W/2,575);
     x.font='44px "DM Sans", sans-serif';x.fillText('You’re buying a gift for',W/2,720);
     x.fillStyle='#f2c14e';fit(d.r,'Spx "DM Serif Display", Georgia, serif',170,W-120);x.fillText(d.r,W/2,860);
     const meta=[d.b?`Budget: ${money(d.b)}`:'',d.d?`Swap: ${fmtDate(d.d)}`:''].filter(Boolean).join('  ·  ');
