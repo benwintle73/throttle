@@ -662,14 +662,14 @@
     document.getElementById('r3Play').textContent = '❚❚';
     document.getElementById('r3Credit').textContent = `${bom.rv ? 'Radar: RainViewer' : `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology`} · Imagery © Esri, Maxar, Earthstar Geographics · Roads and places © OpenStreetMap contributors (OpenFreeMap) · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
     show(ft);
-    const perf = { n: 0, t: 0, last: performance.now() };
+    const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
       tickFlight(dt); tickAlt(dt);
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
-      if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
+      if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
         if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map') mapCam(dt);
       else {
@@ -687,7 +687,9 @@
       cloudMat.uniforms.fogN.value = mat.uniforms.fogN.value = scene.fog.near; cloudMat.uniforms.fogF.value = mat.uniforms.fogF.value = scene.fog.far;
       cloudMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
       mat.uniforms.t.value = now / 1000; dot.position.y = TOP + 2.2 + Math.sin(now / 400) * .2;
-      renderer.render(scene, cam);
+      // while the globe flight covers this view, draw it only now and then (enough to have everything loaded onto the graphics chip) so the flight gets the phone's full attention
+      const hidden = pageEl.classList.contains('flying'); hidN = hidden ? hidN + 1 : 0;
+      if (!hidden || hidN % 20 === 1) renderer.render(scene, cam);
     };
     raf = requestAnimationFrame(loop);
     const onResize = () => { const w2 = host.clientWidth, h2 = host.clientHeight; renderer.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); };
@@ -770,7 +772,7 @@
     // flight plan: start a little above where you are, rise on long trips, glide down onto the town
     const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(2.5, Math.min(22, om * RE * .28)), h0 = .3;   // climbs enough to see the Earth curve, not up into space
     const north = n => new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
-    let dtS = 1 / 60, nearSent = false, F = north(a), hold = 1.2, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0, roll = 0, dive = null; const look = new THREE.Vector3(), up = new THREE.Vector3();
+    let dtS = 1 / 60, readyAt = 0, nearSent = false, F = north(a), hold = 1.2, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0, roll = 0, dive = null; const look = new THREE.Vector3(), up = new THREE.Vector3();
     bomP.then(r => { ready = r || 'fail'; }, () => { ready = 'fail'; });
     // begin from exactly where the rain-map camera is, so the switch to the globe is invisible
     let blend = null;
@@ -797,7 +799,7 @@
         const T = u < 1 ? slerp(Math.min(1, e + .002)).sub(slerp(e)).normalize() : null;
         const Fp = F.clone().sub(nrm.clone().multiplyScalar(F.dot(nrm))).normalize(); let Fn;
         if (T && hold < .3){ const Tp = T.sub(nrm.clone().multiplyScalar(T.dot(nrm))).normalize(); Fn = Fp.dot(Tp) < -.95 ? Fp.clone().applyAxisAngle(nrm, dt * .7) : Fp.clone().lerp(Tp, Math.min(1, dt * .7)).normalize(); }
-        else if (!T) Fn = Fp.clone().applyAxisAngle(nrm, dt * .12); else Fn = Fp;
+        else if (!T) Fn = Fp.clone().applyAxisAngle(nrm, dt * .07); else Fn = Fp;
         const turn = Math.atan2(Fp.clone().cross(Fn).dot(nrm), Fp.dot(Fn)); roll += (Math.max(-.3, Math.min(.3, -turn / Math.max(dt, .001) * .3)) - roll) * Math.min(1, dt * 1.5); F = Fn;
         const back = 1.1 + h * 1.1, rise = .45 + h * .55;
         cam.position.copy(pos).addScaledVector(F, -back).addScaledVector(nrm, rise);
@@ -806,7 +808,8 @@
           cam.position.lerpVectors(blend.p, cam.position, q); look.lerpVectors(blend.l, look, q); cam.up.lerpVectors(blend.u, nrm, q).normalize(); cam.lookAt(look); cam.rotateZ(roll * q); }
         else { cam.lookAt(look); cam.rotateZ(roll); }
         ren.render(scene, cam);
-        if (u >= 1 && ready){
+        if (ready && ready !== 'fail' && !readyAt) readyAt = t;
+        if (u >= 1 && ready && (ready === 'fail' || t - readyAt > .9)){
           if (ready === 'fail'){ if (!out){ out = 1; done(null); } return; }
           const nb = Bs.clone().normalize(), E = new THREE.Vector3(0, 1, 0).cross(nb).normalize(), No = nb.clone().cross(E).normalize(), cu = (2 * ready.km / G) / KU;
           const d = cam.position.clone().sub(Bs), ang = Math.atan2(d.dot(No.clone().negate()), d.dot(E));   // the 3D view's x is east and z is south
