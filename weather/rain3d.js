@@ -75,13 +75,22 @@
     } catch {}
     return out;
   }
-  // towns and cities inside the radar area, from OpenStreetMap
-  async function towns(b){
-    try {
-      const [[s, w], [n, e]] = b, q = `[out:json][timeout:20];node[place~"^(city|town|village)$"](${s},${w},${n},${e});out;`;
-      const r = await fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q)); const j = await r.json();
-      return (j.elements || []).filter(t => t.tags && t.tags.name).map(t => ({ name: t.tags.name, lat: t.lat, lon: t.lon, kind: t.tags.place, pop: +(t.tags.population || 0) }));
-    } catch { return []; }
+  // OpenStreetMap lookups: the main server rate-limits busy users, so try the mirrors in turn
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  async function overpass(q){
+    for (const u of OVERPASS){
+      try { const r = await fetch(u + '?data=' + encodeURIComponent(q)); if (!r.ok) continue; const j = await r.json(); if (j && j.elements) return j; } catch {}
+    }
+    return null;
+  }
+  // towns and cities inside the radar area; kept on the phone for a week once loaded (towns don't move)
+  async function towns(b, id){
+    const key = 'wx_r3_towns_' + id;
+    try { const c = JSON.parse(localStorage.getItem(key) || 'null'); if (c && c.list.length && Date.now() - c.t < 7 * 864e5) return c.list; } catch {}
+    const [[s, w], [n, e]] = b, j = await overpass(`[out:json][timeout:25];node[place~"^(city|town|village)$"](${s},${w},${n},${e});out;`);
+    const list = ((j && j.elements) || []).filter(t => t.tags && t.tags.name).map(t => ({ name: t.tags.name, lat: +t.lat.toFixed(4), lon: +t.lon.toFixed(4), kind: t.tags.place, pop: +(t.tags.population || 0) }));
+    if (list.length) try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), list })); } catch {}
+    return list;
   }
   const cache = new Map();   // key includes v3 so older cached maps without the dimming aren't reused
   function progress(pct, step){
@@ -118,7 +127,7 @@
     msg.style.display = 'none';
     // towns arrive whenever they're ready, without holding up the view
     if (data.places) st && st.addPlaces(data.places);
-    else towns(bom.bounds).then(pl => { data.places = pl; if (st) st.addPlaces(pl); });
+    else towns(bom.bounds, bom.id).then(pl => { if (pl.length) data.places = pl; if (st) st.addPlaces(pl); });
   }
 
   function build(bom, here, frames, grids, groundCanvas, elev, outerCanvas){
@@ -330,7 +339,7 @@
       const toX = lon => (lon - w) / (e - w) * G - half, toZ = lat => (n - lat) / (n - s) * G - half;
       const [photo, bjson] = await Promise.all([
         groundTexture(b2, 3, 0, true),
-        fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(`[out:json][timeout:30];way[building](around:${R},${at.lat},${at.lon});out geom;`)).then(r => r.json()).catch(() => null),
+        overpass(`[out:json][timeout:30];way[building](around:${R},${at.lat},${at.lon});out geom;`),
       ]);
       if (!st){ closeUp.busy--; return; }
       // photo patch following the ground
@@ -401,13 +410,13 @@
       const note = document.getElementById('r3Note'); note.textContent = `Centred on ${l.name}`; note.style.display = ''; clearTimeout(tapAt.t); tapAt.t = setTimeout(() => { note.style.display = 'none'; }, 2200);
       if (mode === 'map'){ glide = { x: l.x, z: l.z, d: Math.min(dist, 10) }; } return true;
     }
-    let glide = null;
+    let glide = null, lastMove = 0;
     const minDist = () => nearTown(tgt) || dist < 3 ? .03 : .3;
     el.addEventListener('pointerdown', ev => { el.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); downAt = pts.size === 1 ? [ev.clientX, ev.clientY, performance.now()] : null; prev2 = null; });
     el.addEventListener('pointermove', ev => {
       if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId);
       if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) < 8) return;   // still a tap
-      if (mode !== 'map') setMode('map'); downAt = null; glide = null;
+      if (mode !== 'map') setMode('map'); downAt = null; glide = null; lastMove = performance.now();
       pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
       if (pts.size === 1){
         // drag the ground under your finger
@@ -428,7 +437,7 @@
       cam.position.set(tgt.x + Math.sin(heading) * Math.cos(tiltA) * dist, tgt.y + Math.sin(tiltA) * dist, tgt.z + Math.cos(heading) * Math.cos(tiltA) * dist);
       clampPos(cam.position); look.copy(tgt); cam.lookAt(look);
       // zoomed in close: load sharp photos and real buildings for wherever you're looking
-      if (dist < 1.6) loadCloseUpAt(tgt.x, tgt.z);
+      if (dist < 1.6 && !pts.size && !glide && performance.now() - lastMove > 800) loadCloseUpAt(tgt.x, tgt.z);
     }
 
     let ft = frames.length - 1, playing = true, hold2 = 1.5, raf = 0, last = performance.now();
