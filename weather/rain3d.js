@@ -725,7 +725,7 @@
     if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const ov = document.createElement('div'); ov.className = 'r3-fly'; view.after(ov); page.classList.add('flying');
     const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight;
-    const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(W, H); ov.appendChild(ren.domElement);
+    const ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); ren.setPixelRatio(Math.min(devicePixelRatio, 1.5)); ren.setSize(W, H); ov.appendChild(ren.domElement);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, W / H, .004, 1200); scene.background = new THREE.Color('#05080F');
     // the Earth as a globe (100 units = 6,371 km), wrapped in satellite photos; sharper photos where you leave from and arrive
     const RE = 100, rad = Math.PI / 180, KU = 6371 / RE;
@@ -734,7 +734,7 @@
     function cap(latS, latN, lonW, lonE, z, nLat, nLon, lift, feather){
       latS = Math.max(-85, latS); latN = Math.min(85, latN);
       const mx0 = mX(lonW), mx1 = mX(lonE), my0 = mY(latN), my1 = mY(latS), N = 2 ** z;
-      const cw = Math.min(2048, Math.max(256, Math.round((mx1 - mx0) * N * 256))), ch = Math.min(2048, Math.max(256, Math.round((my1 - my0) * N * 256)));
+      const lim = feather ? 1024 : 2048, cw = Math.min(lim, Math.max(256, Math.round((mx1 - mx0) * N * 256))), ch = Math.min(lim, Math.max(256, Math.round((my1 - my0) * N * 256)));
       const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const x = cv.getContext('2d'); x.fillStyle = '#0B2340'; x.fillRect(0, 0, cw, ch);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; texs.push(tex);
       let left = 0; const fade = () => { if (!feather) return; const m = document.createElement('canvas'); m.width = cw; m.height = ch; const mx = m.getContext('2d');
@@ -743,7 +743,7 @@
           g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = g; x.fillRect(rx, ry, rw, rh); } x.globalCompositeOperation = 'source-over'; tex.needsUpdate = true; };
       for (let X = Math.floor(mx0 * N); X <= Math.min(N - 1, Math.floor(mx1 * N - 1e-9)); X++) for (let Y = Math.max(0, Math.floor(my0 * N)); Y <= Math.min(N - 1, Math.floor(my1 * N - 1e-9)); Y++){
         left++; const im = new Image(); im.crossOrigin = 'anonymous';
-        im.onload = im.onerror = () => { if (im.naturalWidth){ const px = (X / N - mx0) / (mx1 - mx0) * cw, py = (Y / N - my0) / (my1 - my0) * ch, w = cw / ((mx1 - mx0) * N), h = ch / ((my1 - my0) * N); x.drawImage(im, px, py, w + .6, h + .6); dirty.add(tex); } if (--left === 0) fade(); };
+        im.onload = im.onerror = () => { if (im.naturalWidth){ const px = (X / N - mx0) / (mx1 - mx0) * cw, py = (Y / N - my0) / (my1 - my0) * ch, w = cw / ((mx1 - mx0) * N), h = ch / ((my1 - my0) * N); x.drawImage(im, px, py, w + .6, h + .6); if (!feather) dirty.add(tex); } if (--left === 0) fade(); };
         im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`;
       }
       if (!left) fade();
