@@ -4,7 +4,7 @@
   const LEVELS = ['#F5F5FF','#B4B4FF','#7878FF','#1414FF','#00D8C3','#009690','#006666','#FFFF00','#FFC800','#FF9600','#FF6400','#FF0000','#C80000','#780000','#280000']
     .map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
   const G = 128;            // grid cells across the radar picture (1 km cells at 128 km)
-  const TOP = 6;            // cloud base height in scene units (heights are stretched so rain is easy to see)
+  const TOP = 8;            // cloud base height in scene units (heights are stretched so rain is easy to see)
   let THREE = null, st = null;
 
   function level(r, g, b){
@@ -45,6 +45,29 @@
     return c;
   }
 
+  // hills: open elevation tiles (Terrarium encoding) sampled onto the same grid, in metres
+  async function elevGrid(b, km){
+    const out = new Float32Array(G * G);
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d', { willReadFrequently: true });
+      const [[s, w], [n, e]] = b, z = km >= 512 ? 7 : km >= 256 ? 8 : 9;
+      const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
+      const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = [];
+      x.imageSmoothingEnabled = false;
+      for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push(new Promise(ok => {
+        const im = new Image(); im.crossOrigin = 'anonymous';
+        im.onload = () => { try { x.drawImage(im, (X - x0) / (x1 - x0) * 256, (Y - y0) / (y1 - y0) * 256, 256 / (x1 - x0) + 1, 256 / (y1 - y0) + 1); } catch {} ok(); };
+        im.onerror = ok; im.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${X}/${Y}.png`;
+      }));
+      await Promise.all(jobs);
+      const d = x.getImageData(0, 0, 256, 256).data;
+      for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++){
+        const i = ((gy * 2) * 256 + gx * 2) * 4; if (!d[i + 3]) continue;
+        out[gy * G + gx] = Math.max(0, d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768);
+      }
+    } catch {}
+    return out;
+  }
   async function open(bom, here){
     const page = document.getElementById('r3Page'); page.classList.add('open');
     const msg = document.getElementById('r3Msg'); msg.textContent = 'Building the rain…'; msg.style.display = '';
@@ -55,13 +78,13 @@
     let grids;
     try { grids = await Promise.all(frames.map(f => frameGrid(base + f.name + '&v=2'))); }
     catch { msg.textContent = 'Radar pictures didn’t load. Try again in a minute.'; return; }
-    const tex = await groundTexture(bom.bounds, bom.km);
+    const [tex, elev] = await Promise.all([groundTexture(bom.bounds, bom.km), elevGrid(bom.bounds, bom.km)]);
     if (!page.classList.contains('open')) return;
-    build(bom, here, frames, grids, tex);
+    build(bom, here, frames, grids, tex, elev);
     msg.style.display = 'none';
   }
 
-  function build(bom, here, frames, grids, groundCanvas){
+  function build(bom, here, frames, grids, groundCanvas, elev){
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -72,15 +95,25 @@
 
     // ground
     const gt = new THREE.CanvasTexture(groundCanvas); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 4;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(G, G), new THREE.MeshBasicMaterial({ map: gt }));
+    // heights: metres -> scene units (1 unit = 1 cell), stretched x3 so hills read; capped below the clouds
+    const EX = 3, toU = m => Math.min(TOP - 1.5, m / 1000 * (G / bom.km) * EX);
+    const hAtCell = (gx, gy) => toU(elev[Math.max(0, Math.min(G - 1, gy)) * G + Math.max(0, Math.min(G - 1, gx))]);
+    const hAt = (x, z) => { const fx = x + half - .5, fz = z + half - .5, ix = Math.floor(fx), iz = Math.floor(fz), ax = fx - ix, az = fz - iz;
+      return (hAtCell(ix, iz) * (1 - ax) + hAtCell(ix + 1, iz) * ax) * (1 - az) + (hAtCell(ix, iz + 1) * (1 - ax) + hAtCell(ix + 1, iz + 1) * ax) * az; };
+    const gg = new THREE.PlaneGeometry(G, G, G - 1, G - 1), gp = gg.attributes.position;
+    for (let i = 0; i < gp.count; i++) gp.setZ(i, hAtCell(i % G, Math.floor(i / G)));
+    gg.computeVertexNormals();
+    scene.add(new THREE.AmbientLight(0xffffff, 1.6)); const sunL = new THREE.DirectionalLight(0xffffff, 1.8); sunL.position.set(-40, 60, -20); scene.add(sunL);
+    const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: gt }));
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    const grid = new THREE.GridHelper(G, 16, 0x3A5A7A, 0x24364A); grid.position.y = .02; grid.material.transparent = true; grid.material.opacity = .35; scene.add(grid);
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(G * 8, G * 8), new THREE.MeshBasicMaterial({ color: 0x131A27 }));
+    outer.rotation.x = -Math.PI / 2; outer.position.y = -.05; scene.add(outer);
 
     // where you are
     const [[s, w], [n, e]] = bom.bounds;
     const px = (here.lon - w) / (e - w) * G - half, pz = (n - here.lat) / (n - s) * G - half;
     const pin = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, TOP + 2, 12), new THREE.MeshBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .8 }));
-    pin.position.set(px, (TOP + 2) / 2, pz); scene.add(pin);
+    const ph = hAt(px, pz); pin.scale.y = (TOP + 2 - ph) / (TOP + 2); pin.position.set(px, ph + (TOP + 2 - ph) / 2, pz); scene.add(pin);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xFF2E78 })); dot.position.set(px, TOP + 2.2, pz); scene.add(dot);
 
     // which cells ever have rain, and how heavy at most
@@ -120,6 +153,7 @@
     });
     const rain = new THREE.LineSegments(geo, mat); rain.frustumCulled = false; scene.add(rain);
 
+    const cents = grids.map(g => { let x = 0, z = 0, w = 0; g.forEach((l, i) => { if (l){ const q2 = l * l; x += (i % G - half + .5) * q2; z += (Math.floor(i / G) - half + .5) * q2; w += q2; } }); return w ? new THREE.Vector3(x / w, 0, z / w) : null; });
     const M = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     function show(fi){
       const g = grids[fi];
@@ -136,28 +170,48 @@
       document.getElementById('r3Slider').value = fi;
     }
 
-    // controls: drag to look around, pinch or hold the arrows to fly, two-finger drag up/down to climb
-    // start behind your location, facing the heaviest rain in the latest picture (or north if it's dry)
+    // camera: automatic drone moves (default) or free flying. Touching the view switches to free flying.
+    const pin3 = new THREE.Vector3(px, 1.5, pz);
     let cx = 0, cz = 0, wsum = 0; grids[grids.length - 1].forEach((l, i) => { if (l){ const wgt = l * l; cx += (i % G - half) * wgt; cz += (Math.floor(i / G) - half) * wgt; wsum += wgt; } });
-    let dx = 0, dz = -1; if (wsum){ dx = cx / wsum - px; dz = cz / wsum - pz; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L; }
-    const startYaw = Math.atan2(-dx, -dz), home = () => { yaw = startYaw; pitch = -.38; cam.position.set(px - dx * 26, TOP + 10, pz - dz * 26); };
-    let yaw = 0, pitch = -.38, fwd = 0, climb = 0; home();
+    const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
+    if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
+    const rainC = () => cents[fi] || cents.find(Boolean) || pin3;
+    const LIM = half * 1.5, clampPos = p => { p.x = Math.max(-LIM, Math.min(LIM, p.x)); p.z = Math.max(-LIM, Math.min(LIM, p.z)); p.y = Math.max(hAt(p.x, p.z) + .6, Math.min(90, p.y)); };
+    const MODES = {
+      orbit:  t => { const a = t * .12 + Math.atan2(dir.z, dir.x) + Math.PI; return [new THREE.Vector3(px + Math.cos(a) * 30, 14, pz + Math.sin(a) * 30), pin3]; },
+      through:t => { const c = rainC(), u = ((t * 5) % 140) - 70, p = new THREE.Vector3(c.x - dir.z * u, 0, c.z + dir.x * u); p.y = Math.max(3.6, hAt(p.x, p.z) + 1.5); return [p, p.clone().add(new THREE.Vector3(-dir.z * 12, -.6, dir.x * 12))]; },
+      rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(px - dir.x * (3 + 46 * e), 1.4 + 40 * e, pz - dir.z * (3 + 46 * e)), pin3]; },
+      top:    t => { const a = t * .06, c = rainC(), mx = (px + c.x) / 2, mz = (pz + c.z) / 2; return [new THREE.Vector3(mx + Math.sin(a) * 6, 95, mz + Math.cos(a) * 6), new THREE.Vector3(mx, 0, mz)]; },
+      chase:  t => { const c = rainC(), a = t * .18; return [new THREE.Vector3(c.x + Math.cos(a) * 22, 11, c.z + Math.sin(a) * 22), new THREE.Vector3(c.x, 3, c.z)]; },
+      low:    t => { const a = t * .05, r = 40; const p = new THREE.Vector3(px + Math.cos(a) * r, 0, pz + Math.sin(a) * r); p.y = hAt(p.x, p.z) + 1.4; const l = new THREE.Vector3(px + Math.cos(a + .6) * r, 0, pz + Math.sin(a + .6) * r); l.y = hAt(l.x, l.z) + 1.6; return [p, l]; },
+    };
+    let mode = 'orbit', mT = 0, yaw = 0, pitch = -.38, fwd = 0, climb = 0;
+    const look = new THREE.Vector3(), want = new THREE.Vector3();
+    { const [p0, l0] = MODES.orbit(0); cam.position.copy(p0); look.copy(l0); cam.lookAt(look); }
+    const pad = document.getElementById('r3Pad'), chips = document.getElementById('r3Modes');
+    function setMode(m){
+      if (m === 'free' && mode !== 'free'){ const d = look.clone().sub(cam.position).normalize(); yaw = Math.atan2(-d.x, -d.z); pitch = Math.asin(Math.max(-1, Math.min(1, d.y))); }
+      mode = m; mT = 0; pad.style.display = m === 'free' ? '' : 'none';
+      chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    }
+    chips.onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
+    setMode('orbit');
     const el = renderer.domElement; el.style.touchAction = 'none';
     const pts = new Map(); let pinch = 0, midY = 0;
-    el.addEventListener('pointerdown', ev => { el.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); });
+    el.addEventListener('pointerdown', ev => { if (mode !== 'free') setMode('free'); el.setPointerCapture(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]); });
     el.addEventListener('pointermove', ev => {
       if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
       if (pts.size === 1){ yaw -= (ev.clientX - ox) * .005; pitch = Math.max(-1.45, Math.min(1.2, pitch - (ev.clientY - oy) * .005)); }
       else if (pts.size === 2){
         const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]), my = (a[1] + b[1]) / 2;
-        if (pinch) moveBy((dd - pinch) * .12); if (midY) cam.position.y = Math.max(.6, Math.min(60, cam.position.y + (midY - my) * .05));
+        if (pinch) moveBy((dd - pinch) * .12); if (midY) cam.position.y += (midY - my) * .05;
         pinch = dd; midY = my;
       }
     });
     const up = ev => { pts.delete(ev.pointerId); pinch = 0; midY = 0; };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', ev => { ev.preventDefault(); moveBy(-ev.deltaY * .03); }, { passive: false });
-    function moveBy(d){ cam.position.x += -Math.sin(yaw) * Math.cos(pitch) * d; cam.position.z += -Math.cos(yaw) * Math.cos(pitch) * d; cam.position.y = Math.max(.6, Math.min(60, cam.position.y + Math.sin(pitch) * d)); }
+    el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode !== 'free') setMode('free'); moveBy(-ev.deltaY * .03); }, { passive: false });
+    function moveBy(d){ cam.position.x += -Math.sin(yaw) * Math.cos(pitch) * d; cam.position.z += -Math.cos(yaw) * Math.cos(pitch) * d; cam.position.y += Math.sin(pitch) * d; }
     const hold = (id, f) => { const b = document.getElementById(id); b.onpointerdown = e => { e.preventDefault(); f(1); }; b.onpointerup = b.onpointerleave = b.onpointercancel = () => f(0); };
     hold('r3Fwd', on => fwd = on); hold('r3Back', on => fwd = -on); hold('r3Up', on => climb = on); hold('r3Down', on => climb = -on);
 
@@ -166,14 +220,21 @@
     sl.oninput = () => { playing = false; document.getElementById('r3Play').textContent = '▶'; fi = +sl.value; show(fi); };
     document.getElementById('r3Play').onclick = () => { playing = !playing; document.getElementById('r3Play').textContent = playing ? '❚❚' : '▶'; };
     document.getElementById('r3Play').textContent = '❚❚';
-    document.getElementById('r3Home').onclick = home;
+    document.getElementById('r3Home').onclick = () => setMode('orbit');
     document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Map © OpenStreetMap contributors · Heights exaggerated · 1 grid square ≈ ${Math.round(km * 8)} km`;
     show(fi);
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      if (fwd) moveBy(fwd * dt * 18); if (climb) cam.position.y = Math.max(.6, Math.min(60, cam.position.y + climb * dt * 8));
+      if (mode === 'free'){
+        if (fwd) moveBy(fwd * dt * 18); if (climb) cam.position.y += climb * dt * 8;
+        clampPos(cam.position); cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch);
+        look.copy(cam.position).add(new THREE.Vector3(0, 0, -10).applyQuaternion(cam.quaternion));
+      } else {
+        mT += dt; const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * 1.6);
+        want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
+      }
       if (playing && now - lastStep > 700){ lastStep = now; fi = (fi + 1) % frames.length; show(fi); if (fi === frames.length - 1) lastStep = now + 1500; }
-      cam.rotation.set(0, 0, 0); cam.rotateY(yaw); cam.rotateX(pitch);
+      scene.fog.far = 170 + cam.position.y * 2; scene.fog.near = 60 + cam.position.y;
       mat.uniforms.t.value = now / 1000; dot.position.y = TOP + 2.2 + Math.sin(now / 400) * .2;
       renderer.render(scene, cam);
     };
