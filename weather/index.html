@@ -854,15 +854,15 @@
   .tm-radar{display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.16);color:inherit;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
   .tm-radar svg{width:16px;height:16px}
   .tm-btns{display:flex;gap:8px}
-  .r3card{cursor:pointer}
-  .r3c-view{position:relative;height:120px;border-radius:16px;overflow:hidden;background:linear-gradient(#1B2A45,#3A5272 55%,#4E6B54 56%,#2F4A33)}
-  .r3c-cloud{position:absolute;left:-10%;right:-10%;top:-30px;height:70px;background:radial-gradient(closest-side,#D9E1EC,transparent) 10% 50%/40% 100% no-repeat,radial-gradient(closest-side,#C3CDDB,transparent) 45% 30%/45% 110% no-repeat,radial-gradient(closest-side,#AEB9CA,transparent) 85% 55%/40% 100% no-repeat;filter:blur(2px)}
-  .r3c-rain{position:absolute;left:8%;right:18%;top:28px;bottom:30px}
-  .r3c-rain i{position:absolute;top:0;width:1.5px;height:16px;border-radius:2px;background:linear-gradient(transparent,#BFD8FF);animation:r3drop 1s linear infinite;opacity:.8}
-  @keyframes r3drop{from{transform:translateY(-20px)}to{transform:translateY(70px)}}
-  .r3c-hill{position:absolute;left:-5%;right:-5%;bottom:-36px;height:80px;border-radius:50% 50% 0 0;background:linear-gradient(#5C7F55,#2F4A33)}
-  .r3c-pin{position:absolute;left:64%;top:34px;width:3px;height:52px;background:#FF2E78;border-radius:2px}.r3c-pin::before{content:'';position:absolute;left:-5px;top:-8px;width:13px;height:13px;border-radius:50%;background:#FF2E78}
-  .r3c-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;font-size:14px}.r3c-foot span{opacity:.85}.r3c-foot b{white-space:nowrap}
+  .r3card{cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}
+  .r3card:active,.r3card.busy{transform:scale(.97)}
+  .r3c-view{position:relative;height:130px;border-radius:16px;overflow:hidden}.r3c-view>svg{display:block;width:100%;height:100%}
+  .r3c-drops line{animation:r3drop 1s linear infinite}
+  @keyframes r3drop{from{transform:translateY(-14px);opacity:0}20%{opacity:.9}to{transform:translateY(62px);opacity:.2}}
+  .r3c-busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(10,16,28,.55);color:#fff;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
+  .r3c-busy i{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .8s linear infinite}
+  .r3card.busy .r3c-busy{opacity:1}
+  .r3c-foot{margin-top:12px;font-size:14px;opacity:.85}
   .tm-hint{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;opacity:.7}
   .tm-hint .chev{width:14px;height:14px}
   /* ===== Local news ===== */
@@ -1570,7 +1570,7 @@
   <div id="r3View"></div>
   <div class="r3-find" id="r3Find" style="display:none"><form id="r3Form" autocomplete="off"><input id="r3Q" type="search" placeholder="Search a town or place" enterkeyhint="go"><button type="button" class="r3-x" onclick="r3FindClose()">Done</button></form><div id="r3List"></div></div>
   <div class="r3-top">
-    <div><b>3D rain</b><small id="r3Time"></small></div>
+    <div><b>SkyView</b><small id="r3Time"></small></div>
     <span style="display:flex;gap:8px"><button class="icon-btn" onclick="r3Find()" aria-label="Find a place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
   </div>
@@ -4104,7 +4104,7 @@ function radarPills(kms){
   const src = store.get('wx_radar_src', 'bom'), km = store.get('wx_radar_km', 128);
   const seg = `<div class="rp-seg">${[['bom','BoM'],['rv','RainViewer']].map(([k,l]) => `<button class="${src === k ? 'on' : ''}" onclick="setRadarSrc('${k}')">${l}</button>`).join('')}</div>`;
   const sizes = rSrc === 'bom' && kms && kms.length > 1 ? `<div class="rp-seg">${kms.map(k => `<button class="${k === km || (!kms.includes(km) && k === kms[0]) ? 'on' : ''}" onclick="setRadarKm(${k})">${k}</button>`).join('')}<span>km</span></div>` : '';
-  const d3 = `<button class="rp-3d" onclick="${rSrc === 'bom' ? 'open3D()' : 'go3D()'}">🌧 3D</button>`;
+  const d3 = `<button class="rp-3d" onclick="${rSrc === 'bom' ? 'open3D()' : 'go3D()'}">SkyView</button>`;
   $('rpOpts').innerHTML = seg + sizes + d3;
 }
 function setRadarSrc(k){ store.set('wx_radar_src', k); openRadar(); }
@@ -4185,9 +4185,11 @@ async function radar3D(lat, lon){
   const dLat = km / 111.32, dLon = km / (111.32 * Math.cos(lat * Math.PI / 180));
   return { id: `rv${lat.toFixed(1)}_${lon.toFixed(1)}`, name: 'RainViewer', km, rv: j.host, base: SB_URL, frames: fr, bounds: [[lat - dLat, lon - dLon], [lat + dLat, lon + dLon]] };
 }
-async function go3D(){
+async function go3D(card){
+  if (card && card.classList){ if (card.classList.contains('busy')) return; card.classList.add('busy'); if (navigator.vibrate) navigator.vibrate(10); }
   try { const b = await radar3D(current.lat, current.lon); stopRadar(); if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); Rain3D.open(b, { lat: current.lat, lon: current.lon, name: current.name }); }
   catch { toast('Radar not responding — try again soon'); }
+  if (card && card.classList) setTimeout(() => card.classList.remove('busy'), 400);
 }
 async function open3D(){
   if (!rBom) return; stopRadar();
@@ -4221,20 +4223,33 @@ async function r3Go(p){
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); }
 $('rpClose').onclick = closeRadar;
 
-/* ---------- 3D rain card ---------- */
+/* ---------- SkyView card (3D rain) ---------- */
+function svgSky(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 14.5a3.5 3.5 0 0 1 .4-7 4.6 4.6 0 0 1 8.8 1.2 3 3 0 0 1-.2 5.8z"/><ellipse cx="12" cy="15.5" rx="10" ry="3.6" transform="rotate(-10 12 15.5)" stroke-dasharray="2.2 2.6"/><circle cx="20.6" cy="12.6" r="1.4" fill="currentColor" stroke="none"/></svg>`; }
 function rain3dCard(d){
   const p = Math.max(0, ...(d.hourly.precipitation_probability || []).slice(0, 12).map(v => v || 0));
-  const sub = p >= 60 ? 'Rain about — see it falling around you' : p >= 25 ? 'Showers possible — check where they are' : 'Fly over the radar and see any rain nearby';
-  const drops = Array.from({ length: 26 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${-(i * .37 % 1.2).toFixed(2)}s;animation-duration:${(.8 + (i % 5) * .12).toFixed(2)}s"></i>`).join('');
-  return `<section class="card r3card" onclick="go3D()">
-      <h2>🌧 3D rain</h2>
-      <div class="r3c-view"><div class="r3c-cloud"></div><div class="r3c-rain">${drops}</div><div class="r3c-hill"></div><span class="r3c-pin"></span></div>
-      <div class="r3c-foot"><span>${sub}</span><b>Open ›</b></div>
+  const sub = p >= 60 ? 'Rain about — watch it fall around you' : p >= 25 ? 'Showers possible — see where they are' : 'Circle above your town and see any rain nearby';
+  const night = !(d.current && d.current.is_day);
+  const drops = Array.from({ length: 22 }, (_, i) => `<line x1="${(118 + (i * 37) % 150).toFixed(0)}" y1="0" x2="${(115 + (i * 37) % 150).toFixed(0)}" y2="9" style="animation-delay:${-(i * .29 % 1).toFixed(2)}s;animation-duration:${(.75 + (i % 4) * .1).toFixed(2)}s"/>`).join('');
+  return `<section class="card r3card" onclick="go3D(this)">
+      <h2>${svgSky()} SkyView</h2>
+      <div class="r3c-view"><svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice">
+        <defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? '#0E1730' : '#3E6FA8'}"/><stop offset="1" stop-color="${night ? '#2B3D63' : '#9CC3E6'}"/></linearGradient>
+          <radialGradient id="cldG"><stop offset="0" stop-color="#E8EEF6"/><stop offset="1" stop-color="#E8EEF6" stop-opacity="0"/></radialGradient></defs>
+        <rect width="400" height="150" fill="url(#skyG)"/>
+        <path d="M0 108 L60 80 L110 98 L170 66 L230 96 L290 74 L350 92 L400 80 V150 H0Z" fill="${night ? '#2A3B4A' : '#5E7F86'}"/>
+        <path d="M0 122 Q100 100 200 116 T400 112 V150 H0Z" fill="${night ? '#33503A' : '#5F8F55'}"/>
+        <g class="r3c-drops" stroke="#BFD8FF" stroke-width="1.6" stroke-linecap="round" transform="translate(0 40)">${drops}</g>
+        <ellipse cx="185" cy="38" rx="70" ry="20" fill="url(#cldG)"/><ellipse cx="235" cy="32" rx="58" ry="22" fill="url(#cldG)"/><ellipse cx="210" cy="46" rx="80" ry="16" fill="url(#cldG)" opacity=".8"/>
+        <line x1="300" y1="44" x2="300" y2="116" stroke="#FF2E78" stroke-width="3" stroke-linecap="round"/><circle cx="300" cy="44" r="7" fill="#FF2E78"/>
+        <ellipse cx="300" cy="116" rx="70" ry="16" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 5"/>
+        <circle r="5" fill="#fff"><animateMotion dur="7s" repeatCount="indefinite" path="M370 116 A70 16 0 1 1 230 116 A70 16 0 1 1 370 116"/></circle>
+      </svg><div class="r3c-busy"><i></i>Opening SkyView…</div></div>
+      <div class="r3c-foot">${sub}</div>
     </section>`;
 }
 /* ---------- card layout (reorderable) ---------- */
 const CARD_KEYS = ['daily','rain3d','puzzle','thought','todo','fun','saju','rain','hourly','climate','details','news','mind'];   // Ben's chosen order
-const CARD_NAMES = { rain3d:'3D rain', thought:'Thought', todo:'To-do', puzzle:'Daily puzzle', fun:'Just for fun', news:'Local news', saju:'Korean fortune', mind:'Mind Reader', rain:'Next 2 hours', radar:'Rain radar', hourly:'Next 24 hours', daily:'Forecast', climate:'Typical weather', details:'Wind, UV & more' };
+const CARD_NAMES = { rain3d:'SkyView', thought:'Thought', todo:'To-do', puzzle:'Daily puzzle', fun:'Just for fun', news:'Local news', saju:'Korean fortune', mind:'Mind Reader', rain:'Next 2 hours', radar:'Rain radar', hourly:'Next 24 hours', daily:'Forecast', climate:'Typical weather', details:'Wind, UV & more' };
 let editLayout = false;
 // one-off: the forecast moves to the top of saved card orders
 (() => { if (store.get('wx_mig_daily1', false)) return; const o = store.get('wx_order', []); if (Array.isArray(o) && o.length){ store.set('wx_order', ['daily', ...o.filter(k => k !== 'daily')]); } store.set('wx_mig_daily1', true, true); })();
@@ -4862,7 +4877,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.10', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.11', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
