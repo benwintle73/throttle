@@ -1307,7 +1307,8 @@
   .r3-ctl button{width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#111;font-size:15px;font-weight:700}
   .r3-ctl input{flex:1}
   .r3-hint{font-size:12px;opacity:.75;margin-top:8px}
-  #r3Credit{font-size:10.5px;opacity:.6;margin:4px 0 0}
+  #r3Credit{font-size:10.5px;opacity:.6;margin:4px 0 0}#r3Credit[hidden]{display:none}
+  .r3-src{border:0;background:none;color:inherit;opacity:.55;font:inherit;font-size:11px;padding:4px 0 0;cursor:pointer}
   .eb-shake{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
   .updpill{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99;border:0;border-radius:999px;padding:11px 18px;background:#fff;color:#222;font:700 14px 'Outfit',sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.3);cursor:pointer;animation:popIn .3s ease}
   /* ===== K-Street theme ===== */
@@ -1576,7 +1577,8 @@
     <div class="r3-modes" id="r3Modes" style="display:none;justify-content:center"><button data-m="orbit" class="on">🔄 Back to orbit</button></div>
     <div class="r3-ctl" style="display:none"><button id="r3Play" aria-label="Play">❚❚</button><input type="range" id="r3Slider" min="0" max="9" value="9"></div>
     <div class="r3-hint">Drag to move · pinch to zoom · two fingers to turn and tilt · let go and it keeps circling · tap a town name to fly there</div>
-    <p id="r3Credit"></p>
+    <button class="r3-src" onclick="const c=document.getElementById('r3Credit');c.hidden=!c.hidden;this.textContent=c.hidden?'Sources ›':'Hide sources'">Sources ›</button>
+    <p id="r3Credit" hidden></p>
   </div>
 </div>
 <div class="tp" id="todoPage">
@@ -4857,7 +4859,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.04', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.05', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
