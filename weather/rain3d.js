@@ -337,7 +337,7 @@
       uniforms: { ...fieldU, t: { value: 0 }, top: { value: TOP }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
       vertexShader: FIELD + `attribute vec3 seed; uniform float t; uniform float top; varying float vV; varying float vI; varying float vD;
         void main(){ float I = rainAt(position.xz); vI = I; vV = step(seed.z, I * 1.7 - .04);
-          float sp = 9.0 + I * 8.0; float y = top - mod(seed.x * top + t * sp, top); vec3 p = vec3(position.x, y + seed.y * (.35 + I * .45), position.z);
+          float sp = 10.0 + seed.z * 6.0; float y = top - mod(seed.x * top + t * sp, top); vec3 p = vec3(position.x, y + seed.y * (.35 + I * .45), position.z);
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z; }`,
       fragmentShader: `varying float vV; varying float vI; varying float vD; uniform vec3 fogC; uniform float fogN; uniform float fogF;
         void main(){ if (vV < .5) discard; vec3 c = mix(vec3(.78,.86,1.0), vec3(.45,.62,1.0), vI); float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0);
