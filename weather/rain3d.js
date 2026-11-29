@@ -682,14 +682,13 @@
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      tickFlight(dt); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
+      tickFlight(dt); tickLive(dt); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
         if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
-      if (live.on) liveCam(dt);
-      else if (mode === 'map') mapCam(dt);
+      if (mode === 'map') mapCam(dt);
       else {
         mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size){ orb.spin += ((orb.spinT ?? .12) - orb.spin) * Math.min(1, dt * 1.5); orbA += dt * orb.spin; }   // speed changes ease in, never a sudden whirl
         if (orb.follow && !pts.size){ const ke = 1 - Math.exp(-dt * .9); orb.R += (orb.tR - orb.R) * ke; orb.Y += (orb.tY - orb.Y) * ke; }
@@ -724,7 +723,8 @@
     function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 24; orb.Y = 22; orb.spin = 0; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
 
     // ===== face-the-way-I'm-facing: tap the compass and the view turns to the direction the phone points (compass + tilt), then holds still
-    const live = { on: false, hd: 0, pitch: 0 };
+    const live = { on: false, hd: 0, pitch: 0 }; let liveTurn = null;
+    function tickLive(dt){ if (!liveTurn) return; liveTurn.t = Math.min(1, liveTurn.t + dt / 1.6); const q = liveTurn.t * liveTurn.t * (3 - 2 * liveTurn.t); orbA = liveTurn.from + (liveTurn.to - liveTurn.from) * q; if (liveTurn.t >= 1) liveTurn = null; }
     let samples = null;
     function onOrient(e){ if (!samples) return; const hd = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0 ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
       if (hd != null) samples.h.push(hd * Math.PI / 180); if (e.beta != null) samples.b.push(e.beta); }
@@ -736,7 +736,7 @@
     const say = (t, ms = 3000) => { const note = document.getElementById('r3Note'); note.textContent = t; note.style.display = ''; clearTimeout(say.t); say.t = setTimeout(() => { note.style.display = 'none'; }, ms); };
     async function setLive(on){
       const cmpEl = document.getElementById('r3Cmp');
-      if (!on){ live.on = false; orbFromCam(); setMode('orbit'); cmpEl && cmpEl.classList.remove('live'); const hr = document.querySelector('#r3Page .r3-hrow'); if (hr) hr.style.visibility = ''; return; }
+      if (!on){ live.on = false; liveTurn = null; orb.spinT = .12; cmpEl && cmpEl.classList.remove('live'); return; }
       try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){ const p2 = await DeviceOrientationEvent.requestPermission(); if (p2 !== 'granted') throw 0; } }
       catch { say('Motion access is needed — allow it in Settings › Safari › Motion & Orientation', 4500); return; }
       // read the phone for a moment and average, so a wobbly hand or a jumpy compass doesn't throw it off
@@ -746,7 +746,10 @@
       if (!sm.h.length){ say('This phone isn’t giving a compass reading'); return; }
       const sx = sm.h.reduce((a2, h) => a2 + Math.sin(h), 0), cx3 = sm.h.reduce((a2, h) => a2 + Math.cos(h), 0); live.hd = Math.atan2(sx, cx3);
       const beta = sm.b.length ? sm.b.slice().sort((p, q) => p - q)[sm.b.length >> 1] : 90; live.pitch = Math.max(-.6, Math.min(1.2, (beta - 90) * Math.PI / 180));
-      live.on = true; cmpEl && cmpEl.classList.add('live'); const hr = document.querySelector('#r3Page .r3-hrow'); if (hr) hr.style.visibility = 'hidden';
+      live.on = true; cmpEl && cmpEl.classList.add('live');
+      if (mode !== 'orbit') setMode('orbit'); orb.follow = true; orb.spinT = 0; orb.spin = 0;
+      const want = Math.atan2(Math.cos(live.hd), -Math.sin(live.hd));   // camera sits behind the town, looking across it the way you face
+      liveTurn = { from: orbA ?? want, to: orbA + Math.atan2(Math.sin(want - orbA), Math.cos(want - orbA)), t: 0 };
       const dirs = ['north','north-east','east','south-east','south','south-west','west','north-west']; say(`Facing ${dirs[Math.round(((live.hd * 180 / Math.PI) + 360) % 360 / 45) % 8]} — tap the compass again to go back`, 3500);
     }
     { const cmpEl = document.getElementById('r3Cmp'); if (cmpEl) cmpEl.onclick = () => setLive(!live.on); }
@@ -792,7 +795,7 @@
       if (Math.abs(hd - lastHd) < .5) return; lastHd = hd; dial.style.transform = `rotate(${-hd}deg)`; dial.style.setProperty('--hd', hd + 'deg'); cmpTxt.textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(hd / 45) % 8]; }
     function placeOrbs(){ tickCompass();
       // shown in their true compass direction, with height in the sky squeezed down so they sit in view as you circle
-      const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 && !live.on ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
+      const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
       sunS.position.copy(cam.position).addScaledVector(low(sunV), 340); moonS.position.copy(cam.position).addScaledVector(low(moonV), 330);
       sunS.visible = sunV.y > -.04; moonS.visible = moonV.y > -.04;
       const inv = cam.matrixWorldInverse, sc = sunV.clone().transformDirection(inv), mc = moonV.clone().transformDirection(inv), t4 = sc.sub(mc.clone().multiplyScalar(sc.dot(mc)));
