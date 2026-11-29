@@ -623,6 +623,13 @@
     const orbVel = { v: 0, t: 0 };
     // three set heights, always orbiting: above the clouds, the standard view, and just under the cloud base
     const HTS = { high: [44, 30], mid: [30, 14], low: [13, 4.2] }, hts = document.getElementById('r3Hts');
+    // approximate real altitude: the cloud base in SkyView stands for about 2,000 m (a typical rain-cloud base)
+    const altM = y => Math.max(0, Math.round((y - hAt(fc.x, fc.z)) / TOP * 2000 / 50) * 50), fmtAlt = m => m.toLocaleString('en-AU') + ' m';
+    const NAMES = { high: 'High', mid: 'Medium', low: 'Low' }, toFt = m => (Math.round(m * 3.281 / 100) * 100).toLocaleString('en-AU') + ' ft';
+    const htLabel = (b, m) => { b.innerHTML = `${NAMES[b.dataset.h]}<small>${fmtAlt(m)}<br>${toFt(m)}</small>`; };
+    let altT = 0;
+    function tickAlt(dt){ if (!hts || (altT += dt) < .2) return; altT = 0;
+      hts.querySelectorAll('button').forEach(b => { const live = b.classList.contains('on'); htLabel(b, live ? altM(cam.position.y) : Math.round(HTS[b.dataset.h][1] / TOP * 2000 / 50) * 50); }); }
     function setHeight(k){ const v = HTS[k]; if (!v) return; orb.follow = true; orb.tR = v[0]; orb.tY = v[1]; hts.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.h === k)); }
     if (hts){ hts.onclick = e => { const b = e.target.closest('button'); if (b) setHeight(b.dataset.h); }; setHeight((hts.querySelector('.on') || {}).dataset?.h || 'mid'); }
     function zoomOrbit(f){ const g = orb.follow ? hAt(fc.x, fc.z) : hAt(orb.x, orb.z), R2 = Math.max(.03, Math.min(90, orb.R * f)), k = R2 / orb.R;
@@ -655,7 +662,7 @@
     const perf = { n: 0, t: 0, last: performance.now() };
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      tickFlight(dt);
+      tickFlight(dt); tickAlt(dt);
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
