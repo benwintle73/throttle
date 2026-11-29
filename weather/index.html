@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Mountains+of+Christmas:wght@700&family=Jua&family=Luckiest+Guy&family=Pacifico&family=Orbitron:wght@500;700;900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Mountains+of+Christmas:wght@700&family=Jua&family=Luckiest+Guy&family=Pacifico&family=Orbitron:wght@500;700;900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400&family=Outfit:wght@300;400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&family=Cinzel:wght@500;600&display=swap" rel="stylesheet">
 <style>
   :root{
     --g1:#FFD166; --g2:#FF8A5B; --g3:#FF5E7E;
@@ -1270,43 +1270,64 @@
   /* ===== Goldfields theme (Maryborough & the Central Goldfields) ===== */
   .gold-only{display:none}
   body.gold .gold-only{display:block}
-  body.gold{--gacc:#E0B54C;--gacc2:#C8962E;--gchar:#1F1C19;--gcream:#F3EAD6;--soft:rgba(246,238,222,.82)}
+  body.gold{--gacc:#E3B957;--gacc2:#B8862A;--gchar:#1E1B18;--gcream:#F4ECDA;--soft:rgba(246,238,222,.84);
+    --gglass:linear-gradient(180deg,rgba(38,34,30,.56),rgba(26,23,20,.62));
+    --gedge:linear-gradient(140deg,rgba(242,212,140,.75),rgba(184,134,42,.22) 32%,rgba(120,90,40,.12) 60%,rgba(242,212,140,.55))}
   body.gold .bg{background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 30%,var(--g3) 48%,var(--earth,#B99D6C) 76%,var(--earth2,#6E5A3C) 100%)}
-  /* faint quartz facets and a thin gold vein across the background — texture only, kept well behind the forecast */
-  body.gold .bg::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.55;mix-blend-mode:soft-light;background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.10' stroke-width='.8'%3E%3Cpath d='M20 40 L60 18 L96 44 L70 86 L30 78Z M96 44 L140 30 L168 70 L130 100 L70 86 M168 70 L214 60 L226 108 L184 128 L130 100 M30 78 L70 86 L64 140 L22 132Z M64 140 L130 100 L150 152 L104 182 L64 140 M184 128 L200 176 L150 152 M22 132 L64 140 L52 198 L12 190Z M104 182 L150 152 L176 200 L120 226Z'/%3E%3C/g%3E%3C/svg%3E") 0 0/240px 240px,
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cpath d='M-20 620 C120 560 180 600 300 520 S520 470 600 380 S800 300 920 250' fill='none' stroke='%23E0B54C' stroke-opacity='.55' stroke-width='1.4'/%3E%3Cpath d='M300 520 C330 560 380 570 420 610 M600 380 C640 400 660 440 720 450' fill='none' stroke='%23E0B54C' stroke-opacity='.35' stroke-width='.8'/%3E%3C/svg%3E") 50% 0/900px 900px no-repeat}
-  .gscene{position:absolute;left:0;right:0;bottom:0;height:240px;pointer-events:none}
+  /* faint quartz facets and a thin gold reef running through the ground — texture only */
+  body.gold .bg::after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.6;mix-blend-mode:soft-light;-webkit-mask-image:linear-gradient(180deg,transparent 0,transparent 52%,#000 72%);mask-image:linear-gradient(180deg,transparent 0,transparent 52%,#000 72%);background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.11' stroke-width='.7'%3E%3Cpath d='M20 40 L60 18 L96 44 L70 86 L30 78Z M96 44 L140 30 L168 70 L130 100 L70 86 M168 70 L214 60 L226 108 L184 128 L130 100 M30 78 L70 86 L64 140 L22 132Z M64 140 L130 100 L150 152 L104 182 L64 140 M184 128 L200 176 L150 152 M22 132 L64 140 L52 198 L12 190Z M104 182 L150 152 L176 200 L120 226Z M200 176 L246 190 L236 240 L176 200'/%3E%3C/g%3E%3C/svg%3E") 0 0/260px 260px}
+  body.gold .bg::before{content:'';position:absolute;left:0;right:0;bottom:0;height:62%;pointer-events:none;opacity:.5;background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='700' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='v' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23F2D48C' stop-opacity='0'/%3E%3Cstop offset='.3' stop-color='%23F2D48C' stop-opacity='.75'/%3E%3Cstop offset='.7' stop-color='%23D9A640' stop-opacity='.6'/%3E%3Cstop offset='1' stop-color='%23D9A640' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M-20 520 C160 470 260 520 420 440 S700 400 820 330 S1080 260 1220 230' fill='none' stroke='url(%23v)' stroke-width='1.6'/%3E%3Cpath d='M420 440 C450 480 520 500 560 540 M820 330 C860 350 900 400 980 410 M180 492 C200 520 240 540 300 548' fill='none' stroke='url(%23v)' stroke-width='.8'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+  .gscene{position:absolute;left:0;right:0;bottom:0;height:260px;pointer-events:none}
   .gscene svg{position:absolute;inset:0;width:100%;height:100%}
-  .gscene .vr{fill:var(--gtrim);opacity:.85}
   .gscene .gwin{transition:fill 2s}
+  .gscene .gwheel{animation:gwheel 9s linear infinite}@keyframes gwheel{to{transform:rotate(360deg)}}
+  .gscene .gflag{transform-box:fill-box;transform-origin:0 50%;animation:gflag 2.6s ease-in-out infinite alternate}@keyframes gflag{to{transform:scaleX(.82) skewY(4deg)}}
+  .gscene .gwet{opacity:0;transition:opacity 2s}body.gold-wet .gscene .gwet{opacity:1}
   body.gold-night .gscene .gwin{filter:drop-shadow(0 0 2px #FFB84A)}
+  body.gold-night .gscene .glamp{filter:drop-shadow(0 0 4px #FFC764) drop-shadow(0 0 10px rgba(255,190,90,.7))}
+  .gfx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .gmotes{position:absolute;inset:0;opacity:0;transition:opacity 3s}body.gold-sunny .gmotes{opacity:1}
+  .gmotes i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#FFE6A6;box-shadow:0 0 6px #FFD27A;opacity:.0;animation:gmote linear infinite}
+  @keyframes gmote{0%{transform:translate(0,0);opacity:0}15%{opacity:.75}50%{transform:translate(26px,-30px)}85%{opacity:.6}100%{transform:translate(48px,-70px);opacity:0}}
+  .gmist{position:absolute;left:0;right:0;bottom:120px;height:170px;opacity:0;transition:opacity 3s}body.gold-mist .gmist{opacity:1}
+  .gmist i{position:absolute;left:-30%;width:160%;height:46px;border-radius:50%;background:rgba(232,230,222,.38);filter:blur(16px);animation:gmistd 40s ease-in-out infinite alternate}
+  .gmist i:nth-child(1){top:20px}.gmist i:nth-child(2){top:70px;animation-duration:55s;animation-delay:-20s;opacity:.8}.gmist i:nth-child(3){top:120px;animation-duration:70s;animation-delay:-35s;opacity:.65}
+  @keyframes gmistd{to{transform:translateX(18%)}}
+  body.gold-sunny .sun{box-shadow:0 0 0 10px rgba(255,226,150,.18),0 0 60px 26px rgba(255,206,110,.55),0 0 160px 80px rgba(255,190,90,.22)}
+  body.gold .horizon-glow{mix-blend-mode:screen}
+  body.gold .birds{bottom:150px;transform:scale(.8)}
   @media (orientation:landscape) and (max-height:520px){ .gscene{height:100vh!important} }
-  body.gold .hero{padding-bottom:104px}
-  body.gold .place h1{font-family:Georgia,'Iowan Old Style','Times New Roman',serif;font-weight:700;letter-spacing:.2px;text-shadow:0 1px 2px rgba(20,16,10,.5),0 2px 14px rgba(20,16,10,.35)}
-  body.gold .temp,body.gold .cond{text-shadow:0 1px 2px rgba(20,16,10,.45),0 2px 18px rgba(20,16,10,.35)}
-  body.gold .hilo,body.gold .ptime{background:rgba(31,28,25,.5);border:1px solid rgba(224,181,76,.3);color:var(--gcream)}
-  body.gold .card{background:rgba(31,28,25,.42);border-color:rgba(224,181,76,.3);box-shadow:0 10px 30px rgba(20,14,6,.18),inset 0 1px 0 rgba(243,234,214,.06)}
-  body.gold .card h2{color:var(--gacc)}
+  body.gold .hero{padding-bottom:168px}
+  /* type: heritage serif for names and headings, clean sans for the numbers */
+  body.gold .place h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:28px;letter-spacing:.3px;text-shadow:0 1px 2px rgba(20,16,10,.55),0 2px 16px rgba(20,16,10,.35)}
+  body.gold .temp{font-weight:200;text-shadow:0 2px 3px rgba(20,16,10,.35),0 4px 30px rgba(30,20,6,.3)}
+  body.gold .cond{font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:25px;letter-spacing:.3px;text-shadow:0 1px 3px rgba(20,16,10,.55),0 2px 16px rgba(20,16,10,.35)}
+  body.gold .hilo,body.gold .ptime{background:rgba(30,27,24,.55);border:1px solid rgba(227,185,87,.38);color:var(--gcream);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  /* cards: dark glass framed with a fine gold-leaf edge */
+  body.gold .card,body.gold .tmrw{background:var(--gglass) padding-box,var(--gedge) border-box;border:1px solid transparent;box-shadow:0 14px 34px rgba(18,12,4,.28),inset 0 1px 0 rgba(255,236,190,.07)}
+  body.gold .card h2{font-family:'Cinzel',serif;font-weight:600;font-size:11.5px;letter-spacing:2px;color:var(--gacc)}
+  body.gold .card h2::after{content:'';flex:1;height:1px;margin-left:8px;background:linear-gradient(90deg,rgba(227,185,87,.55),rgba(227,185,87,0))}
   body.gold .card h2 svg{color:var(--gacc)}
-  body.gold .tmrw{background:rgba(31,28,25,.5)}
-  body.gold .hour.now{background:rgba(224,181,76,.22);box-shadow:inset 0 0 0 1px rgba(224,181,76,.45)}
+  body.gold .hour.now{background:linear-gradient(180deg,rgba(227,185,87,.26),rgba(227,185,87,.08));box-shadow:inset 0 0 0 1px rgba(227,185,87,.55)}
   body.gold .hour .p,body.gold .day .p{color:#BFE0F2}
-  body.gold .day + .day{border-top-color:rgba(224,181,76,.16)}
-  body.gold .range{background:rgba(0,0,0,.25)}
+  body.gold .hour .i,body.gold .day .i,body.gold .tmrw img,body.gold .tmrw svg{filter:sepia(.18) saturate(1.1) drop-shadow(0 1px 2px rgba(0,0,0,.25))}
+  body.gold .day + .day{border-top-color:rgba(227,185,87,.18)}
+  body.gold .range{background:rgba(0,0,0,.28)}
   body.gold .range .dot{border-color:var(--gacc)}
-  body.gold .icon-btn,body.gold .chip{background:rgba(31,28,25,.42);border-color:rgba(224,181,76,.32)}
-  body.gold .chip.active{background:var(--gacc);color:var(--gchar);border-color:var(--gacc)}
-  body.gold .wear span{background:rgba(31,28,25,.45);border-color:rgba(224,181,76,.28)}
-  body.gold .todo-card .go,body.gold .saju .go,body.gold .mind .go,body.gold .pz-card .go,body.gold .radar-card .go,body.gold .tm-radar{background:linear-gradient(180deg,#E8C25C,#C8962E);color:var(--gchar);box-shadow:0 4px 14px rgba(200,150,46,.3)}
+  body.gold .icon-btn,body.gold .chip{background:rgba(30,27,24,.5);border-color:rgba(227,185,87,.36)}
+  body.gold .chip.active{background:linear-gradient(180deg,#EDCB72,#C79634);color:var(--gchar);border-color:#EDCB72}
+  body.gold .wear span{background:rgba(30,27,24,.5);border-color:rgba(227,185,87,.3)}
+  body.gold .todo-card .go,body.gold .saju .go,body.gold .mind .go,body.gold .pz-card .go,body.gold .radar-card .go,body.gold .tm-radar{background:linear-gradient(180deg,#F0CF78 0%,#D7A845 55%,#B8862A 100%);color:var(--gchar);box-shadow:0 1px 0 rgba(255,246,214,.6) inset,0 6px 16px rgba(184,134,42,.35);text-shadow:none}
   body.gold .tm-radar svg{color:var(--gchar)}
-  body.gold .alerts{background:rgba(142,48,28,.94);border:1px solid rgba(224,181,76,.45);box-shadow:0 8px 24px rgba(90,30,10,.3)}
-  body.gold .alerts.amber{background:rgba(168,104,20,.95)}
-  body.gold .r3card .sv{box-shadow:inset 0 0 0 1px rgba(224,181,76,.3)}
-  body.gold .foot{color:rgba(246,238,222,.7)}
-  .appear .pv-gold{background:linear-gradient(180deg,#4F86BE 0%,#EEDDB6 52%,#7A4630 53%,#7A4630 72%,#5A4C34 73%);position:relative;overflow:hidden}
-  .appear .pv-gold::before{content:'';position:absolute;right:22%;top:30%;width:4px;height:26%;background:#8E4E34;box-shadow:0 -3px 0 1px #D8C49A}
-  .appear .pv-gold::after{content:'';position:absolute;left:0;right:0;top:52.5%;height:1px;background:#E0B54C}
+  body.gold .alerts{background:linear-gradient(180deg,rgba(150,52,30,.96),rgba(120,38,22,.96));border:1px solid rgba(227,185,87,.5);box-shadow:0 10px 26px rgba(90,30,10,.32)}
+  body.gold .alerts.amber{background:linear-gradient(180deg,rgba(184,118,22,.97),rgba(150,92,14,.97))}
+  body.gold .r3card .sv{box-shadow:inset 0 0 0 1px rgba(227,185,87,.35)}
+  body.gold .foot{color:rgba(246,238,222,.72)}
+  .appear .pv-gold{background:linear-gradient(180deg,#4F86BE 0%,#EEDDB6 50%,#8C4C32 51%,#8C4C32 70%,#4E4230 71%);position:relative;overflow:hidden}
+  .appear .pv-gold::before{content:'';position:absolute;right:24%;top:24%;width:5px;height:28%;background:#8C4C32;box-shadow:0 -3px 0 1px #DCCAA0}
+  .appear .pv-gold::after{content:'';position:absolute;left:0;right:0;top:70.5%;height:1px;background:#E3B957;box-shadow:0 -14px 0 0 rgba(227,185,87,.0)}
   /* ===== Seoul theme ===== */
   .seoul-only{display:none}
   body.seoul .seoul-only{display:block}
@@ -1488,7 +1509,7 @@
   <div class="sea neon-only" id="sea"><div class="glint" id="glint"></div></div>
   <svg class="palm l neon-only" viewBox="0 0 150 200"><use href="#palmShape"/></svg>
   <svg class="palm r neon-only" viewBox="0 0 150 200"><use href="#palmShape"/></svg>
-  <div class="birds murray-only beach-only island-only" id="birds"><svg viewBox="0 0 60 24" fill="none" stroke="var(--bird,#fff)" stroke-width="1.8" stroke-linecap="round"><path d="M2 10q4-5 8 0q4-5 8 0"/><path d="M22 4q3-4 6 0q3-4 6 0"/><path d="M30 16q4-5 8 0q4-5 8 0"/><path d="M46 8q3-4 6 0q3-4 6 0"/></svg></div>
+  <div class="birds murray-only beach-only island-only gold-only" id="birds"><svg viewBox="0 0 60 24" fill="none" stroke="var(--bird,#fff)" stroke-width="1.8" stroke-linecap="round"><path d="M2 10q4-5 8 0q4-5 8 0"/><path d="M22 4q3-4 6 0q3-4 6 0"/><path d="M30 16q4-5 8 0q4-5 8 0"/><path d="M46 8q3-4 6 0q3-4 6 0"/></svg></div>
   <div class="lhills" id="lhills"><svg viewBox="0 0 800 200" preserveAspectRatio="none">
     <path d="M0 120 C90 70 170 95 250 80 C340 62 420 100 520 82 C610 66 700 92 800 74 L800 200 L0 200Z" fill="var(--hl1,#8FB39A)"/>
     <path d="M0 150 C120 118 210 140 320 128 C430 116 520 146 640 132 C710 124 760 136 800 130 L800 200 L0 200Z" fill="var(--hl2,#6E9878)"/>
@@ -1507,6 +1528,7 @@
     <path d="M0 44 L50 30 L95 38 L150 14 L205 33 L250 24 L300 40 L360 20 L410 6 L455 26 L500 18 L560 36 L615 22 L660 30 L720 12 L770 28 L800 22 L800 60 L0 60Z" fill="#151C29"/>
     <path d="M0 50 L70 40 L130 46 L210 32 L280 44 L340 36 L430 48 L520 34 L600 46 L680 38 L760 46 L800 42 L800 60 L0 60Z" fill="#131A26"/>
     <path d="M0 44 L50 30 L95 38 L150 14 L205 33 L250 24 L300 40 L360 20 L410 6 L455 26 L500 18 L560 36 L615 22 L660 30 L720 12 L770 28 L800 22" fill="none" stroke="rgba(160,180,210,.22)" stroke-width="1.2" vector-effect="non-scaling-stroke"/></svg></div>
+  <div class="gfx gold-only" id="gfx"><div class="gmist"><i></i><i></i><i></i></div><div class="gmotes" id="gmotes"></div></div>
   <div class="gscene gold-only" id="gscene"></div>
   <div class="kscene seoul-only" id="kscene"></div>
   <div class="kst kstreet-only" id="kst"></div>
@@ -2505,48 +2527,103 @@ function buildSeoul(){
   $('petals').innerHTML = pet;
 }
 buildSeoul();
-// Goldfields theme: a quiet Maryborough streetscape — hills behind, a mine poppet head, a row of Victorian brick shopfronts
-// with verandahs, and the railway station with its clock tower — all in soft silhouette so it never competes with the forecast
+// Goldfields theme: Maryborough at the foot of the goldfields — hazy ranges, pale mullock heaps and poppet heads with turning
+// winding wheels, a High Street of Victorian shopfronts with verandahs and gas lamps, and the grand railway station with its clock tower.
 function buildGold(){
   const el = $('gscene'); if (!el) return;
-  const W = sceneW(), H = 240, DX = (W - 400) / 2; let seed = 41; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  let shops = '', wins = '';
-  for (let x = -DX - 6; x < 150; ){
-    const w = 26 + r() * 18, h = 30 + r() * 16, y = 214 - h, top = y - 6 - r() * 6;
-    shops += `<path d="M${x.toFixed(1)} 214 V${y.toFixed(1)} h${(w * .3).toFixed(1)} V${top.toFixed(1)} h${(w * .4).toFixed(1)} V${y.toFixed(1)} h${(w * .3).toFixed(1)} V214Z"/>`;
-    for (let wx = x + 4; wx < x + w - 6; wx += 8) wins += `<rect x="${wx.toFixed(1)}" y="${(y + 5).toFixed(1)}" width="3.4" height="7" rx="1.7"/>`;
-    shops += `<rect x="${x.toFixed(1)}" y="${(y + 18).toFixed(1)}" width="${w.toFixed(1)}" height="2.2" class="vr"/>`;
-    x += w + 1.5;
+  const W = sceneW(), H = 260, DX = (W - 400) / 2, L = -DX - 12, R = W - DX + 12; let seed = 57; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const G = 224;   // street level
+  // High Street: each shopfront gets its own parapet, upstairs windows, a verandah and posts
+  let shops = '', trims = '', wins = '', posts = '', lamps = '';
+  const kinds = ['ped', 'arc', 'flat', 'step', 'ped', 'flat', 'arc'];
+  let x = 158, k = 0;
+  while (x > L - 40){
+    const w = 30 + r() * 16, h = 38 + r() * 14, y = G - h, kind = kinds[k++ % kinds.length]; x -= w + 1;
+    shops += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>`;
+    const cx = x + w / 2;
+    if (kind === 'ped') trims += `<path d="M${(cx - 9).toFixed(1)} ${y.toFixed(1)} L${cx.toFixed(1)} ${(y - 8).toFixed(1)} L${(cx + 9).toFixed(1)} ${y.toFixed(1)}Z"/>`;
+    if (kind === 'arc') trims += `<path d="M${(cx - 10).toFixed(1)} ${y.toFixed(1)} Q${cx.toFixed(1)} ${(y - 12).toFixed(1)} ${(cx + 10).toFixed(1)} ${y.toFixed(1)}Z"/>`;
+    if (kind === 'step') trims += `<path d="M${(cx - 8).toFixed(1)} ${y.toFixed(1)} v-4 h4 v-3 h8 v3 h4 v4Z"/>`;
+    if (kind === 'flat'){ trims += `<rect x="${(x + 3).toFixed(1)}" y="${(y - 3).toFixed(1)}" width="2.4" height="3"/><rect x="${(x + w - 5.4).toFixed(1)}" y="${(y - 3).toFixed(1)}" width="2.4" height="3"/>`; }
+    trims += `<rect x="${(x - .6).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(w + 1.2).toFixed(1)}" height="1.6"/>`;   // cornice
+    for (let wx = x + 5; wx < x + w - 7; wx += 8.5) wins += `<path d="M${wx.toFixed(1)} ${(y + 17).toFixed(1)} v-7 a2.1 2.1 0 0 1 4.2 0 v7Z"/>`;
+    trims += `<path d="M${(x - 1).toFixed(1)} ${(G - 17).toFixed(1)} h${(w + 2).toFixed(1)} q-1 4 -4 4 h${(-w + 6).toFixed(1)} q-3 0 -3 -4Z"/>`;   // bullnose verandah
+    for (let px = x + 2; px < x + w; px += 11) posts += `<rect x="${px.toFixed(1)}" y="${(G - 13).toFixed(1)}" width="1" height="13"/>`;
+    wins += `<rect x="${(x + 4).toFixed(1)}" y="${(G - 10).toFixed(1)}" width="${(w - 8).toFixed(1)}" height="8" rx="1" opacity=".75"/>`;   // shop windows under the verandah
   }
-  let gums = '';
-  [[176, 214, 1], [356, 214, .9], [-DX + 8, 214, .8], [W - DX - 14, 214, 1.05]].forEach(([gx, gy, k]) => {
-    gums += `<path d="M${gx} ${gy} q-1 -${18 * k} ${2 * k} -${30 * k} M${gx + 1} ${gy - 16 * k} q${8 * k} -${6 * k} ${12 * k} -${14 * k}" stroke="var(--gtree)" stroke-width="${2.2 * k}" fill="none" stroke-linecap="round"/>`;
-    for (let i = 0; i < 9; i++) gums += `<ellipse cx="${(gx + (r() - .45) * 22 * k).toFixed(1)}" cy="${(gy - 30 * k - r() * 18 * k).toFixed(1)}" rx="${(6 + r() * 7) * k}" ry="${(4 + r() * 4) * k}" fill="var(--gtree)"/>`;
-  });
-  el.innerHTML = `<svg viewBox="${-DX} 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice">
-    <path d="M${-DX - 10} 186 C40 160 90 150 140 158 C190 166 230 146 280 140 C330 134 370 152 ${W - DX + 10} 160 V240 H${-DX - 10}Z" fill="var(--gh1)"/>
-    <path d="M${-DX - 10} 204 C60 190 120 186 170 192 C230 198 290 182 ${W - DX + 10} 190 V240 H${-DX - 10}Z" fill="var(--gh2)"/>
-    <!-- poppet head (mine headframe) on the rise -->
-    <g stroke="var(--gframe)" stroke-width="1.4" fill="none" transform="translate(232 150)">
-      <path d="M0 42 L12 0 L24 42 M3 31 H21 M6 20 H18 M12 0 L40 42 M18 22 L32 30"/><circle cx="12" cy="2" r="4.5"/></g>
-    <!-- main street shopfronts -->
-    <g fill="var(--gbrick2)">${shops}</g>
-    <g fill="var(--gwin)" class="gwin">${wins}</g>
-    <!-- railway station with clock tower -->
-    <g transform="translate(232 0)">
-      <rect x="0" y="182" width="150" height="32" fill="var(--gbrick)"/>
-      <path d="M-4 182 H154 L148 176 H2Z" fill="var(--gtrim)"/>
-      <rect x="58" y="136" width="20" height="46" fill="var(--gbrick)"/>
-      <path d="M55 136 H81 L68 118Z" fill="var(--gtrim)"/>
-      <circle cx="68" cy="148" r="5.2" fill="var(--gface)"/><path d="M68 148 V144.6 M68 148 H70.8" stroke="var(--gbrick)" stroke-width=".9"/>
-      <rect x="-2" y="196" width="154" height="2" fill="var(--gtrim)"/>
-      <g fill="var(--gwin)" class="gwin">${Array.from({ length: 12 }, (_, i) => `<path d="M${8 + i * 12} 210 v-8 a3 3 0 0 1 6 0 v8Z"/>`).join('')}</g>
+  [150, 96, 38, -20, -80, -140].forEach(lx => { if (lx < L) return;
+    lamps += `<rect x="${lx}" y="${G - 22}" width="1.2" height="22" fill="var(--gtrim2)"/><path d="M${lx - 2.4} ${G - 22} h6 l-1 -4.4 h-4Z" fill="var(--gtrim2)"/><circle class="glamp" cx="${lx + .6}" cy="${G - 24}" r="2.2" fill="var(--glamp)"/>`; });
+  // the corner hotel with its little dome
+  const hotel = `<rect x="160" y="${G - 50}" width="24" height="50" fill="var(--gbrick2)"/><path d="M158 ${G - 50} h28 v-3 h-28Z" fill="var(--gtrim)"/>
+    <path d="M163 ${G - 53} q9 -14 18 0Z" fill="var(--gbrick)"/><rect x="171.4" y="${G - 72}" width="1.2" height="8" fill="var(--gtrim)"/>
+    <g class="gwin" fill="var(--gwin)"><path d="M164 ${G - 30} v-8 a2 2 0 0 1 4 0 v8Z"/><path d="M176 ${G - 30} v-8 a2 2 0 0 1 4 0 v8Z"/><rect x="164" y="${G - 11}" width="16" height="8" rx="1" opacity=".75"/></g>`;
+  // the railway station: long two-storey front, end pavilions, clock tower, verandah with iron lace
+  const S0 = 192, S1 = 396, sy = G - 46;
+  let swins = '', sposts = '', lace = '';
+  for (let wx = S0 + 6; wx < S1 - 6; wx += 9.2){ if (wx > 280 && wx < 306) continue; swins += `<path d="M${wx.toFixed(1)} ${sy + 15} v-7 a2.2 2.2 0 0 1 4.4 0 v7Z"/><path d="M${wx.toFixed(1)} ${G - 6} v-8 a2.2 2.2 0 0 1 4.4 0 v8Z"/>`; }
+  for (let px = S0 + 4; px <= S1 - 4; px += 14.5){ sposts += `<rect x="${px.toFixed(1)}" y="${G - 19}" width="1" height="19"/>`; lace += `<path d="M${px.toFixed(1)} ${G - 16} q3.6 3.4 7.2 0 M${(px + 7.3).toFixed(1)} ${G - 16} q3.6 3.4 7.2 0"/>`; }
+  const station = `
+    <rect x="${S0}" y="${sy}" width="${S1 - S0}" height="46" fill="var(--gbrick)"/>
+    <rect x="${S0 - 1}" y="${sy - 3}" width="${S1 - S0 + 2}" height="3" fill="var(--gtrim)"/>
+    ${Array.from({ length: Math.floor((S1 - S0) / 6) }, (_, i) => `<rect x="${S0 + 1 + i * 6}" y="${sy - 7}" width="1.4" height="4" fill="var(--gtrim)"/>`).join('')}
+    <rect x="${S0 - 1}" y="${sy - 8}" width="${S1 - S0 + 2}" height="1.4" fill="var(--gtrim)"/>
+    <rect x="${S0 - 2}" y="${sy - 14}" width="30" height="60" fill="var(--gbrick)"/><path d="M${S0 - 4} ${sy - 14} L${S0 + 13} ${sy - 25} L${S0 + 30} ${sy - 14}Z" fill="var(--gtrim)"/>
+    <rect x="${S1 - 28}" y="${sy - 14}" width="30" height="60" fill="var(--gbrick)"/><path d="M${S1 - 30} ${sy - 14} L${S1 - 13} ${sy - 25} L${S1 + 4} ${sy - 14}Z" fill="var(--gtrim)"/>
+    <rect x="${S0 - 3}" y="${sy + 18}" width="${S1 - S0 + 6}" height="1.6" fill="var(--gtrim)"/>
+    <g transform="translate(281 0)">
+      <rect x="0" y="${sy - 66}" width="26" height="112" fill="var(--gbrick)"/>
+      <rect x="-2" y="${sy - 66}" width="30" height="3" fill="var(--gtrim)"/><rect x="-2" y="${sy - 40}" width="30" height="2" fill="var(--gtrim)"/>
+      <path d="M-3 ${sy - 66} L13 ${sy - 88} L29 ${sy - 66}Z" fill="var(--groof)"/>
+      <rect x="12.4" y="${sy - 104}" width="1.2" height="17" fill="var(--gtrim2)"/><path class="gflag" d="M13.6 ${sy - 104} h9 l-2 3 l2 3 h-9Z" fill="var(--ggold)"/>
+      <circle cx="13" cy="${sy - 52}" r="7.4" fill="var(--gtrim)"/><circle cx="13" cy="${sy - 52}" r="6.2" fill="var(--gface)"/>
+      <path d="M13 ${sy - 52} V${sy - 56.6} M13 ${sy - 52} H16.4" stroke="var(--gbrick)" stroke-width="1" stroke-linecap="round"/>
+      <path d="M8 ${sy - 24} v-10 a5 5 0 0 1 10 0 v10Z" fill="var(--gwin)" class="gwin"/>
     </g>
+    <g fill="var(--gwin)" class="gwin">${swins}</g>
+    <path d="M${S0 - 4} ${G - 19} H${S1 + 4} l-3 -4 H${S0 - 1}Z" fill="var(--groof)"/>
+    <g fill="var(--gtrim2)">${sposts}</g><g stroke="var(--gtrim2)" stroke-width=".7" fill="none">${lace}</g>`;
+  // goldfields: pale mullock heaps and poppet heads (their winding wheels turn slowly)
+  const poppet = (px, py, k2) => `<g transform="translate(${px} ${py}) scale(${k2})" stroke="var(--gframe)" stroke-width="1.5" fill="none" stroke-linejoin="round">
+      <path d="M-9 0 L0 -36 L9 0 M-6.5 -10 H6.5 M-4.6 -20 H4.6 M-7 -6 L4 -18 M7 -6 L-4 -18 M0 -36 L22 0 M3 -26 L14 -12"/>
+      <g class="gwheel" style="transform-origin:0px -36px"><circle cx="0" cy="-36" r="5.5"/><path d="M-5.5 -36 H5.5 M0 -41.5 V-30.5 M-3.9 -39.9 L3.9 -32.1 M3.9 -39.9 L-3.9 -32.1" stroke-width=".7"/></g></g>`;
+  let gums = '';
+  const gum = (gx, k2, flip) => { let out = `<path d="M${gx} ${G} c${flip * 1} -${10 * k2} ${flip * -2} -${22 * k2} ${flip * 3} -${36 * k2} M${gx + flip * 1} ${G - 18 * k2} c${flip * 7} -${4 * k2} ${flip * 12} -${10 * k2} ${flip * 15} -${20 * k2} M${gx} ${G - 26 * k2} c${flip * -6} -${4 * k2} ${flip * -9} -${10 * k2} ${flip * -11} -${17 * k2}" stroke="var(--gbark)" stroke-width="${2.6 * k2}" fill="none" stroke-linecap="round"/>`;
+    for (let i = 0; i < 16; i++) out += `<ellipse cx="${(gx + flip * (r() - .35) * 30 * k2).toFixed(1)}" cy="${(G - 34 * k2 - r() * 22 * k2).toFixed(1)}" rx="${((5 + r() * 8) * k2).toFixed(1)}" ry="${((3 + r() * 4) * k2).toFixed(1)}" fill="var(--gtree)" opacity="${(.82 + r() * .18).toFixed(2)}"/>`;
+    return out; };
+  // past the station (wide screens): miners' cottages with verandahs, a church spire and park gums
+  let cott = '';
+  for (let cx2 = 414, i = 0; cx2 < R - 10; i++){
+    if (i % 5 === 2){ cott += `<rect x="${cx2}" y="${G - 40}" width="18" height="40" fill="var(--gbrick2)"/><path d="M${cx2 - 2} ${G - 40} L${cx2 + 9} ${G - 50} L${cx2 + 20} ${G - 40}Z" fill="var(--groof)"/>
+      <rect x="${cx2 + 5}" y="${G - 70}" width="8" height="22" fill="var(--gbrick2)"/><path d="M${cx2 + 4} ${G - 70} L${cx2 + 9} ${G - 92} L${cx2 + 14} ${G - 70}Z" fill="var(--groof)"/>
+      <path d="M${cx2 + 6} ${G - 20} v-10 a3 3 0 0 1 6 0 v10Z" fill="var(--gwin)" class="gwin"/>`; cx2 += 30; continue; }
+    if (i % 5 === 4){ gums += gum(cx2 + 12, .9 + r() * .3, r() < .5 ? 1 : -1); cx2 += 34; continue; }
+    const w = 26 + r() * 8; cott += `<rect x="${cx2.toFixed(1)}" y="${G - 16}" width="${w.toFixed(1)}" height="16" fill="var(--gtrim)"/><path d="M${(cx2 - 2).toFixed(1)} ${G - 16} L${(cx2 + w / 2).toFixed(1)} ${G - 28} L${(cx2 + w + 2).toFixed(1)} ${G - 16}Z" fill="var(--groof)"/>
+      <path d="M${(cx2 - 3).toFixed(1)} ${G - 10} h${(w + 6).toFixed(1)} l-2 -3 h${(-w - 2).toFixed(1)}Z" fill="var(--groof)"/><rect x="${(cx2 + 4).toFixed(1)}" y="${G - 8}" width="5" height="6" fill="var(--gwin)" class="gwin"/><rect x="${(cx2 + w - 9).toFixed(1)}" y="${G - 8}" width="5" height="6" fill="var(--gwin)" class="gwin"/>`;
+    cx2 += w + 10;
+  }
+  gums += gum(178, .9, 1) + gum(R - 26, 1.35, -1) + gum(L + 30, 1.1, 1);
+  el.innerHTML = `<svg viewBox="${-DX} 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice">
+    <defs>
+      <linearGradient id="gRange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gh0)"/><stop offset="1" style="stop-color:var(--gh1)"/></linearGradient>
+      <linearGradient id="gGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gground)"/><stop offset="1" style="stop-color:var(--earth,#B99D6C)"/></linearGradient>
+      <linearGradient id="gWet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <path d="M${L} 176 C${-40} 150 20 142 70 150 C110 156 140 136 190 128 C240 120 280 140 320 134 C360 128 390 140 ${R} 150 V${H} H${L}Z" fill="url(#gRange)"/>
+    <path d="M${L} 198 C30 182 80 178 130 186 C190 194 250 176 310 180 C350 183 380 190 ${R} 186 V${H} H${L}Z" fill="var(--gh2)"/>
+    <path d="M14 ${G - 12} q24 -28 52 -26 q22 2 40 26Z M316 ${G - 18} q16 -16 34 -14 q16 2 26 14Z" fill="var(--gmull)"/>
+    ${poppet(48, G - 37, 1)}${poppet(338, G - 29, .72)}
+    <g fill="var(--gbrick2)">${shops}</g><g fill="var(--gtrim)">${trims}</g>
+    ${hotel}
+    <g fill="var(--gwin)" class="gwin">${wins}</g><g fill="var(--gtrim2)">${posts}</g>
+    ${station}
+    ${cott}
     ${gums}
-    <defs><linearGradient id="gGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--gground)"/><stop offset="1" style="stop-color:var(--earth,#B99D6C)"/></linearGradient></defs>
-    <rect x="${-DX - 10}" y="214" width="${W + 20}" height="26" fill="url(#gGr)"/>
-    <rect x="${-DX - 10}" y="214" width="${W + 20}" height="1.2" fill="var(--ggold)" opacity=".55"/>
+    ${lamps}
+    <rect x="${L}" y="${G}" width="${W + 24}" height="${H - G}" fill="url(#gGr)"/>
+    <rect x="${L}" y="${G}" width="${W + 24}" height="${H - G}" fill="url(#gWet)" class="gwet"/>
+    <rect x="${L}" y="${G}" width="${W + 24}" height="1" fill="var(--ggold)" opacity=".6"/>
   </svg>`;
+  const m = $('gmotes'); if (m && !m.children.length){ let h2 = ''; for (let i = 0; i < 22; i++) h2 += `<i style="left:${(r() * 100).toFixed(1)}%;top:${(20 + r() * 60).toFixed(1)}%;animation-delay:${(-r() * 18).toFixed(1)}s;animation-duration:${(12 + r() * 10).toFixed(1)}s;--s:${(1 + r() * 1.6).toFixed(1)}px"></i>`; m.innerHTML = h2; }
 }
 buildGold();
 // K-Street theme: a lively street with pastel shopfronts and neon signs, a busking dance crew on a little stage,
@@ -3102,19 +3179,22 @@ function updateSky(){
   }
   if (theme === 'gold'){
     // soft golden light when it's fine, cool slate when it rains, misty and muted in fog or heavy cloud
-    const set = (k2, v) => r.setProperty(k2, v), wet = (k === 'rain' || k === 'storm') ? 1 : 0, mist = k === 'fog' ? 1 : (k === 'cloudy' ? .55 : 0);   // fog/overcast go misty but stay dark enough for white text
+    const set = (k2, v) => r.setProperty(k2, v), wet = (k === 'rain' || k === 'storm') ? 1 : 0, mist = k === 'fog' ? 1 : (k === 'cloudy' ? .55 : 0);
     const tone = c => mix(mix(c, '#4A5462', wet * .55), '#7E807A', mist * .5);
     if (wet || mist){ r.setProperty('--g1', tone(cols[0])); r.setProperty('--g2', tone(cols[1])); r.setProperty('--g3', tone(cols[2])); }
-    const dark = Math.max(night * .85, twilight * .35);
-    set('--gh1', mix(tone(mix(cols[2], '#9A8C6E', .55)), '#14151C', night * .85));
-    set('--gh2', mix(tone('#6E6A48'), '#101116', night * .88));
-    set('--gbrick', mix(tone('#8E4E34'), '#1C1714', dark)); set('--gbrick2', mix(tone('#7A4630'), '#181412', dark));
-    set('--gtrim', mix(tone('#D8C49A'), '#3A3530', dark)); set('--gface', mix('#F3EAD6', '#E8C87A', night));
-    set('--gframe', mix(tone('#3A3328'), '#0C0D10', night * .7)); set('--gtree', mix(tone('#3C3F2C'), '#0B0C0F', night * .85));
-    set('--gground', mix(tone('#5A4C34'), '#0E0E10', night * .85)); set('--ggold', '#E0B54C');
-    set('--gwin', mix('#2A2420', '#FFC764', Math.min(1, night * 1.2 + twilight * .3)));
-    set('--earth', mix(tone('#B99D6C'), '#15161C', night * .85)); set('--earth2', mix(tone('#6E5A3C'), '#0C0D11', night * .9));
+    const dark = Math.max(night * .85, twilight * .3), gild = (1 - night) * (1 - Math.max(wet, mist)) * (.35 + twilight * .65);   // warm light on the bricks at golden hour
+    set('--gh0', mix(tone(mix(cols[1], '#8C9AA8', .45)), '#151822', night * .85)); set('--gh1', mix(tone(mix(cols[2], '#9A8C6E', .55)), '#14151C', night * .85));
+    set('--gh2', mix(tone('#77704C'), '#101116', night * .88)); set('--gmull', mix(tone('#D9C48E'), '#2A2720', night * .8));
+    set('--gbrick', mix(mix(tone('#8C4C32'), '#B8683C', gild * .45), '#1C1714', dark)); set('--gbrick2', mix(mix(tone('#7A4530'), '#A65E36', gild * .45), '#181412', dark));
+    set('--gtrim', mix(mix(tone('#DCCAA0'), '#F4DDA6', gild * .5), '#3A3530', dark)); set('--gtrim2', mix(tone('#2E2A24'), '#0C0D10', night * .6));
+    set('--groof', mix(tone('#4E5458'), '#121318', dark)); set('--gface', mix('#F6EEDB', '#F2CF78', night));
+    set('--gframe', mix(tone('#3A3328'), '#0C0D10', night * .7)); set('--gtree', mix(tone('#45492F'), '#0B0C0F', night * .85)); set('--gbark', mix(tone('#BFB3A0'), '#24232A', night * .8));
+    set('--gground', mix(tone('#4E4230'), '#0E0E10', night * .85)); set('--ggold', '#E0B54C');
+    set('--gwin', mix(mix('#3A302A', '#4A4038', gild), '#FFC764', Math.min(1, night * 1.2 + twilight * .3))); set('--glamp', night > .35 ? '#FFD27A' : mix('#2E2A24', '#6A5A40', twilight));
+    set('--earth', mix(tone('#B99D6C'), '#15161C', night * .85)); set('--earth2', mix(tone('#6E5A3C'), '#0C0D11', night * .9)); set('--bird', mix('#2E2A24', '#C8B89A', night * .6));
     document.body.classList.toggle('gold-night', night > .45);
+    document.body.classList.toggle('gold-sunny', !wet && !mist && night < .4 && cloud < .5);
+    document.body.classList.toggle('gold-wet', !!wet); document.body.classList.toggle('gold-mist', mist >= .5);
   }
   if (theme === 'pro'){
     // horizon glow under the sun at dawn and dusk, and a faint silver one under a low moon
@@ -5049,7 +5129,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.35', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.36', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
