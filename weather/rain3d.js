@@ -685,7 +685,7 @@
       setFocus(l); setMode('orbit'); return true;
     }
     function arrive(ang){ orb.follow = true; orb.R = 14; orb.Y = 70; orb.tR = 30; orb.tY = 14; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
-    st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   // a pink ball with the distance written in it (the pin's head while travelling)
@@ -701,7 +701,7 @@
   const kmBetween = (a, b) => { const r = Math.PI / 180; return 2 * 6371 * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2)); };
   // ---- flying across the country to a place on another radar: a big map view, banking toward the town, while the new radar loads ----
   const mX = lon => (lon + 180) / 360, mY = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
-  async function travel(from, to, bomP){
+  async function travel(from, to, bomP, pose){
     const page = document.getElementById('r3Page'), view = document.getElementById('r3View');
     if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const ov = document.createElement('div'); ov.className = 'r3-fly'; view.after(ov); page.classList.add('flying');
@@ -751,10 +751,15 @@
     const trailG = new THREE.BufferGeometry(), tp = new Float32Array(800 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
     scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .85 })));
     // flight plan: start a little above where you are, rise on long trips, glide down onto the town
-    const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(5, Math.min(140, om * RE * .85)), h0 = 1.4;   // long trips climb high enough to see the curve of the Earth
+    const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(2.5, Math.min(22, om * RE * .28)), h0 = 1.4;   // climbs enough to see the Earth curve, not up into space
     const north = n => new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
     let F = north(a), hold = 1.2, t = 0, ready = null, out = 0, raf = 0, last = performance.now(), n = 0, roll = 0, dive = null; const look = new THREE.Vector3(), up = new THREE.Vector3();
     bomP.then(r => { ready = r || 'fail'; }, () => { ready = 'fail'; });
+    // begin from exactly where the rain-map camera is, so the switch to the globe is invisible
+    let blend = null;
+    if (pose){ const nA = a, E = new THREE.Vector3(0, 1, 0).cross(nA).normalize(), No = nA.clone().cross(E).normalize(), cu = pose.cellKm / KU;
+      const g = v => As.clone().addScaledVector(E, v[0] * cu).addScaledVector(No, -v[2] * cu).addScaledVector(nA, v[1] * cu);
+      blend = { p: g(pose.p), l: g(pose.l), u: nA.clone(), t: 0 }; cam.position.copy(blend.p); cam.up.copy(nA); cam.lookAt(blend.l); }
     requestAnimationFrame(() => { ov.style.opacity = 1; });
     travel.lastAng = await new Promise(done => {
       const step = now => {
@@ -776,7 +781,10 @@
         const turn = Math.atan2(Fp.clone().cross(Fn).dot(nrm), Fp.dot(Fn)); roll += (Math.max(-.45, Math.min(.45, -turn / Math.max(dt, .001) * .35)) - roll) * Math.min(1, dt * 3); F = Fn;
         const back = 2.5 + h * 1.1, rise = 1.2 + h * .55;
         cam.position.copy(pos).addScaledVector(F, -back).addScaledVector(nrm, rise);
-        look.copy(pos).addScaledVector(F, 3 + h * .4).addScaledVector(nrm, -h * .55); cam.up.copy(nrm); cam.lookAt(look); cam.rotateZ(roll);
+        look.copy(pos).addScaledVector(F, 3 + h * .4).addScaledVector(nrm, -h * .55); cam.up.copy(nrm);
+        if (blend && blend.t < 2.4){ blend.t += dt; const k = Math.min(1, blend.t / 2.4), q = k * k * (3 - 2 * k);
+          cam.position.lerpVectors(blend.p, cam.position, q); look.lerpVectors(blend.l, look, q); cam.up.lerpVectors(blend.u, nrm, q).normalize(); cam.lookAt(look); cam.rotateZ(roll * q); }
+        else { cam.lookAt(look); cam.rotateZ(roll); }
         ren.render(scene, cam);
         if (u >= 1 && ready){
           if (ready === 'fail'){ if (!out){ out = 1; done(null); } return; }
@@ -793,8 +801,10 @@
   async function flyTo(to, bomP){
     if (!st) return false; const from = st.where();
     // the flight waits until the new rain map is fully built, then dives into its opening view
-    const builtP = bomP.then(async b => { if (!b) return null; await open(b, { lat: to.lat, lon: to.lon, name: to.name }); return st ? b : null; }).catch(() => null);
-    const f = await travel({ ...from, name: from.name || null }, to, builtP);
+    const pose = st.pose();
+    // the old view stays on screen until the globe has fully faded in over it, then the new map builds underneath
+    const builtP = bomP.then(async b => { if (!b) return null; await new Promise(r => setTimeout(r, 1000)); await open(b, { lat: to.lat, lon: to.lon, name: to.name }); return st ? b : null; }).catch(() => null);
+    const f = await travel({ ...from, name: from.name || null }, to, builtP, pose);
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
   }

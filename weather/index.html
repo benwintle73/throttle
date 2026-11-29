@@ -1278,7 +1278,7 @@
   .r3-find h6{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;opacity:.5;margin:12px 6px 4px;font-weight:700}
   .r3-find .r3-row{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:inherit;padding:10px 8px;border-radius:12px}.r3-find .r3-row:active{background:rgba(255,255,255,.1)}
   .r3-find .r3-row b{font-size:15px;font-weight:600}.r3-find .r3-row small{display:block;font-size:12px;opacity:.6}
-  .r3-fly{position:absolute;inset:0;opacity:0;transition:opacity .8s}.r3-fly canvas{display:block;width:100%;height:100%}
+  .r3-fly{position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out}.r3-fly canvas{display:block;width:100%;height:100%}
   .r3.flying .r3-msg,.r3.flying .r3-bot{display:none!important}
   .r3-dist{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 84px);display:flex;gap:10px;align-items:baseline;background:rgba(14,20,34,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:9px 16px;border-radius:999px;white-space:nowrap}.r3-dist b{font-size:16px}.r3-dist span{font-size:15px;color:#FFB36B;font-variant-numeric:tabular-nums}
   .r3tl{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px}.r3tl i{display:block;width:110px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}.r3tl i b{display:block!important;height:100%;width:0;background:#8FCBFF;font-size:0}
@@ -4877,7 +4877,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.12', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.13', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
