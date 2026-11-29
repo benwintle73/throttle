@@ -228,15 +228,32 @@
     else towns(bom.bounds, bom.id, bom.km).then(pl => { if (pl.length) data.places = pl; if (st) st.addPlaces(pl); });
   }
 
+  // best match of picture B against picture A, in cells: how far the rain moved between them
+  function matchShift(A, B){ let best = -1, bx = 0, by = 0;
+    for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++){ let sum = 0;
+      for (let y = 8; y < G - 8; y += 2) for (let x = 8; x < G - 8; x += 2){ const a = A[y * G + x]; if (a) sum += a * B[(y + dy) * G + x + dx]; }
+      if (sum > best){ best = sum; bx = dx; by = dy; } }
+    return [bx, by]; }
+  const MMH = [0, .2, .5, 1.5, 2.5, 4, 6, 10, 15, 20, 35, 50, 80, 120, 200, 360];   // BoM rain levels in mm/h
   function build(bom, here, frames, grids, groundCanvas, elev, outerCanvas){
+    // ---- forecast: carry the latest rain on along its recent track for about the next hour, easing off as it goes
+    grids = grids.slice(); frames = frames.slice();
+    const nowIdx = frames.length - 1; let mx = 0, my = 0, nm = 0;
+    for (let k = Math.max(0, nowIdx - 3); k < nowIdx; k++){ const [a, b] = matchShift(grids[k], grids[k + 1]); mx += a; my += b; nm++; }
+    if (nm){ mx /= nm; my /= nm; }
+    const dtF = nowIdx ? Math.max(120, (frames[nowIdx].t - frames[0].t) / nowIdx) : 300, nF = Math.max(4, Math.min(12, Math.round(3600 / dtF)));
+    { const L = grids[nowIdx]; for (let j = 1; j <= nF; j++){ const sx = Math.round(mx * j), sy = Math.round(my * j), g = new Uint8Array(G * G), dec = Math.floor(j / 4);
+        for (let y = 0; y < G; y++){ const yy = y - sy; if (yy < 0 || yy >= G) continue; for (let x = 0; x < G; x++){ const xx = x - sx; if (xx < 0 || xx >= G) continue; const v = L[yy * G + xx]; if (v > dec) g[y * G + x] = v - dec; } }
+        grids.push(g); frames.push({ t: frames[nowIdx].t + j * dtF, future: true }); } }
+    const cellKm = 2 * bom.km / G, motion = { mx, my, dtF, kmh: Math.hypot(mx, my) * cellKm / (dtF / 3600) };
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H); host.appendChild(renderer.domElement);
     const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#46597A', 60, 170);
-    { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
-      gr.addColorStop(0, '#0A1428'); gr.addColorStop(.55, '#23314E'); gr.addColorStop(1, '#46597A'); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
-      const sky = new THREE.CanvasTexture(c); sky.colorSpace = THREE.SRGBColorSpace; scene.background = sky; }
+    const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace; scene.background = skyT;
+    const paintSky = (top, mid, hor) => { const x = skyC.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(1, hor); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); skyT.needsUpdate = true; };
+    paintSky('#0A1428', '#23314E', '#46597A');
     const cam = new THREE.PerspectiveCamera(60, W / H, .03, 400);
     const half = G / 2, km = 2 * bom.km / G;     // scene units are grid cells; km per cell (BoM's size is the radius, so the picture is twice that across)
 
@@ -252,7 +269,7 @@
     const gg = new THREE.PlaneGeometry(G, G, G - 1, G - 1), gp = gg.attributes.position;
     for (let i = 0; i < gp.count; i++) gp.setZ(i, hAtCell(i % G, Math.floor(i / G)));
     gg.computeVertexNormals();
-    scene.add(new THREE.AmbientLight(0xffffff, 1.6)); const sunL = new THREE.DirectionalLight(0xffffff, 1.8); sunL.position.set(-40, 60, -20); scene.add(sunL);
+    const ambL = new THREE.AmbientLight(0xffffff, 1.6); scene.add(ambL); const sunL = new THREE.DirectionalLight(0xffffff, 1.8); sunL.position.set(-40, 60, -20); scene.add(sunL);
     const am = document.createElement('canvas'); am.width = am.height = 512; { const ax = am.getContext('2d'), gr = ax.createRadialGradient(256, 256, 250, 256, 256, 256); gr.addColorStop(0, '#fff'); gr.addColorStop(1, '#000'); ax.fillStyle = gr; ax.fillRect(0, 0, 512, 512); }
     const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: gt, alphaMap: new THREE.CanvasTexture(am), alphaTest: .5 }));   // square corners cut away: only the round radar area stands up
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
@@ -375,15 +392,10 @@
     // the way the storm was moving (estimated by matching one picture to the next) and blended, so it moves smoothly
     const texs = grids.map(g => { const d = new Uint8Array(G * G); for (let i = 0; i < G * G; i++) d[i] = Math.min(255, g[i] * 17);
       const t = new THREE.DataTexture(d, G, G, THREE.RedFormat, THREE.UnsignedByteType); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; });
-    const shifts = grids.map((A, k) => {   // best match of picture k+1 against k, in cells
+    const shifts = grids.map((A, k) => {   // best match of picture k+1 against k, in cells (forecast steps are known)
       const B = grids[k + 1]; if (!B) return [0, 0];
-      let best = -1, bx = 0, by = 0;
-      for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++){
-        let sum = 0;
-        for (let y = 8; y < G - 8; y += 2) for (let x = 8; x < G - 8; x += 2){ const a = A[y * G + x]; if (a) sum += a * B[(y + dy) * G + x + dx]; }
-        if (sum > best){ best = sum; bx = dx; by = dy; }
-      }
-      return [bx, by];
+      if (k >= nowIdx){ const j = k - nowIdx; return [Math.round(mx * (j + 1)) - Math.round(mx * j), Math.round(my * (j + 1)) - Math.round(my * j)]; }
+      return matchShift(A, B);
     });
     // where rain can appear at any moment: every rainy cell, widened by how far storms move
     const reach = 2 + Math.max(...shifts.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
@@ -404,18 +416,18 @@
     const cN = zone.length * 2, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN);
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
     const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1));
-    const visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };   // clouds and rain fade in and out gently around flights
+    const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };   // clouds and rain fade in and out gently around flights
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { vis: visU,  ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      uniforms: { vis: visU, lit: litU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
       vertexShader: FIELD + `attribute float rnd; uniform float scale; uniform vec3 flP; uniform float flA; varying float vI; varying float vD; varying float vR; varying float vF;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd; vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
           vec3 dd = position - flP; vF = flA * exp(-dot(dd.xz, dd.xz) / 40.0);
           gl_PointSize = I < .03 ? 0.0 : min(900.0, (2.2 + I * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
-      fragmentShader: `uniform float vis; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF;
+      fragmentShader: `uniform float vis; uniform float lit; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF;
         void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
           float a = texture2D(puff, uv).a * smoothstep(.03, .18, vI); if (a < .01) discard;
-          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)) * (.85 + .15 * (1.0 - gl_PointCoord.y)); col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
+          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)) * (.85 + .15 * (1.0 - gl_PointCoord.y)); col *= .3 + .7 * lit; col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
           float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0); gl_FragColor = vec4(mix(col, fogC, f), a * 1.25 * (1.0 - f) * vis); }` });
     const clouds = new THREE.Points(cGeo, cloudMat); clouds.frustumCulled = false; clouds.renderOrder = 2; scene.add(clouds);
 
@@ -427,13 +439,13 @@
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { ...fieldU, vis: visU, t: { value: 0 }, top: { value: TOP }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
-      vertexShader: FIELD + `attribute vec3 seed; uniform float t; uniform float top; varying float vV; varying float vI; varying float vD;
+      uniforms: { ...fieldU, vis: visU, lit: litU, wind: windU, t: { value: 0 }, top: { value: TOP }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      vertexShader: FIELD + `attribute vec3 seed; uniform float t; uniform float top; uniform vec2 wind; varying float vV; varying float vI; varying float vD;
         void main(){ float I = rainAt(position.xz); vI = I; vV = step(seed.z, I * 1.7 - .04);
-          float sp = 10.0 + seed.z * 6.0; float y = top - mod(seed.x * top + t * sp, top); vec3 p = vec3(position.x, y + seed.y * (.35 + I * .45), position.z);
+          float sp = 10.0 + seed.z * 6.0; float y = top - mod(seed.x * top + t * sp, top); vec3 p = vec3(position.x, y + seed.y * (.35 + I * .45), position.z); p.xz += wind * (top - p.y);
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z; }`,
-      fragmentShader: `uniform float vis; varying float vV; varying float vI; varying float vD; uniform vec3 fogC; uniform float fogN; uniform float fogF;
-        void main(){ if (vV < .5) discard; vec3 c = mix(vec3(.78,.86,1.0), vec3(.45,.62,1.0), vI); float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0);
+      fragmentShader: `uniform float vis; uniform float lit; varying float vV; varying float vI; varying float vD; uniform vec3 fogC; uniform float fogN; uniform float fogF;
+        void main(){ if (vV < .5) discard; vec3 c = mix(vec3(.78,.86,1.0), vec3(.45,.62,1.0), vI) * (.45 + .55 * lit); float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0);
           gl_FragColor = vec4(mix(c, fogC, f), .7 * (1.0 - f) * smoothstep(.04, .6, vD) * vis); }` });
     const rain = new THREE.LineSegments(geo, mat); rain.frustumCulled = false; scene.add(rain);
     // share the field uniforms between clouds and rain
@@ -447,7 +459,7 @@
       if (flT >= 0){ flT += dt; const t2 = flT; U.flA.value = t2 < .08 ? 1 : t2 < .16 ? .25 : t2 < .26 ? .9 : Math.max(0, .9 - (t2 - .26) * 5); if (t2 > .5){ flT = -1; U.flA.value = 0; } return; }
       flNext -= dt; if (flNext > 0 || !list || !list.length) return;
       const i = list[Math.floor(Math.random() * list.length)]; flPos.set(i % G - half + Math.random(), TOP + 1, Math.floor(i / G) - half + Math.random());
-      U.flP.value.copy(flPos); flT = 0; flNext = .8 + Math.random() * (list.length > 40 ? 2 : 5);
+      U.flP.value.copy(flPos); flT = 0; thunder(flPos); flNext = .8 + Math.random() * (list.length > 40 ? 2 : 5);
     }
     const cents = grids.map(g => { let x = 0, z = 0, w = 0; g.forEach((l, i) => { if (l){ const q2 = l * l; x += (i % G - half + .5) * q2; z += (Math.floor(i / G) - half + .5) * q2; w += q2; } }); return w ? new THREE.Vector3(x / w, 0, z / w) : null; });
     const centAt = ft => { const k = Math.floor(ft), f = ft - k, a = cents[k], b = cents[Math.min(k + 1, cents.length - 1)] || a; return a && b ? a.clone().lerp(b, f) : (a || b); };
@@ -459,8 +471,10 @@
       const tt = new Date((frames[k].t + (frames[k2].t - frames[k].t) * f) * 1000), ago = Math.round((Date.now() - tt) / 60000);
       const label = `${tt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
       if (!lastLabel){ const tf = t => new Date(t * 1000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
-        document.getElementById('r3Time').innerHTML = `<span class="r3tl"><span>${tf(frames[0].t)}</span><i><b id="r3TlBar"></b></i><span>${tf(frames[frames.length - 1].t)}</span></span>`; lastLabel = label; }
-      const bar = document.getElementById('r3TlBar'); if (bar) bar.style.width = (ft / Math.max(1, frames.length - 1) * 100).toFixed(1) + '%';
+        const np = (nowIdx / (frames.length - 1) * 100).toFixed(1);
+        document.getElementById('r3Time').innerHTML = `<span class="r3tl"><span>${tf(frames[0].t)}</span><i><b id="r3TlBar"></b><u style="left:${np}%"></u><s style="left:${np}%"></s></i><span>${tf(frames[frames.length - 1].t)}</span><em id="r3TlTag"></em></span>`; lastLabel = label; }
+      const bar = document.getElementById('r3TlBar'); if (bar){ bar.style.width = (ft / Math.max(1, frames.length - 1) * 100).toFixed(1) + '%'; bar.classList.toggle('fc', ft > nowIdx + .02); }
+      const tag = document.getElementById('r3TlTag'); if (tag){ const tx = ft > nowIdx + .02 ? 'Forecast' : ft > nowIdx - .3 ? 'Now' : 'Past'; if (tag.textContent !== tx){ tag.textContent = tx; tag.className = tx.toLowerCase(); } }
       document.getElementById('r3Slider').value = ft;
     }
 
@@ -479,7 +493,7 @@
     // choosing a place flies there: an eased glide that rises a little on long trips, so the ground has time to load on the way
     let flight = null;
     let pinBall = null; const flight0 = { lat: 0, lon: 0 };
-    function setFocus(o){ sv.on = false; flight0.lat = fc.lat; flight0.lon = fc.lon; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
+    function setFocus(o){ setTimeout(() => { try { updateEta(); } catch {} }, 0); sv.on = false; flight0.lat = fc.lat; flight0.lon = fc.lon; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
       fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null;
       labels.forEach(l => { const was = l.home; l.home = o.name ? l.name === o.name : l.home0; if (was !== l.home && l.sp.material.map) drawLabel(l); });
       const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
@@ -569,7 +583,7 @@
       if (Math.hypot(nx - fc.x, nz - fc.z) < 1.2){ sv.x = nx; sv.z = nz; } }
     function setMode(m){
       if (m === 'stand') sv.on = false;
-      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to spin · flick to set the speed · tap a town name to fly there';
+      const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to spin · tap a town to fly there · tap a storm to track it';
       if (m === 'map' && mode !== 'map') toMap();
       if (m === 'orbit' && mode !== 'orbit') orbFromCam();
       mode = m; mT = 0;
@@ -583,7 +597,7 @@
     function tapAt(x, y){
       const r = el.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
       const vis = labels.filter(l => l.sp.visible && l.sp.material.opacity > .3).map(l => l.sp);
-      const hit = ray.intersectObjects(vis)[0]; if (!hit) return false;
+      const hit = ray.intersectObjects(vis)[0]; if (!hit){ const gh = ray.intersectObject(ground)[0]; return gh ? stormAt(gh.point) : false; }
       const l = labels.find(q => q.sp === hit.object); setFocus(l);
       const note = document.getElementById('r3Note'); note.textContent = `Centred on ${l.name}`; note.style.display = ''; clearTimeout(tapAt.t); tapAt.t = setTimeout(() => { note.style.display = 'none'; }, 2200);
       return true;
@@ -665,7 +679,7 @@
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      tickFlight(dt); tickAlt(dt);
+      tickFlight(dt); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
@@ -678,7 +692,7 @@
         if (orb.R < 1.6 && performance.now() - lastMove > 800) loadCloseUpAt(orb.x, orb.z); const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
-      if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt * (frames.length - 1) / 15); show(ft); }
+      if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt * Math.max(1, nowIdx) / 15); show(ft); }
       tickLabels(dt); tickLightning(dt);
       glows.forEach(g => { const d2 = Math.hypot(cam.position.x - g.position.x, cam.position.z - g.position.z) + (cam.position.y - g.position.y) * 2; g.material.opacity = g.userData.op * Math.max(0, Math.min(1, (d2 - 1.5) / 4)); });
       { const dh = Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z), op = Math.max(0, Math.min(1, (dh - 1) / 3)); pin.material.opacity = .7 * op; pin.visible = dot.visible = op > .02; }
@@ -704,6 +718,151 @@
     }
     function fadeSky(to, secs, wait = 0){ visGo.to = to; visGo.rate = 1 / Math.max(.1, secs); visGo.wait = wait; }
     function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 24; orb.Y = 22; orb.spin = 0; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
+
+    // ===== extras: sun and sky, wind, rain arrival, storm tracking, thunder, clip recording =====
+    const chipBox = document.getElementById('r3Chips');
+    const setChip = (k, html) => { if (!chipBox) return; let c = chipBox.querySelector(`[data-k="${k}"]`); if (!html){ if (c) c.remove(); return; } if (!c){ c = document.createElement('span'); c.dataset.k = k; chipBox.appendChild(c); } c.innerHTML = html; };
+    if (chipBox) chipBox.innerHTML = '';
+    // -- the sun where it really is right now, and the sky, light and cloud colours to match (dawn, day, dusk, night)
+    const sunDir = (lat, lon, ms) => { const r = Math.PI / 180, n = ms / 86400000 + 2440587.5 - 2451545, L = (280.46 + .9856474 * n) % 360, g = ((357.528 + .9856003 * n) % 360) * r,
+        lam = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * r, eps = (23.439 - 4e-7 * n) * r, ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dec = Math.asin(Math.sin(eps) * Math.sin(lam)),
+        H = ((280.46061837 + 360.98564736629 * n + lon) % 360) * r - ra, la = lat * r, el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)),
+        az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+      return { el, az, v: new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) }; };
+    const C = h => new THREE.Color(h), mixC = (a, b, t) => a.clone().lerp(b, Math.max(0, Math.min(1, t)));
+    const SK = { night: [C('#04070F'), C('#0B1426'), C('#18233A')], dawn: [C('#1C2B4C'), C('#6A5C82'), C('#E8A070')], day: [C('#3C6CAE'), C('#78A2D4'), C('#B7CFE6')] };
+    const starG = new THREE.BufferGeometry(), sp3 = []; for (let i = 0; i < 1200; i++){ const v = new THREE.Vector3().randomDirection(); if (v.y < .05) v.y = -v.y + .05; v.normalize().multiplyScalar(380); sp3.push(v.x, v.y, v.z); }
+    starG.setAttribute('position', new THREE.Float32BufferAttribute(sp3, 3));
+    const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(stars);
+    // -- the sun and moon in their real places; the moon drawn at its real phase, its lit edge always facing the sun as you orbit
+    const moonDir = (lat, lon, ms) => { const r = Math.PI / 180, d = ms / 86400000 + 2440587.5 - 2451545, L = 218.316 + 13.176396 * d, M = (134.963 + 13.064993 * d) * r, F = (93.272 + 13.229350 * d) * r;
+      const lam = (L + 6.289 * Math.sin(M)) * r, bet = 5.128 * Math.sin(F) * r, eps = 23.439 * r;
+      const ra = Math.atan2(Math.sin(lam) * Math.cos(eps) - Math.tan(bet) * Math.sin(eps), Math.cos(lam)), dec = Math.asin(Math.sin(bet) * Math.cos(eps) + Math.cos(bet) * Math.sin(eps) * Math.sin(lam));
+      const H = ((280.46061837 + 360.98564736629 * d + lon) % 360) * r - ra, la = lat * r, el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)),
+        az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+      return { el, v: new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) }; };
+    const orbSprite = (c2, size) => { const t3 = new THREE.CanvasTexture(c2); t3.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, transparent: true, fog: false, depthWrite: false })); sp.scale.set(size, size, 1); sp.renderOrder = -1; scene.add(sp); return sp; };
+    const sunC = document.createElement('canvas'); sunC.width = sunC.height = 128; { const x = sunC.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,252,235,1)'); gr.addColorStop(.16, 'rgba(255,244,200,1)'); gr.addColorStop(.22, 'rgba(255,220,150,.55)'); gr.addColorStop(1, 'rgba(255,200,120,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); }
+    const sunS = orbSprite(sunC, 60);
+    const moonC = document.createElement('canvas'); moonC.width = moonC.height = 128; const moonS = orbSprite(moonC, 16); let moonK = -1;
+    function paintMoon(k){   // k = how much is lit, 0 new .. 1 full; the lit side is drawn on the right and turned toward the sun
+      const x = moonC.getContext('2d'), c = 64, r = 46; x.clearRect(0, 0, 128, 128);
+      const glow = x.createRadialGradient(c, c, r * .9, c, c, 64); glow.addColorStop(0, `rgba(220,230,255,${.25 * k})`); glow.addColorStop(1, 'rgba(220,230,255,0)'); x.fillStyle = glow; x.fillRect(0, 0, 128, 128);
+      x.fillStyle = 'rgba(70,80,105,.55)'; x.beginPath(); x.arc(c, c, r, 0, 7); x.fill();   // the dark part, faintly lit by the Earth
+      x.save(); x.beginPath(); x.arc(c, c, r, -Math.PI / 2, Math.PI / 2); const rx = Math.abs(r * (1 - 2 * k));
+      if (k < .5) x.ellipse(c, c, Math.max(.01, rx), r, 0, Math.PI / 2, -Math.PI / 2, true); else x.ellipse(c, c, Math.max(.01, rx), r, 0, Math.PI / 2, Math.PI * 1.5, false);
+      x.closePath(); x.clip(); const lg = x.createRadialGradient(c - 8, c - 10, 4, c, c, r); lg.addColorStop(0, '#FBFBF4'); lg.addColorStop(1, '#D9DACF'); x.fillStyle = lg; x.fillRect(0, 0, 128, 128);
+      x.fillStyle = 'rgba(150,152,140,.35)'; [[50, 50, 9], [74, 44, 6], [68, 72, 11], [44, 78, 6], [82, 66, 5]].forEach(([a, b, rr]) => { x.beginPath(); x.arc(a, b, rr, 0, 7); x.fill(); }); x.restore();
+      moonS.material.map.needsUpdate = true; }
+    let sunV = new THREE.Vector3(0, 1, 0), moonV = new THREE.Vector3(0, -1, 0);
+    function placeOrbs(){
+      // shown in their true compass direction, with height in the sky squeezed down so they sit in view as you circle
+      const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
+      sunS.position.copy(cam.position).addScaledVector(low(sunV), 340); moonS.position.copy(cam.position).addScaledVector(low(moonV), 330);
+      sunS.visible = sunV.y > -.04; moonS.visible = moonV.y > -.04;
+      const inv = cam.matrixWorldInverse, sc = sunV.clone().transformDirection(inv), mc = moonV.clone().transformDirection(inv), t4 = sc.sub(mc.clone().multiplyScalar(sc.dot(mc)));
+      moonS.material.rotation = Math.atan2(t4.y, t4.x);
+    }
+    let skyT2 = 99;
+    function tickSky(dt){ if ((skyT2 += dt) < 30) return; skyT2 = 0;
+      const md = moonDir(here.lat, here.lon, Date.now()); moonV = md.v; const sd0 = sunDir(here.lat, here.lon, Date.now()); sunV = sd0.v;
+      const k = (1 - Math.cos(sunV.angleTo(moonV))) / 2; if (Math.abs(k - moonK) > .01){ moonK = k; paintMoon(k); }
+      moonS.material.opacity = .55 + .45 * (1 - Math.max(0, Math.min(1, (Math.sin(sd0.el) + .1) / .35)));
+      const sd = sd0, e = Math.sin(sd.el), day = Math.max(0, Math.min(1, (e + .1) / .35)), tw = Math.exp(-(((sd.el * 180 / Math.PI) / 7) ** 2));
+      const col = i => mixC(mixC(SK.night[i], SK.day[i], day), SK.dawn[i], tw * .75);
+      const top = col(0), mid = col(1), hor = col(2); paintSky('#' + top.getHexString(), '#' + mid.getHexString(), '#' + hor.getHexString());
+      const fogc = mixC(hor, mid, .35); scene.fog.color.copy(fogc); cloudMat.uniforms.fogC.value.copy(fogc); mat.uniforms.fogC.value.copy(fogc);
+      sunL.position.copy(sd.v.clone().multiplyScalar(100).setY(Math.max(8, sd.v.y * 100))); sunL.intensity = .15 + 1.65 * day; sunL.color.copy(mixC(C('#ffffff'), C('#FFB27A'), tw));
+      ambL.intensity = .38 + 1.2 * day; ambL.color.copy(mixC(C('#6E80B8'), C('#ffffff'), day)); litU.value = .25 + .75 * Math.max(day, tw * .6);
+      stars.material.opacity = Math.max(0, .85 - day * 1.6); far.material.color.copy(mixC(C('#0A1220'), C('#2A3850'), day));
+    }
+    // -- wind: real wind for this place slants the rain and drifts faint streaks across the ground
+    const WN = 360, wPos = new Float32Array(WN * 6), wP = Array.from({ length: WN }, () => ({ x: (Math.random() - .5) * 60, z: (Math.random() - .5) * 60, y: .8 + Math.random() * 3.5, life: Math.random() * 4 }));
+    const wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
+    const wLines = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ color: 0xE6F0FF, transparent: true, opacity: 0, depthWrite: false })); wLines.frustumCulled = false; scene.add(wLines);
+    const wv = new THREE.Vector2(); let wKmh = 0;
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh`).then(r => r.json()).then(j => {
+      const c = j.current; if (!c) return; wKmh = c.wind_speed_10m; const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
+      windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
+      const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
+      setChip('wind', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>${Math.round(wKmh)} km/h ${pts}${c.wind_gusts_10m > wKmh + 10 ? ` · gusts ${Math.round(c.wind_gusts_10m)}` : ''}`);
+    }).catch(() => {});
+    function tickWind(dt){
+      if (!wKmh) return; const sp = .6 + wKmh / 12, cx2 = orb.follow ? fc.x : orb.x, cz2 = orb.follow ? fc.z : orb.z, R2 = Math.max(12, Math.min(60, orb.R * 1.6));
+      wP.forEach((q, i) => { q.x += wv.x * sp * dt; q.z += wv.y * sp * dt; q.life -= dt;
+        if (q.life < 0 || Math.abs(q.x - cx2) > R2 || Math.abs(q.z - cz2) > R2){ q.x = cx2 + (Math.random() - .5) * 2 * R2; q.z = cz2 + (Math.random() - .5) * 2 * R2; q.life = 2 + Math.random() * 3; q.y = .5 + Math.random() * 3 + Math.max(0, hAt(Math.max(-half, Math.min(half, q.x)), Math.max(-half, Math.min(half, q.z)))); }
+        const L = Math.min(2.4, .4 + sp * .25); wPos.set([q.x, q.y, q.z, q.x - wv.x * L, q.y, q.z - wv.y * L], i * 6); });
+      wGeo.attributes.position.needsUpdate = true;
+    }
+    // -- when rain reaches (or leaves) the pinned town, from the forecast frames
+    function updateEta(){
+      const gx = Math.round(fc.x + half - .5), gy = Math.round(fc.z + half - .5), wet = k => { const g = grids[k]; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){ const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < G && y < G && g[y * G + x] >= 2) return true; } return false; };
+      const ago = (Date.now() / 1000 - frames[nowIdx].t) / 60, mins = k => Math.max(5, Math.round(((frames[k].t - frames[nowIdx].t) / 60 - ago) / 5) * 5), where = fc.name ? ` at ${fc.name}` : '';
+      let txt, cls;
+      if (wet(nowIdx)){ let k = nowIdx + 1; while (k < frames.length && wet(k)) k++; txt = k < frames.length ? `Clearing in ~${mins(k)} min${where}` : `Rain set in for the next hour${where}`; cls = 'wet'; }
+      else { let k = nowIdx + 1; while (k < frames.length && !wet(k)) k++; txt = k < frames.length ? `Rain in ~${mins(k)} min${where}` : `No rain expected in the next hour${where}`; cls = k < frames.length ? 'soon' : 'dry'; }
+      setChip('eta', `<i class="${cls}"></i>${esc(txt)}`);
+    }
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    // -- tap a storm: where it's heading, how fast, and when it reaches the towns in its path
+    const stormCard = document.getElementById('r3Storm'); let track = null;
+    const compass = d => ['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(((d % 360) + 360) % 360 / 45) % 8];
+    function clearStorm(){ if (track){ scene.remove(track); track.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); track = null; } if (stormCard) stormCard.hidden = true; }
+    if (stormCard) stormCard.onclick = e => { if (e.target.closest('[data-x]')) clearStorm(); };
+    function stormAt(p){
+      const k = Math.min(Math.round(ft), grids.length - 1), g = grids[k], gx = Math.round(p.x + half - .5), gy = Math.round(p.z + half - .5); let lv = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++){ const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < G && y < G) lv = Math.max(lv, g[y * G + x]); }
+      if (lv < 3 || !stormCard) return false;
+      clearStorm(); const m = new THREE.Vector2(motion.mx, motion.my), cells = m.length(), perMin = cells / (motion.dtF / 60), moving = motion.kmh >= 4;
+      const bearing = Math.atan2(motion.mx, -motion.my) * 180 / Math.PI, mh = cells ? m.clone().divideScalar(cells) : new THREE.Vector2();
+      const hits = moving ? labels.filter(l => !l.small).map(l => { const rx = l.x - p.x, rz = l.z - p.z, along = rx * mh.x + rz * mh.y, side = Math.abs(rx * mh.y - rz * mh.x); return { l, along, side }; })
+        .filter(o => o.along > 0 && o.side < 4 + o.along * .15).map(o => ({ name: o.l.name, min: o.along / perMin })).filter(o => frames[k].t * 1000 + o.min * 60000 > Date.now() - 5 * 60000 && o.min < 180).sort((a, b) => a.min - b.min).slice(0, 3) : [];
+      const clock = m2 => new Date(frames[k].t * 1000 + m2 * 60000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+      const strength = lv >= 11 ? 'Severe storm' : lv >= 9 ? 'Thunderstorm' : lv >= 6 ? 'Heavy rain' : 'Rain';
+      stormCard.innerHTML = `<button data-x aria-label="Close">×</button><b>${strength}</b><small>about ${MMH[lv]} mm/h at its heaviest</small>
+        <p>${moving ? `Moving ${compass(bearing)} at about ${Math.round(motion.kmh)} km/h` : 'Barely moving'}</p>
+        ${hits.length ? `<ul>${hits.map(h => `<li><span>${esc(h.name)}</span><span>~${clock(h.min)} <em>${h.min < 60 ? Math.max(5, Math.round(h.min / 5) * 5) + ' min' : (h.min / 60).toFixed(1) + ' h'}</em></span></li>`).join('')}</ul>` : `<p class="dim">${moving ? 'No towns in its path in the next 3 hours' : ''}</p>`}`;
+      stormCard.hidden = false;
+      if (moving){   // a dashed track on the ground for the next hour, with an arrow at the end
+        const grp = new THREE.Group(), pts = []; const len = Math.min(half, perMin * 60);
+        for (let i = 0; i <= 40; i++){ const x = p.x + mh.x * len * i / 40, z = p.z + mh.y * len * i / 40; pts.push(new THREE.Vector3(x, hAt(Math.max(-half, Math.min(half, x)), Math.max(-half, Math.min(half, z))) + .15, z)); }
+        const lg = new THREE.BufferGeometry().setFromPoints(pts), ln = new THREE.Line(lg, new THREE.LineDashedMaterial({ color: 0xFFB36B, dashSize: .8, gapSize: .5, depthTest: false, transparent: true })); ln.computeLineDistances(); ln.renderOrder = 6; grp.add(ln);
+        const end = pts[pts.length - 1], cone = new THREE.Mesh(new THREE.ConeGeometry(.5, 1.4, 12), new THREE.MeshBasicMaterial({ color: 0xFFB36B, depthTest: false })); cone.position.copy(end); cone.rotation.set(0, 0, 0);
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(mh.x, 0, mh.y)); cone.renderOrder = 6; grp.add(cone);
+        const ring2 = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.5, 32), new THREE.MeshBasicMaterial({ color: 0xFFB36B, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: .9 })); ring2.rotation.x = -Math.PI / 2; ring2.position.set(p.x, pts[0].y, p.z); ring2.renderOrder = 6; grp.add(ring2);
+        track = grp; scene.add(grp);
+      }
+      return true;
+    }
+    // -- thunder: a low rumble after nearby flashes, delayed by distance like the real thing
+    let actx = null, noise = null; const soundOn = () => { try { return localStorage.getItem('wx_r3_sound') !== '0'; } catch { return true; } };
+    el.addEventListener('pointerdown', () => { if (actx || !soundOn()) return; try { actx = new (window.AudioContext || window.webkitAudioContext)(); const n2 = actx.sampleRate * 4, b2 = actx.createBuffer(1, n2, actx.sampleRate), d2 = b2.getChannelData(0); let last2 = 0;
+      for (let i = 0; i < n2; i++){ const w2 = Math.random() * 2 - 1; last2 = (last2 + .02 * w2) / 1.02; d2[i] = last2 * 3.5; } noise = b2; } catch {} }, { once: false });
+    function thunder(at){
+      if (!actx || !noise || !soundOn() || visU.value < .5) return; const km = Math.hypot(at.x - fc.x, at.z - fc.z) * cellKm; if (km > 45) return;
+      const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), gn = actx.createGain(), t0 = actx.currentTime + Math.min(6, km / 3.4 * .5);
+      src.buffer = noise; lp.type = 'lowpass'; lp.frequency.value = 140 + 260 / (1 + km / 6); const v = Math.min(.9, 1.1 / (1 + km / 8));
+      gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(v, t0 + .08); gn.gain.setValueAtTime(v * .7, t0 + .5); gn.gain.exponentialRampToValueAtTime(.001, t0 + 3.6);
+      src.connect(lp).connect(gn).connect(actx.destination); src.start(t0, Math.random() * .3, 3.8);
+    }
+    const sndBtn = document.getElementById('r3Snd'); const paintSnd = () => { if (sndBtn) sndBtn.classList.toggle('off', !soundOn()); }; paintSnd();
+    if (sndBtn) sndBtn.onclick = () => { try { localStorage.setItem('wx_r3_sound', soundOn() ? '0' : '1'); } catch {} paintSnd(); };
+    // -- record a 10-second clip of the view to share
+    const recBtn = document.getElementById('r3Rec'); let recState = null;
+    if (recBtn) recBtn.onclick = async () => {
+      if (recState && recState.file){ const f = recState.file; recState = null; recBtn.classList.remove('ready');
+        try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'SkyView' }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); } } catch {} return; }
+      if (recState || !window.MediaRecorder || !el.captureStream) return;
+      const type = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+      const mr = new MediaRecorder(el.captureStream(30), type ? { mimeType: type, videoBitsPerSecond: 8e6 } : {}), parts = []; recState = { mr };
+      mr.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+      mr.onstop = () => { const ext = (mr.mimeType || type).includes('mp4') ? 'mp4' : 'webm', blob = new Blob(parts, { type: mr.mimeType || type || 'video/mp4' });
+        recState = { file: new File([blob], `SkyView-${(fc.name || 'clip').replace(/\W+/g, '-')}.${ext}`, { type: blob.type }) }; recBtn.classList.remove('rec'); recBtn.classList.add('ready');
+        const note = document.getElementById('r3Note'); note.textContent = 'Clip ready — tap the button again to share'; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 3500); };
+      mr.start(250); recBtn.classList.add('rec'); setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 10000);
+    };
+    setTimeout(() => { try { updateEta(); } catch {} }, 0);
     st = { addPlaces(pl){ addPlaces(pl); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 

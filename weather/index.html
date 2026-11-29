@@ -1299,6 +1299,23 @@
   .r3-fly{position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out}.r3-fly canvas{display:block;width:100%;height:100%}
   .r3.flying .r3-msg,.r3.flying .r3-bot{display:none!important}
   .r3-dist{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 84px);display:flex;gap:10px;align-items:baseline;background:rgba(14,20,34,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:9px 16px;border-radius:999px;white-space:nowrap}.r3-dist b{font-size:16px}.r3-dist span{font-size:15px;color:#FFB36B;font-variant-numeric:tabular-nums}
+  .r3-hrow{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px}.r3-hrow .r3-hts{margin:0}.r3-hrow .r3-hts button{padding:7px 11px;white-space:nowrap}
+  .r3-mini{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(14,20,34,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;display:grid;place-items:center;pointer-events:auto}
+  .r3-mini svg{width:20px;height:20px}
+  .r3tl{white-space:nowrap}.r3tl>span{font-size:12.5px}
+  .r3-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .r3-chips span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:rgba(14,20,34,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12)}
+  .r3-chips svg{width:14px;height:14px;opacity:.8}.r3-chips i{width:8px;height:8px;border-radius:50%;background:#7CE0A3}.r3-chips i.wet{background:#6CB8FF}.r3-chips i.soon{background:#FFB36B}
+  .r3tl i{position:relative}.r3tl i u{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;background:#fff;border-radius:1px}
+  .r3tl i s{position:absolute;top:0;right:0;height:100%;background:repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 4px,transparent 4px 7px);text-decoration:none}
+  .r3tl i b.fc{background:linear-gradient(90deg,#8FCBFF,#C9A7FF)!important}
+  .r3tl em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:rgba(255,255,255,.14)}.r3tl em.forecast{background:#C9A7FF;color:#1A1030}.r3tl em.now{background:#8FCBFF;color:#0A1A2A}
+  .r3-rec.rec{background:#E5484D!important;animation:recp 1s ease-in-out infinite}.r3-rec.ready{background:#2FB36F!important}@keyframes recp{50%{opacity:.6}}
+  .r3-snd .x{display:none}.r3-snd.off .w{display:none}.r3-snd.off .x{display:block}
+  .r3-storm{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:5;padding:14px 16px;border-radius:18px;background:rgba(14,20,34,.85);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,179,107,.45);color:#fff}
+  .r3-storm[hidden]{display:none}.r3-storm b{font-size:17px;display:block;color:#FFB36B}.r3-storm small{font-size:12.5px;opacity:.7}.r3-storm p{margin:8px 0 0;font-size:14.5px}.r3-storm p.dim{opacity:.6}
+  .r3-storm ul{list-style:none;margin:10px 0 0;padding:0}.r3-storm li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid rgba(255,255,255,.08);font-size:14px}.r3-storm li em{font-style:normal;opacity:.6;margin-left:6px}
+  .r3-storm [data-x]{position:absolute;right:10px;top:8px;border:0;background:none;color:#fff;font-size:22px;opacity:.6}
   .r3tl{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px}.r3tl i{display:block;width:110px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}.r3tl i b{display:block!important;height:100%;width:0;background:#8FCBFF;font-size:0}
   .r3-top b{font-size:22px;display:block}.r3-top small{font-size:13px;opacity:.8}.r3-top button{pointer-events:auto}
   .r3-msg{position:absolute;left:12%;right:12%;top:38%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
@@ -1592,17 +1609,18 @@
   <div id="r3View"></div>
   <div class="r3-find" id="r3Find" style="display:none"><form id="r3Form" autocomplete="off"><input id="r3Q" type="search" placeholder="Search a town or place" enterkeyhint="go"><button type="button" class="r3-x" onclick="r3FindClose()">Done</button></form><div id="r3List"></div></div>
   <div class="r3-top">
-    <div><b>SkyView</b><small id="r3Time"></small></div>
+    <div class="r3-head"><b>SkyView</b><small id="r3Time"></small><div class="r3-chips" id="r3Chips"></div></div>
     <span style="display:flex;gap:8px"><button class="icon-btn" onclick="r3Find()" aria-label="Find a place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
   </div>
   <div class="r3-note" id="r3Note" style="display:none"></div>
   <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
+  <div class="r3-storm" id="r3Storm" hidden></div>
   <div class="r3-bot">
     <div class="r3-modes" id="r3Modes" style="display:none;justify-content:center"><button data-m="orbit" class="on">🔄 Back to orbit</button></div>
     <div class="r3-ctl" style="display:none"><button id="r3Play" aria-label="Play">❚❚</button><input type="range" id="r3Slider" min="0" max="9" value="9"></div>
-    <div class="r3-hts" id="r3Hts"><button data-h="high">High</button><button data-h="mid" class="on">Medium</button><button data-h="low">Low</button></div>
-    <div class="r3-hint">Drag to spin · flick to set the speed · tap a town name to fly there</div>
+    <div class="r3-hrow"><button class="r3-mini r3-rec" id="r3Rec" aria-label="Record a clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/></svg></button><div class="r3-hts" id="r3Hts"><button data-h="high">High</button><button data-h="mid" class="on">Medium</button><button data-h="low">Low</button></div><button class="r3-mini r3-snd" id="r3Snd" aria-label="Thunder sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4z"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button></div>
+    <div class="r3-hint">Drag to spin · tap a town to fly there · tap a storm to track it</div>
     <button class="r3-src" onclick="const c=document.getElementById('r3Credit');c.hidden=!c.hidden;this.textContent=c.hidden?'Sources ›':'Hide sources'">Sources ›</button>
     <p id="r3Credit" hidden></p>
   </div>
@@ -4908,7 +4926,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.23', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.25', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
