@@ -856,9 +856,27 @@
   .tm-btns{display:flex;gap:8px}
   .r3card{cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}
   .r3card:active,.r3card.busy{transform:scale(.97)}
-  .r3c-view{position:relative;height:130px;border-radius:16px;overflow:hidden}.r3c-view>svg{display:block;width:100%;height:100%}
-  .r3c-drops line{animation:r3drop 1s linear infinite}
-  @keyframes r3drop{from{transform:translateY(-14px);opacity:0}20%{opacity:.9}to{transform:translateY(62px);opacity:.2}}
+  .sv{position:relative;height:190px;border-radius:18px;overflow:hidden;background:#0A1424;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .sv-stage{position:absolute;inset:0;perspective:520px;perspective-origin:50% 0%}
+  .sv-plane{position:absolute;left:50%;top:58%;width:1280px;height:1280px;margin:-640px 0 0 -640px;transform:rotateX(62deg) scale(.62);transform-origin:50% 50%;animation:svspin 90s linear infinite}
+  .sv-plane img{position:absolute;width:256px;height:256px;display:block;user-select:none}
+  .sv-plane .sv-radar{position:absolute;inset:0;opacity:.75;mix-blend-mode:screen}
+  .sv-orbit{position:absolute;left:640px;top:640px;width:420px;height:420px;margin:-210px;border-radius:50%;border:2px dashed rgba(255,255,255,.35);animation:svspin 14s linear infinite reverse}
+  .sv-orbit i{position:absolute;left:50%;top:-7px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;box-shadow:0 0 14px #fff}
+  .sv-glow{position:absolute;left:640px;top:640px;width:120px;height:120px;margin:-60px;border-radius:50%;background:radial-gradient(#FF2E78aa,transparent 70%);animation:svpulse 2.4s ease-out infinite}
+  @keyframes svspin{to{transform:rotateX(62deg) scale(.62) rotate(360deg)}}
+  .sv-orbit{animation-name:svring}@keyframes svring{to{transform:rotate(-360deg)}}
+  @keyframes svpulse{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.6);opacity:0}}
+  .sv-sky{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0B1830 0%,rgba(11,24,48,.85) 18%,rgba(11,24,48,0) 46%,rgba(5,10,20,0) 62%,rgba(5,10,20,.85) 100%)}
+  .r3card:not(.night) .sv-sky{background:linear-gradient(180deg,#5C86B8 0%,rgba(120,160,205,.75) 18%,rgba(120,160,205,0) 46%,rgba(5,10,20,0) 60%,rgba(5,10,20,.8) 100%)}
+  .r3card.night .sv-plane img{filter:brightness(.55) saturate(.8)}
+  .sv-pin{position:absolute;left:50%;top:22%;height:36%;width:2px;margin-left:-1px;background:linear-gradient(#FF2E78,rgba(255,46,120,.2));pointer-events:none}
+  .sv-pin i{position:absolute;left:-6px;top:-7px;width:14px;height:14px;border-radius:50%;background:#FF2E78;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 0 18px #FF2E78}
+  .sv-info{position:absolute;left:16px;right:64px;bottom:14px;color:#fff;pointer-events:none}
+  .sv-info b{display:block;font-size:19px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+  .sv-info span{display:block;font-size:13px;opacity:.85;margin-top:2px}
+  .sv-go{position:absolute;right:14px;bottom:16px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);color:#fff}
+  .sv-go svg{width:18px;height:18px}
   .r3c-busy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(10,16,28,.55);color:#fff;font-weight:600;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s}
   .r3c-busy i{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .8s linear infinite}
   .r3card.busy .r3c-busy{opacity:1}
@@ -4232,25 +4250,33 @@ $('rpClose').onclick = closeRadar;
 function svgSky(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 14.5a3.5 3.5 0 0 1 .4-7 4.6 4.6 0 0 1 8.8 1.2 3 3 0 0 1-.2 5.8z"/><ellipse cx="12" cy="15.5" rx="10" ry="3.6" transform="rotate(-10 12 15.5)" stroke-dasharray="2.2 2.6"/><circle cx="20.6" cy="12.6" r="1.4" fill="currentColor" stroke="none"/></svg>`; }
 function rain3dCard(d){
   const p = Math.max(0, ...(d.hourly.precipitation_probability || []).slice(0, 12).map(v => v || 0));
-  const sub = p >= 60 ? 'Rain about — watch it fall around you' : p >= 25 ? 'Showers possible — see where they are' : 'Circle above your town and see any rain nearby';
-  const night = !(d.current && d.current.is_day);
-  const drops = Array.from({ length: 22 }, (_, i) => `<line x1="${(118 + (i * 37) % 150).toFixed(0)}" y1="0" x2="${(115 + (i * 37) % 150).toFixed(0)}" y2="9" style="animation-delay:${-(i * .29 % 1).toFixed(2)}s;animation-duration:${(.75 + (i % 4) * .1).toFixed(2)}s"/>`).join('');
-  return `<section class="card r3card" onclick="go3D(this)">
+  const sub = p >= 60 ? `Rain likely · ${p}% in the next 12 hours` : p >= 25 ? `Showers possible · ${p}% in the next 12 hours` : 'Clear for now · live radar in 3D';
+  const night = !(d.current && d.current.is_day), z = 11, n = 2 ** z, lat = current.lat, lon = current.lon;
+  const fx = (lon + 180) / 360 * n, fy = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+  const X = Math.floor(fx), Y = Math.floor(fy), ox = (fx - X) * 256, oy = (fy - Y) * 256;
+  // the ground: real satellite photos around you, laid flat in perspective; the live radar sits on top once it arrives
+  const tiles = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) tiles.push(`<img alt="" loading="lazy" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y + j}/${X + i}" style="left:${640 + i * 256 - ox}px;top:${640 + j * 256 - oy}px">`);
+  requestAnimationFrame(skyCardRadar);
+  return `<section class="card r3card ${night ? 'night' : ''}" onclick="go3D(this)">
       <h2>${svgSky()} SkyView</h2>
-      <div class="r3c-view"><svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice">
-        <defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? '#0E1730' : '#3E6FA8'}"/><stop offset="1" stop-color="${night ? '#2B3D63' : '#9CC3E6'}"/></linearGradient>
-          <radialGradient id="cldG"><stop offset="0" stop-color="#E8EEF6"/><stop offset="1" stop-color="#E8EEF6" stop-opacity="0"/></radialGradient></defs>
-        <rect width="400" height="150" fill="url(#skyG)"/>
-        <path d="M0 108 L60 80 L110 98 L170 66 L230 96 L290 74 L350 92 L400 80 V150 H0Z" fill="${night ? '#2A3B4A' : '#5E7F86'}"/>
-        <path d="M0 122 Q100 100 200 116 T400 112 V150 H0Z" fill="${night ? '#33503A' : '#5F8F55'}"/>
-        <g class="r3c-drops" stroke="#BFD8FF" stroke-width="1.6" stroke-linecap="round" transform="translate(0 40)">${drops}</g>
-        <ellipse cx="185" cy="38" rx="70" ry="20" fill="url(#cldG)"/><ellipse cx="235" cy="32" rx="58" ry="22" fill="url(#cldG)"/><ellipse cx="210" cy="46" rx="80" ry="16" fill="url(#cldG)" opacity=".8"/>
-        <line x1="300" y1="44" x2="300" y2="116" stroke="#FF2E78" stroke-width="3" stroke-linecap="round"/><circle cx="300" cy="44" r="7" fill="#FF2E78"/>
-        <ellipse cx="300" cy="116" rx="70" ry="16" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 5"/>
-        <circle r="5" fill="#fff"><animateMotion dur="7s" repeatCount="indefinite" path="M370 116 A70 16 0 1 1 230 116 A70 16 0 1 1 370 116"/></circle>
-      </svg><div class="r3c-busy"><i></i>Opening SkyView…</div></div>
-      <div class="r3c-foot">${sub}</div>
+      <div class="sv">
+        <div class="sv-stage"><div class="sv-plane">${tiles.join('')}<div class="sv-radar" id="svRadar"></div><div class="sv-orbit"><i></i></div><div class="sv-glow"></div></div></div>
+        <div class="sv-sky"></div>
+        <div class="sv-pin"><i></i></div>
+        <div class="sv-info"><b>${esc(current.name || 'Your location')}</b><span>${sub}</span></div>
+        <div class="sv-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></div>
+        <div class="r3c-busy"><i></i>Opening SkyView…</div>
+      </div>
     </section>`;
+}
+let svFrame = null;
+async function skyCardRadar(){
+  const el = document.getElementById('svRadar'); if (!el) return;
+  try {
+    if (!svFrame || Date.now() - svFrame.at > 5 * 60e3){ const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), past = j.radar.past; svFrame = { host: j.host, path: past[past.length - 1].path, at: Date.now() }; }
+    const z = 7, n = 2 ** z, fx = (current.lon + 180) / 360 * n, fy = (1 - Math.log(Math.tan(current.lat * Math.PI / 180) + 1 / Math.cos(current.lat * Math.PI / 180)) / Math.PI) / 2 * n, X = Math.floor(fx), Y = Math.floor(fy), k = 16;   // one z7 tile = 16 photo tiles across
+    el.innerHTML = [-1, 0, 1].flatMap(j => [-1, 0, 1].map(i => `<img alt="" src="${svFrame.host}${svFrame.path}/256/${z}/${X + i}/${Y + j}/2/1_1.png" style="left:${640 + ((X + i) - fx) * 256 * k}px;top:${640 + ((Y + j) - fy) * 256 * k}px;width:${256 * k}px;height:${256 * k}px">`)).join('');
+  } catch {}
 }
 /* ---------- card layout (reorderable) ---------- */
 const CARD_KEYS = ['daily','rain3d','puzzle','thought','todo','fun','saju','rain','hourly','climate','details','news','mind'];   // Ben's chosen order
@@ -4882,7 +4908,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.18', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.19', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
