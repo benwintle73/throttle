@@ -593,8 +593,8 @@
       if (mode === 'orbit'){   // in orbit you steer the orbit itself: drag to spin it (flick to set its speed), up/down to rise or drop, pinch to zoom
         downAt = null; lastMove = performance.now(); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
         const g = orb.follow ? 0 : hAt(orb.x, orb.z);
-        if (pts.size === 1){ const now2 = performance.now(), da = (ev.clientX - ox) * 3 / el.clientWidth;
-          orbA += da; const dtm = Math.max(8, now2 - (orbVel.t || now2 - 16)) / 1000; orbVel.v = orbVel.v * .6 + (da / dtm) * .4; orbVel.t = now2;
+        if (pts.size === 1){ const now2 = performance.now(), da = (ev.clientX - ox) * 1.3 / el.clientWidth;
+          orbA += da; const dtm = Math.max(16, now2 - (orbVel.t || now2 - 16)) / 1000; orbVel.v = orbVel.v * .6 + (da / dtm) * .4; orbVel.t = now2;
           const f = Math.exp((ev.clientY - oy) * .004); orb.Y = g + Math.max(.02, Math.min(120, (orb.Y - g) * f)); orb.tY = orb.Y; }
         else if (pts.size === 2){ const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
           if (prev2){ const f = Math.max(.8, Math.min(1.25, prev2.dd / dd)); zoomOrbit(f); } prev2 = { dd, ang: 0, my: 0 }; }
@@ -628,7 +628,7 @@
       orb.follow = false; orb.x = tgt.x; orb.z = tgt.z; orb.R = Math.max(.02, Math.hypot(cam.position.x - tgt.x, cam.position.z - tgt.z)); orb.Y = cam.position.y - hAt(tgt.x, tgt.z);
       orbA = Math.atan2(cam.position.z - tgt.z, cam.position.x - tgt.x); look.copy(tgt); mode = 'orbit'; mT = 0;
     }
-    const up = ev => { if (downAt && performance.now() - downAt[2] < 500) tapAt(ev.clientX, ev.clientY); downAt = null; pts.delete(ev.pointerId); prev2 = null; if (!pts.size){ if (mode === 'orbit' && orbVel.t && performance.now() - orbVel.t < 120) orb.spin = Math.max(-1.4, Math.min(1.4, orbVel.v)); orbVel.v = 0; orbVel.t = 0; resumeOrbit(); } };
+    const up = ev => { if (downAt && performance.now() - downAt[2] < 500) tapAt(ev.clientX, ev.clientY); downAt = null; pts.delete(ev.pointerId); prev2 = null; if (!pts.size){ if (mode === 'orbit' && orbVel.t && performance.now() - orbVel.t < 120) orb.spinT = Math.max(-.45, Math.min(.45, orbVel.v * .5)); orbVel.v = 0; orbVel.t = 0; resumeOrbit(); } };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     el.addEventListener('wheel', ev => { ev.preventDefault(); if (mode === 'stand'){ standGrab(); standWalk(-ev.deltaY * .0008); return; } if (mode === 'orbit'){ zoomOrbit(Math.exp(ev.deltaY * .002)); lastMove = performance.now(); return; } if (mode !== 'map') setMode('map'); dist = Math.max(minDist(), Math.min(160, dist * Math.exp(ev.deltaY * .002))); }, { passive: false });
     function mapCam(dt){
@@ -657,7 +657,7 @@
         if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map') mapCam(dt);
       else {
-        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size) orbA += dt * orb.spin;
+        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size){ orb.spin += ((orb.spinT ?? .12) - orb.spin) * Math.min(1, dt * 1.5); orbA += dt * orb.spin; }   // speed changes ease in, never a sudden whirl
         if (orb.follow && !pts.size){ const ke = 1 - Math.exp(-dt * .9); orb.R += (orb.tR - orb.R) * ke; orb.Y += (orb.tY - orb.Y) * ke; }
         if (orb.R < 1.6 && performance.now() - lastMove > 800) loadCloseUpAt(orb.x, orb.z); const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
