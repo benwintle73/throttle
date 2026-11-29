@@ -355,7 +355,7 @@
           if (need.length) addTemps(need);
         }
       }
-      labels.forEach(l => { const want2 = lblOn.has(l) ? 1 : 0, m = l.sp.material; m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3.5); l.sp.visible = m.opacity > .02; });
+      labels.forEach(l => { const want2 = lblOn.has(l) ? 1 : 0, m = l.sp.material; if (want2 && !m.map) drawLabel(l); m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3.5); l.sp.visible = m.opacity > .02; });
     }
 
     // ---- the rain field: each radar picture becomes a soft texture; between pictures the rain is slid along
@@ -455,9 +455,9 @@
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     const sv = { on: false, yaw: 0, pitch: .15, x: 0, z: 0 };
     let orbA = null; const orbFromCam = () => { if (cam) orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x); };
-    function placeFocus(x, z){   // pin, dot and orbit centre at a point
+    function placeFocus(x, z, k = 1){   // pin, dot and orbit centre at a point; k = how far the beam reaches down (0 = tucked into the dot)
       fc.x = x; fc.z = z; fc3.set(x, hAt(x, z) + 1.5, z);
-      const g1 = hAt(x, z); pin.scale.y = (TOP + 2 - g1) / (TOP + 2); pin.position.set(x, g1 + (TOP + 2 - g1) / 2, z); dot.position.x = x; dot.position.z = z;
+      const g1 = hAt(x, z), L = (TOP + 2 - g1) * Math.max(.001, k); pin.scale.y = L / (TOP + 2); pin.position.set(x, TOP + 2 - L / 2, z); dot.position.x = x; dot.position.z = z;
     }
     // choosing a place flies there: an eased glide that rises a little on long trips, so the ground has time to load on the way
     let flight = null;
@@ -471,11 +471,13 @@
       glide = null;
     }
     function tickFlight(dt){
-      if (!flight) return; const f = flight; f.t += dt; const u = Math.min(1, f.t / f.dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
-      const ox = fc.x, oz = fc.z; placeFocus(f.x0 + (f.x1 - f.x0) * e, f.z0 + (f.z1 - f.z0) * e); flight.arc = Math.sin(Math.PI * e) * f.lift;
+      if (!flight) return; const f = flight, R = .6; f.t += dt;   // beam pulls up into the dot, the dot travels, then the beam shoots down onto the town
+      const u = Math.min(1, Math.max(0, (f.t - R) / f.dur)), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+      const k = f.t < R ? 1 - f.t / R : f.t < R + f.dur ? 0 : Math.min(1, (f.t - R - f.dur) / R), kk = k * k * (3 - 2 * k);
+      const ox = fc.x, oz = fc.z; placeFocus(f.x0 + (f.x1 - f.x0) * e, f.z0 + (f.z1 - f.z0) * e, kk); flight.arc = Math.sin(Math.PI * e) * f.lift;
       if (mode === 'map'){ tgt.x += fc.x - ox; tgt.z += fc.z - oz; dist = f.d0 + flight.arc * 1.6; }
       else if (mode === 'orbit') orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x);   // keep facing along the way
-      if (u >= 1){ flight = null; orbFromCam(); }
+      if (f.t >= R * 2 + f.dur){ flight = null; placeFocus(f.x1, f.z1, 1); orbFromCam(); }
     }
     const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
     const kmU = km, mU = 1 / (1000 * kmU);       // scene units per metre across the ground
