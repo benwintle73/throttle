@@ -444,7 +444,9 @@
       U.shA.value.set(sx * f / G, sy * f / G); U.shB.value.set(sx * (1 - f) / G, sy * (1 - f) / G); if (k2 === k) U.shB.value.set(0, 0);
       const tt = new Date((frames[k].t + (frames[k2].t - frames[k].t) * f) * 1000), ago = Math.round((Date.now() - tt) / 60000);
       const label = `${tt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
-      if (label !== lastLabel){ document.getElementById('r3Time').textContent = label; lastLabel = label; }
+      if (!lastLabel){ const tf = t => new Date(t * 1000).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
+        document.getElementById('r3Time').innerHTML = `<span class="r3tl"><span>${tf(frames[0].t)}</span><i><b id="r3TlBar"></b></i><span>${tf(frames[frames.length - 1].t)}</span></span>`; lastLabel = label; }
+      const bar = document.getElementById('r3TlBar'); if (bar) bar.style.width = (ft / Math.max(1, frames.length - 1) * 100).toFixed(1) + '%';
       document.getElementById('r3Slider').value = ft;
     }
 
