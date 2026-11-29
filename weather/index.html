@@ -1281,6 +1281,7 @@
   .r3-alt i{position:absolute;left:4px;width:44px;height:44px;border-radius:50%;background:#5AB8FF;box-shadow:0 4px 14px rgba(0,0,0,.4)}
   #r3Home{width:52px;height:52px;border-radius:16px;border:1px solid rgba(255,255,255,.25);background:rgba(20,30,50,.55);color:#fff;font-size:20px;margin-bottom:42px}
   .r3-bot{position:absolute;left:0;right:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(transparent,#0B1220dd)}
+  .r3-note{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 78px);background:rgba(20,30,50,.75);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:8px 14px;border-radius:999px;font-size:13px;white-space:nowrap}
   .r3-modes{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}
   .r3-modes::-webkit-scrollbar{display:none}
   .r3-modes button{flex:none;border:1px solid rgba(255,255,255,.22);background:rgba(20,30,50,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:14px;font-weight:600;padding:9px 14px;border-radius:999px}
@@ -1550,16 +1551,12 @@
     <div><b>3D rain</b><small id="r3Time"></small></div>
     <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
+  <div class="r3-note" id="r3Note" style="display:none"></div>
   <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
-  <div class="r3-pad" id="r3Pad" style="display:none">
-    <div class="r3-stick" id="r3Stick"><span>Fly</span><i></i></div>
-    <button id="r3Home" aria-label="Back to orbit">⌂</button>
-    <div class="r3-alt" id="r3Alt"><span>Height</span><i></i></div>
-  </div>
   <div class="r3-bot">
-    <div class="r3-modes" id="r3Modes"><button data-m="orbit">🔄 Orbit</button><button data-m="rise">🚁 Rise up</button><button data-m="through">🌧 Fly through</button><button data-m="chase">⛈ Chase storm</button><button data-m="low">🏞 Low pass</button><button data-m="top">⬇️ Top down</button><button data-m="free">🕹 Fly myself</button></div>
+    <div class="r3-modes" id="r3Modes"><button data-m="orbit">🔄 Orbit</button><button data-m="rise">🚁 Rise up</button><button data-m="through">🌧 Fly through</button><button data-m="chase">⛈ Chase storm</button><button data-m="town">🏘 Town close-up</button><button data-m="stand">🧍 Stand in town</button><button data-m="low">🏞 Low pass</button><button data-m="top">⬇️ Top down</button><button data-m="home">📍 My town</button></div>
     <div class="r3-ctl"><button id="r3Play" aria-label="Play">❚❚</button><input type="range" id="r3Slider" min="0" max="9" value="9"></div>
-    <div class="r3-hint">Pick a drone move, or Fly myself: stick to fly and turn, slide Height, pinch to zoom, drag to look around</div>
+    <div class="r3-hint">Drag to move · pinch to zoom · two fingers to turn and tilt · tap a town name to centre on it</div>
     <p id="r3Credit"></p>
   </div>
 </div>
@@ -4789,7 +4786,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '2.81', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '2.86', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
