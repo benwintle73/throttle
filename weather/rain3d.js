@@ -486,6 +486,7 @@
     const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     const sv = { on: false, yaw: 0, pitch: .15, x: 0, z: 0 };
+    const live = { on: false, hd: 0, pitch: 0 };   // phone-pointing state (declared early: the orbit camera reads it)
     const orb = { follow: true, x: 0, z: 0, R: 30, Y: 14, tR: 30, tY: 14, spin: .12 };   // what auto-orbit circles: the pinned town, or wherever you let go
     let orbA = null; const orbFromCam = () => { if (cam) orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x); };
     function placeFocus(x, z, k = 1){   // pin, dot and orbit centre at a point; k = how far the beam reaches down (0 = tucked into the dot)
@@ -554,7 +555,9 @@
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
     const MODES = {
       orbit:  t => { const a = orbA, up = flight ? flight.arc : 0;
-        if (orb.follow){ orb.x = fc.x; orb.z = fc.z; const gl = hAt(fc.x, fc.z); return [new THREE.Vector3(fc.x + Math.cos(a) * orb.R, Math.max(gl + .01, orb.Y + up), fc.z + Math.sin(a) * orb.R), new THREE.Vector3(fc.x, gl + Math.min(1.5, orb.R * .05), fc.z)]; }
+        if (orb.follow){ orb.x = fc.x; orb.z = fc.z; const gl = hAt(fc.x, fc.z), cp = new THREE.Vector3(fc.x + Math.cos(a) * orb.R, Math.max(gl + .01, orb.Y + up), fc.z + Math.sin(a) * orb.R);
+          if (live.on && live.tilt){ const cpch = Math.cos(live.pitch); return [cp, cp.clone().add(new THREE.Vector3(Math.sin(live.hd) * cpch, Math.sin(live.pitch), -Math.cos(live.hd) * cpch).multiplyScalar(30))]; }   // look where the phone points, up or down
+          return [cp, new THREE.Vector3(fc.x, gl + Math.min(1.5, orb.R * .05), fc.z)]; }
         const g = hAt(orb.x, orb.z); return [new THREE.Vector3(orb.x + Math.cos(a) * orb.R, g + orb.Y, orb.z + Math.sin(a) * orb.R), new THREE.Vector3(orb.x, g, orb.z)]; },
       through:t => { const c = rainC(), u = ((t * 5) % 140) - 70, p = new THREE.Vector3(c.x - dir.z * u, 0, c.z + dir.x * u); p.y = Math.max(3.6, hAt(p.x, p.z) + 1.5); return [p, p.clone().add(new THREE.Vector3(-dir.z * 12, -.6, dir.x * 12))]; },
       rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(fc.x - dir.x * (6 + 44 * e), 1.6 + 40 * e, fc.z - dir.z * (6 + 44 * e)), fc3]; },
@@ -723,15 +726,17 @@
     function arrive(ang){ visU.value = 0; fadeSky(1, 3.5, .9); orb.follow = true; orb.R = 24; orb.Y = 22; orb.spin = 0; orbA = ang; const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); }
 
     // ===== face-the-way-I'm-facing: tap the compass and the view turns to the direction the phone points (compass + tilt), then holds still
-    const live = { on: false, hd: 0, pitch: 0 }; let liveTurn = null;
+    let liveTurn = null;
     function tickLive(dt){
       if (live.on && !liveTurn && live.target != null){   // follow the phone smoothly: small wobbles are ignored, real turns glide
         const d = Math.atan2(Math.sin(live.target - live.hd), Math.cos(live.target - live.hd)); if (Math.abs(d) > .035) live.hd += d * Math.min(1, dt * 3.5);
-        orbA = Math.atan2(Math.cos(live.hd), -Math.sin(live.hd)); }
+        orbA = Math.atan2(Math.cos(live.hd), -Math.sin(live.hd));
+        if (live.ptarget != null){ const dp = live.ptarget - live.pitch; if (Math.abs(dp) > .025) live.pitch += dp * Math.min(1, dt * 3.5); live.tilt = true; } }
       if (!liveTurn) return; liveTurn.t = Math.min(1, liveTurn.t + dt / 1.6); const q = liveTurn.t * liveTurn.t * (3 - 2 * liveTurn.t); orbA = liveTurn.from + (liveTurn.to - liveTurn.from) * q; if (liveTurn.t >= 1) liveTurn = null; }
     let samples = null;
     function onOrient(e){ const hd0 = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0 ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
       if (live.on && hd0 != null) live.target = hd0 * Math.PI / 180;
+      if (live.on && e.beta != null) live.ptarget = Math.max(-1.2, Math.min(1.4, (e.beta - 90) * Math.PI / 180));   // phone upright = horizon, tilt back to look up
       if (!samples) return; const hd = typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0 ? e.webkitCompassHeading : (e.absolute && e.alpha != null ? 360 - e.alpha : null);
       if (hd != null) samples.h.push(hd * Math.PI / 180); if (e.beta != null) samples.b.push(e.beta); }
     function liveCam(dt){
@@ -742,7 +747,7 @@
     const say = (t, ms = 3000) => { const note = document.getElementById('r3Note'); note.textContent = t; note.style.display = ''; clearTimeout(say.t); say.t = setTimeout(() => { note.style.display = 'none'; }, ms); };
     async function setLive(on){
       const cmpEl = document.getElementById('r3Cmp');
-      if (!on){ live.on = false; live.target = null; liveTurn = null; orb.spinT = .12; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); cmpEl && cmpEl.classList.remove('live'); return; }
+      if (!on){ live.on = false; live.target = null; live.ptarget = null; live.tilt = false; liveTurn = null; orb.spinT = .12; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); cmpEl && cmpEl.classList.remove('live'); return; }
       try { if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function'){ const p2 = await DeviceOrientationEvent.requestPermission(); if (p2 !== 'granted') throw 0; } }
       catch { say('Motion access is needed — allow it in Settings › Safari › Motion & Orientation', 4500); return; }
       // read the phone for a moment and average, so a wobbly hand or a jumpy compass doesn't throw it off
@@ -756,7 +761,7 @@
       if (mode !== 'orbit') setMode('orbit'); orb.follow = true; orb.spinT = 0; orb.spin = 0;
       const want = Math.atan2(Math.cos(live.hd), -Math.sin(live.hd));   // camera sits behind the town, looking across it the way you face
       liveTurn = { from: orbA ?? want, to: orbA + Math.atan2(Math.sin(want - orbA), Math.cos(want - orbA)), t: 0 };
-      live.target = live.hd; say('Turn with your phone — the view follows. Tap the compass again to go back', 3500);
+      live.target = live.hd; live.ptarget = live.pitch; live.tilt = false; say('Turn with your phone — the view follows. Tap the compass again to go back', 3500);
     }
     { const cmpEl = document.getElementById('r3Cmp'); if (cmpEl) cmpEl.onclick = () => setLive(!live.on); }
     // ===== extras: sun and sky, wind, rain arrival, storm tracking, thunder, clip recording =====
@@ -801,7 +806,7 @@
       if (Math.abs(hd - lastHd) < .5) return; lastHd = hd; dial.style.transform = `rotate(${-hd}deg)`; dial.style.setProperty('--hd', hd + 'deg'); cmpTxt.textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(hd / 45) % 8]; }
     function placeOrbs(){ tickCompass();
       // shown in their true compass direction, with height in the sky squeezed down so they sit in view as you circle
-      const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
+      const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 && !live.on ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
       sunS.position.copy(cam.position).addScaledVector(low(sunV), 340); moonS.position.copy(cam.position).addScaledVector(low(moonV), 330);
       sunS.visible = sunV.y > -.04; moonS.visible = moonV.y > -.04;
       const inv = cam.matrixWorldInverse, sc = sunV.clone().transformDirection(inv), mc = moonV.clone().transformDirection(inv), t4 = sc.sub(mc.clone().multiplyScalar(sc.dot(mc)));
