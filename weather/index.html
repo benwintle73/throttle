@@ -854,7 +854,7 @@
   .tm-radar{display:flex;align-items:center;gap:6px;border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.16);color:inherit;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
   .tm-radar svg{width:16px;height:16px}
   .tm-btns{display:flex;gap:8px}
-  .svpill{position:relative;display:flex;align-items:center;gap:10px;margin:14px auto 0;padding:7px 8px 7px 12px;min-width:220px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(120deg,rgba(18,28,52,.62),rgba(40,30,70,.55));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:inherit;cursor:pointer;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:transform .15s ease;-webkit-tap-highlight-color:transparent}
+  .svpill{position:relative;display:flex;align-items:center;gap:10px;width:100%;margin:14px 0 0;padding:8px 10px 8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(120deg,rgba(18,28,52,.62),rgba(40,30,70,.55));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font:inherit;cursor:pointer;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18);transition:transform .15s ease;-webkit-tap-highlight-color:transparent}
   .svpill:active,.svpill.busy{transform:scale(.97)}
   .svpill::before{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.18) 50%,transparent 70%);transform:translateX(-120%);animation:svshine 5s ease-in-out infinite}
   @keyframes svshine{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
@@ -5154,7 +5154,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.42', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.43', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
