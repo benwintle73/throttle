@@ -32,7 +32,7 @@
   async function groundTexture(b, km){
     const S = 2048, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
     x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S);
-    const [[s, w], [n, e]] = b, z = km >= 512 ? 8 : km >= 256 ? 9 : 10;
+    const [[s, w], [n, e]] = b, z = km >= 2048 ? 6 : km >= 1024 ? 7 : km >= 512 ? 8 : km >= 256 ? 9 : 10;
     const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
     const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = [];
     for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push(new Promise(ok => {
@@ -95,30 +95,34 @@
       const fail = t => { document.getElementById('r3Err').textContent = t; throw new Error(t); };
       try {
         const threeP = THREE ? Promise.resolve() : import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').then(m => { THREE = m; });
-        const [ , grids, tex, elev] = await Promise.all([
+        const [ , grids, tex, outerTex, elev] = await Promise.all([
           threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
           Promise.all(frames.map(f => frameGrid(base + f.name + '&v=2').then(g => { got++; bump(50 / frames.length, got === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
-          groundTexture(bom.bounds, bom.km).then(t => { bump(20, 'map'); return t; }),
+          groundTexture(bom.bounds, bom.km).then(t => { bump(14, 'map'); return t; }),
+          (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4); })().then(t => { bump(6); return t; }),
           elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
         ]);
-        data = { grids, tex, elev, places: null };
+        data = { grids, tex, outerTex, elev, places: null };
         cache.set(key, data);
       } catch { return; }
     }
     if (!page.classList.contains('open')) return;
-    progress(100, 'Ready'); build(bom, here, frames, data.grids, data.tex, data.elev);
+    progress(100, 'Ready'); build(bom, here, frames, data.grids, data.tex, data.elev, data.outerTex);
     msg.style.display = 'none';
     // towns arrive whenever they're ready, without holding up the view
     if (data.places) st && st.addPlaces(data.places);
     else towns(bom.bounds).then(pl => { data.places = pl; if (st) st.addPlaces(pl); });
   }
 
-  function build(bom, here, frames, grids, groundCanvas, elev){
+  function build(bom, here, frames, grids, groundCanvas, elev, outerCanvas){
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H); host.appendChild(renderer.domElement);
-    const scene = new THREE.Scene(); scene.background = new THREE.Color('#0B1220'); scene.fog = new THREE.Fog('#0B1220', 60, 170);
+    const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#46597A', 60, 170);
+    { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, '#0A1428'); gr.addColorStop(.55, '#23314E'); gr.addColorStop(1, '#46597A'); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
+      const sky = new THREE.CanvasTexture(c); sky.colorSpace = THREE.SRGBColorSpace; scene.background = sky; }
     const cam = new THREE.PerspectiveCamera(60, W / H, .1, 400);
     const half = G / 2, km = bom.km / G;     // scene units are grid cells; km per cell
 
@@ -135,15 +139,18 @@
     scene.add(new THREE.AmbientLight(0xffffff, 1.6)); const sunL = new THREE.DirectionalLight(0xffffff, 1.8); sunL.position.set(-40, 60, -20); scene.add(sunL);
     const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: gt }));
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(G * 8, G * 8), new THREE.MeshBasicMaterial({ color: 0x131A27 }));
-    outer.rotation.x = -Math.PI / 2; outer.position.y = -.05; scene.add(outer);
+    const ot = new THREE.CanvasTexture(outerCanvas); ot.colorSpace = THREE.SRGBColorSpace;
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(G * 3, G * 3), new THREE.MeshLambertMaterial({ map: ot }));
+    outer.rotation.x = -Math.PI / 2; outer.position.y = -.06; scene.add(outer);
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(G * 12, G * 12), new THREE.MeshBasicMaterial({ color: 0x2A3850 }));
+    far.rotation.x = -Math.PI / 2; far.position.y = -.12; scene.add(far);
 
     // where you are
     const [[s, w], [n, e]] = bom.bounds;
     const px = (here.lon - w) / (e - w) * G - half, pz = (n - here.lat) / (n - s) * G - half;
-    const pin = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, TOP + 2, 12), new THREE.MeshBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .8 }));
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, TOP + 2, 8), new THREE.MeshBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .7 }));
     const ph = hAt(px, pz); pin.scale.y = (TOP + 2 - ph) / (TOP + 2); pin.position.set(px, ph + (TOP + 2 - ph) / 2, pz); scene.add(pin);
-    const dot = new THREE.Mesh(new THREE.SphereGeometry(.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xFF2E78 })); dot.position.set(px, TOP + 2.2, pz); scene.add(dot);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(.32, 16, 12), new THREE.MeshBasicMaterial({ color: 0xFF2E78 })); dot.position.set(px, TOP + 2.2, pz); scene.add(dot);
 
     // towns (added once OpenStreetMap answers): a scatter of low houses sized to the town, plus name labels that take turns
     const labels = [];
@@ -221,7 +228,7 @@
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
     const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1));
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { ...fieldU, puff: { value: puffT }, scale: { value: 1 }, fogC: { value: new THREE.Color('#0B1220') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      uniforms: { ...fieldU, puff: { value: puffT }, scale: { value: 1 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
       vertexShader: FIELD + `attribute float rnd; uniform float scale; varying float vI; varying float vD; varying float vR;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd; vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
@@ -241,7 +248,7 @@
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('seed', new THREE.BufferAttribute(seed, 3));
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { ...fieldU, t: { value: 0 }, top: { value: TOP }, fogC: { value: new THREE.Color('#0B1220') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      uniforms: { ...fieldU, t: { value: 0 }, top: { value: TOP }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
       vertexShader: FIELD + `attribute vec3 seed; uniform float t; uniform float top; varying float vV; varying float vI; varying float vD;
         void main(){ float I = rainAt(position.xz); vI = I; vV = step(seed.z, I * 1.7 - .04);
           float sp = 9.0 + I * 8.0; float y = top - mod(seed.x * top + t * sp, top); vec3 p = vec3(position.x, y + seed.y * (.35 + I * .45), position.z);
@@ -353,7 +360,7 @@
     raf = requestAnimationFrame(loop);
     const onResize = () => { const w2 = host.clientWidth, h2 = host.clientHeight; renderer.setSize(w2, h2); cam.aspect = w2 / h2; cam.updateProjectionMatrix(); };
     addEventListener('resize', onResize);
-    st = { addPlaces, stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    st = { addPlaces, stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   function close(keepOpen){ if (st){ st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
