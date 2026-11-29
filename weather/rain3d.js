@@ -281,15 +281,24 @@
     const far = new THREE.Mesh(new THREE.PlaneGeometry(G * 12, G * 12), new THREE.MeshBasicMaterial({ color: 0x2A3850 }));
     far.rotation.x = -Math.PI / 2; far.position.y = -1.2; scene.add(far);
 
+    const edgeTexts = [];   // turned to read the right way up from whichever side of the ring you're looking
     // radar coverage: the ring is where this radar's picture ends; beyond it the rain shown is unknown
     { const pts2 = []; for (let i = 0; i <= 256; i++){ const a3 = i / 256 * Math.PI * 2, x = Math.cos(a3) * (half - .5), z = Math.sin(a3) * (half - .5); pts2.push(new THREE.Vector3(x, hAt(x, z) + .25, z)); }
       const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2, true), 256, .14, 6, true), new THREE.MeshBasicMaterial({ color: 0x7FD4FF, transparent: true, opacity: .9 })); scene.add(ring);
-      const c = document.createElement('canvas'), x = c.getContext('2d'), txt = bom.rv ? `Edge of radar view · ${bom.km} km out` : `Edge of ${bom.name} radar · ${bom.km} km out`; x.font = '600 30px -apple-system,system-ui,sans-serif';
-      const tw = Math.ceil(x.measureText(txt).width) + 26; c.width = tw; c.height = 48; x.font = '600 30px -apple-system,system-ui,sans-serif';
-      x.fillStyle = 'rgba(20,60,90,.75)'; x.beginPath(); x.roundRect(0, 0, tw, 48, 24); x.fill(); x.fillStyle = '#BFE9FF'; x.textBaseline = 'middle'; x.fillText(txt, 13, 25);
-      const rt = new THREE.CanvasTexture(c); rt.colorSpace = THREE.SRGBColorSpace;
-      for (const a3 of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: rt, depthWrite: false, transparent: true, sizeAttenuation: false }));
-        sp.scale.set(.03 * tw / 48, .03, 1); sp.center.set(.5, 0); const x2 = Math.cos(a3) * (half - .5), z2 = Math.sin(a3) * (half - .5); sp.position.set(x2, hAt(x2, z2) + .6, z2); scene.add(sp); } }
+      // "EDGE OF RADAR" written along the inside of the ring, curving with it, a few times round
+      const c = document.createElement('canvas'), x = c.getContext('2d'), txt = 'EDGE OF RADAR'; c.width = 1024; c.height = 96;
+      x.font = '700 58px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.lineWidth = 10; x.strokeStyle = 'rgba(8,24,40,.55)'; x.letterSpacing = '10px'; x.strokeText(txt, 512, 50); x.fillStyle = '#BFE9FF'; x.fillText(txt, 512, 50);
+      const rt = new THREE.CanvasTexture(c); rt.colorSpace = THREE.SRGBColorSpace; rt.anisotropy = 8;
+      const R1 = half - 1, R0 = R1 - 1.3, span = 13 / R1, rmat = new THREE.MeshBasicMaterial({ map: rt, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      for (const mid of [Math.PI * .25, Math.PI * .75, Math.PI * 1.25, Math.PI * 1.75]){
+        const pos3 = [], uv3 = [], idx = [], N2 = 24;
+        for (let i = 0; i <= N2; i++){ const a3 = mid - span / 2 + span * i / N2;   // reads left-to-right when looking out from inside the circle
+          for (const [rr, v] of [[R0, 0], [R1, 1]]){ const x3 = Math.cos(a3) * rr, z3 = Math.sin(a3) * rr; pos3.push(x3, hAt(x3, z3) + .12, z3); uv3.push(i / N2, v); } }
+        for (let i = 0; i < N2; i++){ const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+        const g3 = new THREE.BufferGeometry(); g3.setAttribute('position', new THREE.Float32BufferAttribute(pos3, 3)); g3.setAttribute('uv', new THREE.Float32BufferAttribute(uv3, 2)); g3.setIndex(idx);
+        const t3 = rt.clone(); t3.center.set(.5, .5); t3.needsUpdate = true; const mm = rmat.clone(); mm.map = t3;
+        const m3 = new THREE.Mesh(g3, mm); m3.renderOrder = 3; m3.userData.mid = mid; scene.add(m3); edgeTexts.push(m3); } }
 
     // where you are
     const [[s, w], [n, e]] = bom.bounds;
@@ -685,6 +694,7 @@
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
+      for (const m3 of edgeTexts){ const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, rot = out ? Math.PI : 0; if (m3.material.map.rotation !== rot) m3.material.map.rotation = rot; }
       tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
