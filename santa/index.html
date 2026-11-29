@@ -59,11 +59,11 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 <div class="ver" id="ver"></div>
 <div class="wrap" id="app"></div>
 
-<div class="modal" id="modal"><div class="card"><h2 id="mTitle"></h2><p id="mText" class="hint"></p><div class="row" style="margin-top:14px"><button class="ghost" id="mNo">Cancel</button><button id="mYes" style="flex:1">Yes</button></div></div></div>
+<div class="modal" id="modal"><div class="card"><h2 id="mTitle"></h2><p id="mText" class="hint"></p><div id="mType" style="display:none"><label for="mIn" id="mLab"></label><input id="mIn" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="row" style="margin-top:14px"><button class="ghost" id="mNo">Cancel</button><button id="mYes" style="flex:1">Yes</button></div></div></div>
 
 <script>
 {
-const VERSION='1.8';
+const VERSION='1.9';
 const KEY='nolimits-secret-santa';
 const STORE='ss-organiser-v1';
 const $=s=>document.querySelector(s);
@@ -181,9 +181,12 @@ function linkFor(p){
   return base+'#'+encode({g:p.g,r:p.r,e:g.event,b:cleanBudget(g.budget)||'50',d:g.date||defaultDate()});
 }
 
-function ask(title,text,yes){
+function ask(title,text,yes,must){
   $('#mTitle').textContent=title;$('#mText').textContent=text;$('#modal').classList.add('on');
-  $('#mYes').onclick=()=>{$('#modal').classList.remove('on');yes()};
+  const y=$('#mYes'),t=$('#mType'),inp=$('#mIn');
+  t.style.display=must?'block':'none';inp.value='';y.textContent=must?'Confirm':'Yes';y.disabled=!!must;
+  if(must){$('#mLab').textContent=`Type ${must} to confirm`;inp.oninput=()=>{y.disabled=inp.value.trim().toUpperCase()!==must}}
+  y.onclick=()=>{if(y.disabled)return;$('#modal').classList.remove('on');yes()};
   $('#mNo').onclick=()=>$('#modal').classList.remove('on');
 }
 
@@ -244,7 +247,7 @@ function renderLinks(st){
     <p class="hint" style="margin-top:0">Each link only shows that person who they’re buying for. Don’t open other people’s links.</p>
     <ul>${st.pairs.map((p,i)=>`<li><span class="n">${esc(p.g)}</span><button data-sh="${i}">Send</button><button class="ghost" data-cp="${i}">Copy</button></li>`).join('')}</ul>
   </div>
-  <button class="big ghost" id="resetB" style="background:#fff;color:var(--red)">Start over</button>`;
+  <button class="danger" id="resetB">Start over (new draw)</button>`;
 }
 
 function bind(st){
@@ -269,8 +272,8 @@ function bind(st){
   const d=$('#drawB');
   if(d)d.onclick=()=>ask('Draw names?',`This locks the list of ${st.names.length} people and creates their links.`,()=>{st.pairs=drawAvoiding(st);save();renderSetup()});
   const r=$('#resetB');
-  if(r)r.onclick=()=>ask('Start over?','This throws away the current draw. Links already sent will still work but won’t match a new draw.',()=>{st.pairs=null;save();renderSetup()});
-  $('#delB').onclick=()=>ask(`Delete ${st.event}?`,'This removes the group and its draw. Links already sent will still open.',()=>{db.groups=db.groups.filter(g=>g.id!==st.id);saveLocal();cloudDelete(st.id);renderHome()});
+  if(r)r.onclick=()=>ask('Start over and redraw?','Careful: this throws away the current draw. Everyone’s already-sent link will still show their old person, which won’t match the new draw, so you’d have to resend every link.',()=>{st.pairs=null;save();renderSetup()},'RESET');
+  $('#delB').onclick=()=>ask(`Delete ${st.event}?`,'This removes the group and its draw from your account. Links already sent will still open.',()=>{db.groups=db.groups.filter(g=>g.id!==st.id);saveLocal();cloudDelete(st.id);renderHome()},'DELETE');
   document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=async()=>{
     const p=st.pairs[+b.dataset.sh],url=linkFor(p);
     const text=`Hi ${p.g}! 🎅 Here’s your ${st.event} link — tap to see who you’re buying for. Keep it secret!`;
