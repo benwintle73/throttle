@@ -452,7 +452,7 @@
       const hint = document.querySelector('#r3Page .r3-hint'); if (hint) hint.textContent = m === 'stand' ? 'Drag to look around · pinch to walk · tap a town name to stand there' : 'Drag to move · pinch to zoom · two fingers to turn and tilt · tap a town name to centre on it';
       if (m === 'map' && mode !== 'map') toMap();
       mode = m; mT = 0;
-      chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+      chips.style.display = m === 'map' ? 'flex' : 'none';
     }
     chips.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m === 'home'){ setFocus({ x: px, z: pz, lat: here.lat, lon: here.lon }); setMode('orbit'); return; } setMode(b.dataset.m); };
     setMode('orbit');
