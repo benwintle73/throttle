@@ -53,6 +53,7 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 .ver{position:fixed;top:max(10px,env(safe-area-inset-top));right:12px;font-size:12px;font-weight:700;color:#fff;background:rgba(0,0,0,.22);padding:4px 9px;border-radius:99px;z-index:5}
 .danger{background:none;color:#f6dede;text-decoration:underline;font-weight:600;width:100%;margin-top:4px}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <div class="ver" id="ver"></div>
@@ -62,7 +63,7 @@ li button{min-height:40px;padding:0 12px;font-size:14px}
 
 <script>
 {
-const VERSION='1.5';
+const VERSION='1.6';
 const KEY='nolimits-secret-santa';
 const STORE='ss-organiser-v1';
 const $=s=>document.querySelector(s);
@@ -95,12 +96,72 @@ function draw(names){
 function defaultDate(){const n=new Date(),y=n.getMonth()===11&&n.getDate()>25?n.getFullYear()+1:n.getFullYear();return y+'-12-25'}
 const cleanBudget=v=>String(v||'').replace(/[^0-9.]/g,'');
 const money=v=>{const c=cleanBudget(v);return c?'$'+c:''};
-const newGroup=name=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),event:name||'Secret Santa',budget:'50',date:defaultDate(),names:[],pairs:null});
+const newGroup=name=>({updated:Date.now(),id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),event:name||'Secret Santa',budget:'50',date:defaultDate(),names:[],pairs:null});
 
 let db={groups:[]},cur=null;
 try{const s=JSON.parse(localStorage.getItem(STORE));if(s&&Array.isArray(s.groups))db=s;else if(s&&s.names){db.groups=[Object.assign(newGroup(),s)]}}catch(e){}
-const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}};
+const save=()=>{const g=G();if(g)g.updated=Date.now();try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}schedulePush()};
 const G=()=>db.groups.find(g=>g.id===cur);
+
+// --- cloud sync (Supabase, same account as the weather app) ---
+const SB_URL='https://nkkhbtrrytctpfwjenrz.supabase.co';
+const SB_KEY='sb_publishable_1bZLkfdxFTM4w3SWqPklDw_l3leLxxl'; // publishable key: row-level security keeps each person's groups private
+const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}}):null;
+let user=null,syncState='',authErr='',pushT=null;
+const saveLocal=()=>{try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}};
+function schedulePush(){if(!user)return;clearTimeout(pushT);pushT=setTimeout(push,700)}
+async function push(){
+  if(!sb||!user)return;
+  const rows=db.groups.map(g=>({user_id:user.id,id:g.id,data:g,updated_at:new Date(g.updated||Date.now()).toISOString()}));
+  if(!rows.length)return;
+  const {error}=await sb.from('santa_groups').upsert(rows,{onConflict:'user_id,id'});
+  if(error){syncState='Couldn’t sync — will retry';}else{db.groups.forEach(g=>g.synced=true);saveLocal();syncState='Saved to your account';}
+  paintSync();
+}
+async function pull(){
+  const {data,error}=await sb.from('santa_groups').select('id,data');
+  if(error){syncState='Couldn’t load from your account';return}
+  const remote=new Map(data.map(r=>[r.id,r.data]));
+  // drop local groups that were synced before but deleted on another device
+  db.groups=db.groups.filter(g=>remote.has(g.id)||!g.synced);
+  for(const [id,rg] of remote){
+    const i=db.groups.findIndex(g=>g.id===id);
+    if(i<0)db.groups.push(rg);else if((rg.updated||0)>(db.groups[i].updated||0))db.groups[i]=rg;
+  }
+  db.groups.sort((a,b)=>(b.updated||0)-(a.updated||0));
+  saveLocal();await push();
+}
+async function cloudDelete(id){if(sb&&user){await sb.from('santa_groups').delete().eq('id',id)}}
+async function startCloud(){
+  if(!sb){syncState='Offline — saved on this phone only';return}
+  const {data}=await sb.auth.getSession();
+  if(data.session){user=data.session.user;syncState='Syncing…';paintSync();await pull();if(!cur&&!location.hash.slice(1))renderHome()}
+}
+function paintSync(){const el=$('#sync');if(el)el.innerHTML=cloudCard()}
+function cloudCard(){
+  if(!sb)return `<p class="hint" style="margin:0">Cloud sync unavailable right now. Your Secret Santas are saved on this phone.</p>`;
+  if(user)return `<div class="row" style="align-items:center"><p class="hint" style="margin:0;flex:1"><span class="ok">☁︎ ${esc(syncState||'Saved to your account')}</span><br>${esc(user.email||'')}</p><button class="ghost" id="outB">Sign out</button></div>`;
+  return `<h2>Keep them in the cloud</h2>
+    <p class="hint" style="margin:-6px 0 4px">Sign in so your Secret Santas are saved to your account and you can resend links any time, on any device. Same login as your weather app.</p>
+    <form id="authF"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required>
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required minlength="6">
+    ${authErr?`<p class="hint" style="color:var(--red)">${esc(authErr)}</p>`:''}
+    <div class="row" style="margin-top:12px"><button style="flex:1" data-m="in">Sign in</button><button class="ghost" data-m="up">Create account</button></div></form>`;
+}
+function bindCloud(){
+  const f=$('#authF');
+  if(f){let mode='in';f.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>mode=b.dataset.m);
+    f.onsubmit=async e=>{e.preventDefault();authErr='';const email=$('#em').value.trim(),password=$('#pw').value;
+      const btns=f.querySelectorAll('button');btns.forEach(b=>b.disabled=true);
+      try{
+        const r=mode==='up'?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password});
+        if(r.error)throw r.error;
+        if(!r.data.session){authErr='Check your email to confirm your account, then sign in here.'}
+        else{user=r.data.user;syncState='Syncing…';await pull()}
+      }catch(err){const m=(err&&err.message)||'Something went wrong';authErr=/invalid login/i.test(m)?'Email or password is incorrect.':/not confirmed/i.test(m)?'Please confirm your email first — check your inbox.':m}
+      renderHome()};}
+  const o=$('#outB');if(o)o.onclick=async()=>{await sb.auth.signOut();user=null;syncState='';renderHome()};
+}
 
 function linkFor(p){
   const g=G(),base=location.href.split('#')[0];
@@ -126,7 +187,9 @@ function renderHome(){
     <form class="row" id="newF"><input id="gn" placeholder="e.g. Wintle family" autocomplete="off"><button>Create</button></form>
     <ul>${db.groups.map(g=>`<li class="grp" data-open="${esc(g.id)}"><span class="n">${esc(g.event)}<span class="s">${g.names.length} people · ${esc(money(g.budget))} · ${esc(fmtDate(g.date))}</span></span><span class="tag ${g.pairs?'':'w'}">${g.pairs?'Drawn':'Setting up'}</span></li>`).join('')}</ul>
     ${db.groups.length?'':'<p class="empty">None yet. Give your first one a name above.</p>'}
-  </div>`;
+  </div>
+  <div class="card" id="sync">${cloudCard()}</div>`;
+  bindCloud();
   $('#newF').onsubmit=e=>{e.preventDefault();const g=newGroup($('#gn').value.trim());db.groups.unshift(g);save();cur=g.id;renderSetup()};
   document.querySelectorAll('[data-open]').forEach(li=>li.onclick=()=>{cur=li.dataset.open;renderSetup()});
 }
@@ -186,7 +249,7 @@ function bind(st){
   if(d)d.onclick=()=>ask('Draw names?',`This locks the list of ${st.names.length} people and creates their links.`,()=>{st.pairs=draw(st.names);save();renderSetup()});
   const r=$('#resetB');
   if(r)r.onclick=()=>ask('Start over?','This throws away the current draw. Links already sent will still work but won’t match a new draw.',()=>{st.pairs=null;save();renderSetup()});
-  $('#delB').onclick=()=>ask(`Delete ${st.event}?`,'This removes the group and its draw from this phone. Links already sent will still open.',()=>{db.groups=db.groups.filter(g=>g.id!==st.id);save();renderHome()});
+  $('#delB').onclick=()=>ask(`Delete ${st.event}?`,'This removes the group and its draw. Links already sent will still open.',()=>{db.groups=db.groups.filter(g=>g.id!==st.id);saveLocal();cloudDelete(st.id);renderHome()});
   document.querySelectorAll('[data-sh]').forEach(b=>b.onclick=async()=>{
     const p=st.pairs[+b.dataset.sh],url=linkFor(p);
     const text=`Hi ${p.g}! 🎅 Here’s your ${st.event} link — tap to see who you’re buying for. Keep it secret!`;
@@ -267,6 +330,7 @@ function route(){
 window.addEventListener('hashchange',route);
 $('#ver').textContent='v'+VERSION;
 route();
+startCloud();
 
 // --- auto-update: check version.json and reload when a new version is live ---
 let revealed=false;document.addEventListener('click',e=>{if(e.target.closest('#gift'))revealed=true});
