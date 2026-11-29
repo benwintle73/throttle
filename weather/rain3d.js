@@ -340,10 +340,10 @@
       const R = 2600, dLat = R / 111320, dLon = R / (111320 * Math.cos(at.lat * Math.PI / 180));
       const b2 = [[at.lat - dLat, at.lon - dLon], [at.lat + dLat, at.lon + dLon]];
       const toX = lon => (lon - w) / (e - w) * G - half, toZ = lat => (n - lat) / (n - s) * G - half;
-      const [photo, bjson] = await Promise.all([
-        groundTexture(b2, 3, 0, true),
-        overpass(`[out:json][timeout:30];way[building](around:${R},${at.lat},${at.lon});out geom;`),
-      ]);
+      // photos first (quick); buildings follow when OpenStreetMap answers (slower for big towns, so a smaller area there)
+      const bigTown = labels.some(l => l.big && l.name === nm), RB = bigTown ? 1500 : R;
+      const bP = overpass(`[out:json][timeout:40];way[building](around:${RB},${at.lat},${at.lon});out geom;`);
+      const photo = await groundTexture(b2, 3, 0, true);
       if (!st){ closeUp.busy--; return; }
       // photo patch following the ground
       const x0 = toX(b2[0][1]), x1 = toX(b2[1][1]), z0 = toZ(b2[1][0]), z1 = toZ(b2[0][0]);
@@ -352,6 +352,8 @@
       pg.computeVertexNormals();
       const ptex = new THREE.CanvasTexture(photo); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 8;
       const patch = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: ptex })); patch.rotation.x = -Math.PI / 2; patch.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); scene.add(patch);
+      note.textContent = `${nm}: photos loaded, fetching buildings…`;
+      const bjson = await bP; if (!st){ closeUp.busy--; return; }
       // buildings: footprints raised to their real height (levels x 3 m, or 4 m for a house), stretched x3 like the hills
       const pos2 = [], nor = []; let count = 0;
       ((bjson && bjson.elements) || []).forEach(el => {
