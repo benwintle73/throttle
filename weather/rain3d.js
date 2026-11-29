@@ -123,13 +123,13 @@
     { const c = document.createElement('canvas'); c.width = 4; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
       gr.addColorStop(0, '#0A1428'); gr.addColorStop(.55, '#23314E'); gr.addColorStop(1, '#46597A'); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
       const sky = new THREE.CanvasTexture(c); sky.colorSpace = THREE.SRGBColorSpace; scene.background = sky; }
-    const cam = new THREE.PerspectiveCamera(60, W / H, .1, 400);
-    const half = G / 2, km = bom.km / G;     // scene units are grid cells; km per cell
+    const cam = new THREE.PerspectiveCamera(60, W / H, .03, 400);
+    const half = G / 2, km = 2 * bom.km / G;     // scene units are grid cells; km per cell (BoM's size is the radius, so the picture is twice that across)
 
     // ground
     const gt = new THREE.CanvasTexture(groundCanvas); gt.colorSpace = THREE.SRGBColorSpace; gt.anisotropy = 4;
     // heights: metres -> scene units (1 unit = 1 cell), stretched x3 so hills read; capped below the clouds
-    const EX = 3, toU = m => Math.min(TOP - 1.5, m / 1000 * (G / bom.km) * EX);
+    const EX = 3, toU = m => Math.min(TOP - 1.5, m / 1000 * (G / (2 * bom.km)) * EX);
     const hAtCell = (gx, gy) => toU(elev[Math.max(0, Math.min(G - 1, gy)) * G + Math.max(0, Math.min(G - 1, gx))]);
     const hAt = (x, z) => { const fx = x + half - .5, fz = z + half - .5, ix = Math.floor(fx), iz = Math.floor(fz), ax = fx - ix, az = fz - iz;
       return (hAtCell(ix, iz) * (1 - ax) + hAtCell(ix + 1, iz) * ax) * (1 - az) + (hAtCell(ix, iz + 1) * (1 - ax) + hAtCell(ix + 1, iz + 1) * ax) * az; };
@@ -145,6 +145,18 @@
     const far = new THREE.Mesh(new THREE.PlaneGeometry(G * 12, G * 12), new THREE.MeshBasicMaterial({ color: 0x2A3850 }));
     far.rotation.x = -Math.PI / 2; far.position.y = -.12; scene.add(far);
 
+    // radar coverage: the ring is where this radar's picture ends; beyond it the rain shown is unknown
+    { const pts2 = []; for (let i = 0; i <= 256; i++){ const a3 = i / 256 * Math.PI * 2, x = Math.cos(a3) * (half - .5), z = Math.sin(a3) * (half - .5); pts2.push(new THREE.Vector3(x, hAt(x, z) + .25, z)); }
+      const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2, true), 256, .14, 6, true), new THREE.MeshBasicMaterial({ color: 0x7FD4FF, transparent: true, opacity: .9 })); scene.add(ring);
+      const band = new THREE.Mesh(new THREE.RingGeometry(half - .5, half * 1.5, 128, 1), new THREE.MeshBasicMaterial({ color: 0x0A1020, transparent: true, opacity: .45, depthWrite: false }));
+      band.rotation.x = -Math.PI / 2; band.position.y = .3; scene.add(band);
+      const c = document.createElement('canvas'), x = c.getContext('2d'), txt = `Edge of ${bom.name} radar · ${bom.km} km out`; x.font = '600 30px -apple-system,system-ui,sans-serif';
+      const tw = Math.ceil(x.measureText(txt).width) + 26; c.width = tw; c.height = 48; x.font = '600 30px -apple-system,system-ui,sans-serif';
+      x.fillStyle = 'rgba(20,60,90,.75)'; x.beginPath(); x.roundRect(0, 0, tw, 48, 24); x.fill(); x.fillStyle = '#BFE9FF'; x.textBaseline = 'middle'; x.fillText(txt, 13, 25);
+      const rt = new THREE.CanvasTexture(c); rt.colorSpace = THREE.SRGBColorSpace;
+      for (const a3 of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: rt, depthWrite: false, transparent: true, sizeAttenuation: false }));
+        sp.scale.set(.03 * tw / 48, .03, 1); sp.center.set(.5, 0); const x2 = Math.cos(a3) * (half - .5), z2 = Math.sin(a3) * (half - .5); sp.position.set(x2, hAt(x2, z2) + .6, z2); scene.add(sp); } }
+
     // where you are
     const [[s, w], [n, e]] = bom.bounds;
     const px = (here.lon - w) / (e - w) * G - half, pz = (n - here.lat) / (n - s) * G - half;
@@ -155,16 +167,10 @@
     // towns (added once OpenStreetMap answers): a scatter of low houses sized to the town, plus name labels that take turns
     const labels = [];
     function addPlaces(places){
-      const bld = [];
       const near = places.map(t => ({ t, x: (t.lon - w) / (e - w) * G - half, z: (n - t.lat) / (n - s) * G - half })).filter(o => Math.abs(o.x) < half && Math.abs(o.z) < half);
       let homeTown = null, hd = 1e9; near.forEach(o => { const d = Math.hypot(o.x - px, o.z - pz); if (d < hd && o.t.kind !== 'village'){ hd = d; homeTown = o; } });
       near.forEach(({ t, x: tx, z: tz }) => {
         const city = t.kind === 'city', town = t.kind === 'town', big = city && t.pop > 50000;
-        const cnt = city ? (big ? 700 : 400) : town ? 90 + Math.min(160, t.pop / 60) : 14, rad = city ? (big ? 2.6 : 1.8) : town ? .7 + Math.min(.7, t.pop / 15000) : .22;
-        for (let i = 0; i < cnt; i++){ const a2 = Math.random() * 6.28, r = Math.sqrt(Math.random()) * rad, core = 1 - r / rad;
-          // houses are low; only big cities get a few taller buildings in the middle
-          const ht = big && core > .8 && Math.random() < .25 ? .08 + Math.random() * .14 : .012 + Math.random() * (core > .7 && !(t.kind === 'village') ? .035 : .02);
-          bld.push([tx + Math.cos(a2) * r, tz + Math.sin(a2) * r, .025 + Math.random() * .035, ht]); }
         if (t.kind !== 'village'){
           const c = document.createElement('canvas'), x = c.getContext('2d'), f = city ? 40 : 32; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
           const tw = Math.ceil(x.measureText(t.name).width) + 28; c.width = tw; c.height = f + 22; x.font = `700 ${f}px -apple-system,system-ui,sans-serif`;
@@ -175,12 +181,14 @@
           labels.push({ sp, home: homeTown && homeTown.t === t, big: city });
         }
       });
-      if (bld.length){
-        const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xFFFFFF }), bld.length), Mb = new THREE.Matrix4(), qb = new THREE.Quaternion(), vb = new THREE.Vector3(), sb = new THREE.Vector3(), up3 = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-        bld.forEach(([x, z, wd, ht], i) => { qb.setFromAxisAngle(up3, Math.random() * 1.6); vb.set(x, hAt(x, z) + ht / 2, z); sb.set(wd, ht, wd * (.7 + Math.random() * .6)); Mb.compose(vb, qb, sb); bm.setMatrixAt(i, Mb);
-          const roof = Math.random(); bm.setColorAt(i, roof < .45 ? col.setHSL(.02, .45, .45) : roof < .8 ? col.setHSL(.58, .08, .68) : col.setHSL(.1, .2, .82)); });
-        scene.add(bm);
-      }
+      const glow = document.createElement('canvas'); glow.width = glow.height = 64; { const x = glow.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, 'rgba(255,214,140,.8)'); gr.addColorStop(.3, 'rgba(255,190,110,.3)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); }
+      const gTex = new THREE.CanvasTexture(glow);
+      near.forEach(({ t, x: tx, z: tz }) => {
+        const r = t.kind === 'city' ? 3.2 : t.kind === 'town' ? 1.1 + Math.min(.8, t.pop / 12000) : .45;
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: gTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: t.kind === 'village' ? .25 : .45 }));
+        m.rotation.x = -Math.PI / 2; m.position.set(tx, hAt(tx, tz) + .08, tz); m.renderOrder = 1; scene.add(m);
+      });
     }
     // only a few names at once: your own town stays, the nearest others take turns fading in and out
     let lblT = 0, lblI = 0; const tmpV = new THREE.Vector3(), frus = new THREE.Frustum(), pm = new THREE.Matrix4();
@@ -279,11 +287,11 @@
     const dir = wsum ? new THREE.Vector3(cx / wsum - px, 0, cz / wsum - pz) : new THREE.Vector3(0, 0, -1);
     if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
     const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
-    const LIM = half * 1.5, clampPos = p => { p.x = Math.max(-LIM, Math.min(LIM, p.x)); p.z = Math.max(-LIM, Math.min(LIM, p.z)); p.y = Math.max(hAt(p.x, p.z) + .6, Math.min(90, p.y)); };
+    const LIM = half * 1.5, clampPos = p => { p.x = Math.max(-LIM, Math.min(LIM, p.x)); p.z = Math.max(-LIM, Math.min(LIM, p.z)); p.y = Math.max(hAt(p.x, p.z) + .3, Math.min(90, p.y)); };
     const MODES = {
       orbit:  t => { const a = t * .12 + Math.atan2(dir.z, dir.x) + Math.PI; return [new THREE.Vector3(px + Math.cos(a) * 30, 14, pz + Math.sin(a) * 30), pin3]; },
       through:t => { const c = rainC(), u = ((t * 5) % 140) - 70, p = new THREE.Vector3(c.x - dir.z * u, 0, c.z + dir.x * u); p.y = Math.max(3.6, hAt(p.x, p.z) + 1.5); return [p, p.clone().add(new THREE.Vector3(-dir.z * 12, -.6, dir.x * 12))]; },
-      rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(px - dir.x * (3 + 46 * e), 1.4 + 40 * e, pz - dir.z * (3 + 46 * e)), pin3]; },
+      rise:   t => { const u = (t % 22) / 22, e = u * u * (3 - 2 * u); return [new THREE.Vector3(px - dir.x * (6 + 44 * e), 1.6 + 40 * e, pz - dir.z * (6 + 44 * e)), pin3]; },
       top:    t => { const a = t * .06, c = rainC(), mx = (px + c.x) / 2, mz = (pz + c.z) / 2; return [new THREE.Vector3(mx + Math.sin(a) * 6, 95, mz + Math.cos(a) * 6), new THREE.Vector3(mx, 0, mz)]; },
       chase:  t => { const c = rainC(), a = t * .18; return [new THREE.Vector3(c.x + Math.cos(a) * 22, 11, c.z + Math.sin(a) * 22), new THREE.Vector3(c.x, 3, c.z)]; },
       low:    t => { const a = t * .05, r = 40; const p = new THREE.Vector3(px + Math.cos(a) * r, 0, pz + Math.sin(a) * r); p.y = hAt(p.x, p.z) + 1.4; const l = new THREE.Vector3(px + Math.cos(a + .6) * r, 0, pz + Math.sin(a + .6) * r); l.y = hAt(l.x, l.z) + 1.6; return [p, l]; },
@@ -295,10 +303,10 @@
     // Fly myself: one joystick (up = forward, down = back, sideways = turn) and a height slider; the camera tilts itself
     const stick = document.getElementById('r3Stick'), knob = stick.querySelector('i'), alt = document.getElementById('r3Alt'), altK = alt.querySelector('i');
     let sx = 0, sy = 0, altV = .3, altCur = 0;
-    const altOf = v => 1.2 + v * v * 55;
+    const altOf = v => .35 + v * v * 55;
     const setAlt = v => { altV = Math.max(0, Math.min(1, v)); altK.style.bottom = `calc(${altV * 100}% - ${altV * 44}px)`; };
     function setMode(m){
-      if (m === 'free' && mode !== 'free'){ const d = look.clone().sub(cam.position); yaw = Math.atan2(-d.x, -d.z); altCur = cam.position.y; setAlt(Math.sqrt(Math.max(0, (cam.position.y - hAt(cam.position.x, cam.position.z) - 1.2) / 55))); }
+      if (m === 'free' && mode !== 'free'){ const d = look.clone().sub(cam.position); yaw = Math.atan2(-d.x, -d.z); altCur = cam.position.y; setAlt(Math.sqrt(Math.max(0, (cam.position.y - hAt(cam.position.x, cam.position.z) - .35) / 55))); }
       mode = m; mT = 0; pad.style.display = m === 'free' ? '' : 'none';
       chips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
     }
@@ -333,13 +341,13 @@
     document.getElementById('r3Play').onclick = () => { playing = !playing; document.getElementById('r3Play').textContent = playing ? '❚❚' : '▶'; };
     document.getElementById('r3Play').textContent = '❚❚';
     document.getElementById('r3Home').onclick = () => setMode('orbit');
-    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Map © OpenStreetMap contributors · Heights exaggerated · Buildings illustrative · 1 grid square ≈ ${Math.round(km * 8)} km`;
+    document.getElementById('r3Credit').textContent = `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology · Map © OpenStreetMap contributors · Heights exaggerated · about ${Math.round(km)} km per square on the radar`;
     show(ft);
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
       if (mode === 'free'){
         // speed grows with height so low flying feels close and high flying covers ground
-        const speed = 6 + altV * 30; yaw -= sx * dt * 1.4; if (Math.abs(sy) > .08) moveBy(-sy * dt * speed);
+        const speed = 2 + altV * altV * 34; yaw -= sx * dt * 1.4; if (Math.abs(sy) > .08) moveBy(-sy * dt * speed);
         const ground2 = hAt(cam.position.x, cam.position.z); altCur += (ground2 + altOf(altV) - altCur) * Math.min(1, dt * 3); cam.position.y = altCur;
         clampPos(cam.position); altCur = cam.position.y;
         const pitchWant = -.12 - altV * .75; pitch += (pitchWant - pitch) * Math.min(1, dt * 3);
