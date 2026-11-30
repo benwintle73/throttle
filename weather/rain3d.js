@@ -433,21 +433,27 @@
       for (let i = 0; i < 26; i++){ const r = 18 + Math.random() * 26, cx = 64 + (Math.random() - .5) * 52, cy = 64 + (Math.random() - .5) * 40, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
         gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); } }
     const puffT = new THREE.CanvasTexture(puff);
-    const cN = zone.length * 2, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN);
+    // plus a sparse layer over the whole radar circle for the cloud deck (overcast with no rain)
+    const deckCells = []; for (let y = 1; y < G; y += 2) for (let x = 1; x < G; x += 2){ const dx = x - half, dy = y - half; if (dx * dx + dy * dy < half * half * .96) deckCells.push(y * G + x); }
+    const cN = zone.length * 2 + deckCells.length, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN), cDk = new Float32Array(cN);
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
-    const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1));
-    const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };   // clouds and rain fade in and out gently around flights
+    deckCells.forEach((i, k) => { const n2 = zone.length * 2 + k; cPos.set([i % G - half + Math.random() * 2 - 1, TOP + .3 + Math.random() * .9, Math.floor(i / G) - half + Math.random() * 2 - 1], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = 1; });
+    const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1));
+    const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };
+    const deckU = { value: 0 }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { vis: visU, lit: litU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
-      vertexShader: FIELD + `attribute float rnd; uniform float scale; uniform vec3 flP; uniform float flA; varying float vI; varying float vD; varying float vR; varying float vF;
-        void main(){ float I = rainAt(position.xz); vI = I; vR = rnd; vec3 p = position; p.y += I * 1.6 + rnd * .4;
+      uniforms: { vis: visU, lit: litU, deck: deckU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      vertexShader: FIELD + `attribute float rnd; attribute float dk; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
+        void main(){ float I = rainAt(position.xz); vI = I; vR = rnd;
+          float D = deck * step(rnd, deck * 1.15 - .05); float C = dk > .5 ? D * .5 : I; vC = C;   // deck puffs follow the cloud cover (more show the cloudier it is); rain puffs follow the radar
+          vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
           vec3 dd = position - flP; vF = flA * exp(-dot(dd.xz, dd.xz) / 40.0);
-          gl_PointSize = I < .03 ? 0.0 : min(900.0, (2.2 + I * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
-      fragmentShader: `uniform float vis; uniform float lit; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF;
+          gl_PointSize = C < .03 ? 0.0 : min(900.0, (dk > .5 ? 4.2 + rnd * 2.0 : 2.2 + C * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
+      fragmentShader: `uniform float vis; uniform float lit; uniform float deck; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
-          float a = texture2D(puff, uv).a * smoothstep(.03, .18, vI); if (a < .01) discard;
-          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)) * (.85 + .15 * (1.0 - gl_PointCoord.y)); col *= .3 + .7 * lit; col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
+          float a = texture2D(puff, uv).a * smoothstep(.03, .18, vC); if (a < .01) discard;
+          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)); col = mix(col, vec3(.66,.69,.75), deck * .55 * (1.0 - smoothstep(.1, .75, vI))); col *= (.85 + .15 * (1.0 - gl_PointCoord.y));   // overcast reads grey col *= .3 + .7 * lit; col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
           float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0); gl_FragColor = vec4(mix(col, fogC, f), a * 1.25 * (1.0 - f) * vis); }` });
     const clouds = new THREE.Points(cGeo, cloudMat); clouds.frustumCulled = false; clouds.renderOrder = 2; scene.add(clouds);
 
@@ -729,6 +735,7 @@
         const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
       tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
+      deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);   // cloud cover eases in when the place's weather arrives
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
@@ -878,9 +885,10 @@
     const wGeo = new THREE.BufferGeometry(); wGeo.setAttribute('position', new THREE.BufferAttribute(wPos, 3));
     const wLines = new THREE.LineSegments(wGeo, new THREE.LineBasicMaterial({ color: 0xE6F0FF, transparent: true, opacity: 0, depthWrite: false })); wLines.frustumCulled = false; scene.add(wLines);
     const wv = new THREE.Vector2(); let wKmh = 0;
-    const getWx = (tries) => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
+    const getWx = (tries) => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&wind_speed_unit=kmh&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
       if (j.timezone){ placeTZ = j.timezone; lastLabel = ''; startClock(j.timezone, j.utc_offset_seconds); }   // redraw the timeline in local time
-      const c = j.current; if (!c) return; wKmh = c.wind_speed_10m; const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
+      const c = j.current; if (!c) return; wKmh = c.wind_speed_10m;
+      if (c.cloud_cover != null) deckGo.to = Math.max(0, Math.min(1, (c.cloud_cover - 15) / 80));   // 15% or less: clear; 95%+: a full grey deck const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
       windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
       const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
       setChip('wind', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>${Math.round(wKmh)} km/h ${pts}${c.wind_gusts_10m > wKmh + 10 ? ` · gusts ${Math.round(c.wind_gusts_10m)}` : ''}`);
