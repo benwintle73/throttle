@@ -259,10 +259,66 @@
   body.lite .gmotes i:nth-child(even){display:none}
   /* Reduce Motion: the scene holds still (frozen where it is, not removed) and cards stop pulsing */
   @media (prefers-reduced-motion:reduce){
-    .bg *,.bg *::before,.bg *::after,#content .card,#content .card *,#content .card::before,#content .card::after,.svpill *{animation-play-state:paused!important}
+    .bg *,.bg *::before,.bg *::after{animation-play-state:paused!important}
+    #content .card,#content .card *,#content .card::before,#content .card::after,.svpill *{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important}
     .bnav i,.cust-in,.stale-b{transition:none!important;animation:none!important}
     html{scroll-behavior:auto!important}
   }
+  /* ===== desktop dashboard: one 12-column grid ===== */
+  html.dashv .app{max-width:1520px}
+  html.dashv .svpill{display:none!important}
+  .dgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:stretch}
+  .dgrid .dg > .card,.dgrid .dg > section{margin:0}
+  .dg-alerts,.dg-rain,.dg-hours,.dg-extras{grid-column:span 12}
+  .dg-alerts > *{margin:0}
+  .dg-now{grid-column:span 4;display:flex;min-width:0}
+  .dg-now.wide{grid-column:span 12}
+  .dg-sky{grid-column:span 8;display:flex;min-width:0}
+  .dg-nowcard{flex:1;display:flex;flex-direction:column;justify-content:space-between;padding:6px 22px 18px!important}
+  .dg-nowcard .hero{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .dg-nowcard .hero{padding:16px 0 10px}
+  .dg-tmrw{border-top:1px solid var(--line);padding-top:16px;margin-top:8px}
+  .dg-tmrw .tm-top{display:flex;align-items:center;gap:14px}
+  .dg-tmrw .tm-ic svg,.dg-tmrw .tm-ic img{width:52px;height:52px}
+  .dg-tmrw .tm-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .dg-tmrw .tm-mid small{font-size:11.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;opacity:.78}
+  .dg-tmrw .tm-mid b{font-size:19px} .dg-tmrw .tm-mid span{font-size:13.5px;opacity:.85}
+  .dg-tmrw .tm-t{text-align:right;display:flex;flex-direction:column} .dg-tmrw .tm-t b{font-size:30px;font-weight:600;line-height:1} .dg-tmrw .tm-t span{opacity:.75;font-size:15px}
+  .dg-sky > .r3card{flex:1;display:flex;flex-direction:column}
+  .dg-sky .sv{flex:1;height:auto;min-height:300px}
+  .dg-sky .sv-stage{transform:scale(1.65);transform-origin:50% 58%}
+  .dg-sky .sv-pin{top:24%;height:34%}
+  .dg-sky .sv-info{left:22px;bottom:20px} .dg-sky .sv-info b{font-size:26px} .dg-sky .sv-info span{font-size:14.5px}
+  .dg-sky .sv-go{width:44px;height:44px;right:18px;bottom:18px}
+  .dg-rain{display:flex;gap:14px;align-items:stretch}
+  .dg-rain > section{flex:1;min-width:0}
+  .dgrid .dg-radar{color:inherit;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 26px!important;margin:0;min-height:58px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;transition:transform .15s}
+  .dg-radar:hover{transform:translateY(-1px)} .dg-radar svg{width:20px;height:20px}
+  body.gold .dgrid .dg-radar{background:rgba(42,34,22,.72);border-color:rgba(215,168,69,.45);color:#F0CF78}
+  body.neon .dgrid .dg-radar{border-radius:3px;background:#000;border:2px solid #fff}
+  .dg-week{grid-column:span 5;display:flex;min-width:0} .dg-right{grid-column:span 7;display:flex;flex-direction:column;gap:20px;min-width:0}
+  .dg-week.wide,.dg-right.wide{grid-column:span 12}
+  .dg-cond{display:flex} .dg-clim{flex:1;display:flex} .dg-clim > .card{flex:1;margin:0}
+  .dg-week > .card{flex:1;display:flex;flex-direction:column;justify-content:space-between}
+  .dg-week .tm-foot{display:none}   /* radar lives in the rain strip; the week is always open here */
+  .dg-week .daily-card h2{margin-bottom:6px}
+  .dg-week h2.fold{pointer-events:none} .dg-week h2.fold > svg:last-child{display:none}
+  .dg-cond > .grid{flex:1;margin:0;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+  .dg-cond .card.stat{min-height:0}
+  .dg-cond .card.stat{margin:0}
+  .dg-extras{margin-top:10px}
+  .dg-xhead{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;border-top:1px solid rgba(255,255,255,.22);color:#fff;cursor:pointer;padding:18px 4px 14px;font:inherit;text-align:left;text-shadow:0 1px 12px rgba(0,0,0,.25)}
+  .dg-xhead span{font-size:24px;font-weight:700} .dg-xhead small{font-size:14px;opacity:.8}
+  .dg-xhead svg{margin-left:auto;width:24px;height:24px;transition:transform .2s}
+  .dg-extras.shut .dg-xhead svg{transform:rotate(-90deg)}
+  .dg-xgrid{columns:3 330px;column-gap:20px}
+  .dg-xgrid > section,.dg-xgrid > .mv{break-inside:avoid;display:block;width:100%;margin:0 0 20px!important}
+  .dg-extras.shut .dg-xgrid{display:none}
+  @media (max-width:1279px){ .dg-now{grid-column:span 5} .dg-sky{grid-column:span 7} .dg-week{grid-column:span 5} .dg-right{grid-column:span 7} }
+  @media (max-width:1199px){ .dg-week,.dg-right{grid-column:span 12} }
+  @media (max-width:1099px){ .dgrid{gap:16px} .dg-week,.dg-right{grid-column:span 12} .dg-sky .sv{min-height:280px} .dg-xgrid{columns:2 300px} }
+  @media (max-width:900px){ .dg-now,.dg-sky{grid-column:span 12} .dg-sky .sv{min-height:300px} .dg-nowcard .hero{padding-top:10px} }
+  @media (min-width:1700px){ html.dashv .app{max-width:1760px} .dg-sky .sv{min-height:360px} .dgrid{gap:24px} }
   /* cards */
   .card{
     background:var(--glass);border:1px solid var(--line);border-radius:26px;
@@ -398,6 +454,7 @@
   .edit-done{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%) translateY(120px);z-index:40;
     border:0;border-radius:999px;padding:14px 34px;background:#fff;color:#222;font:700 16px 'Outfit',sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .25s;cursor:pointer}
   .edit-done.show{transform:translateX(-50%) translateY(0)}
+  .edit-done:not(.show){visibility:hidden;transition:transform .3s,visibility 0s .3s}
   body.neon .edit-done{border-radius:2px;background:#000;color:#fff;border:2px solid #fff;font-family:'Anton',sans-serif;font-weight:400;letter-spacing:1px;text-transform:uppercase}
   .refresh-wrap .refresh + .refresh{margin-left:8px}
   .tmrw{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px auto 0;padding:8px 14px;border-radius:16px;background:rgba(0,0,0,.14);font-size:14px;max-width:360px;text-shadow:none}
@@ -2081,7 +2138,7 @@ async function refreshNow(){
 /* ---------- 7-day forecast: folds down to tomorrow ---------- */
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
 function dailyCardHTML(days, d){
-  const open = navView === 'forecast' || !!store.get('wx_daily_open', false), dy = d.daily;
+  const open = navView === 'forecast' || layoutCols() > 1 || !!store.get('wx_daily_open', false), dy = d.daily;
   if (open) return `<section class="card daily-card open" id="dailyCard">
       <h2 class="fold" onclick="toggleDaily()">${svgCal()} 7-day forecast${CHEV}</h2>
       ${days.join('')}
@@ -2216,7 +2273,7 @@ function render(d){
   const sig = [cols, navOn(), editLayout, layoutOrder().join(), JSON.stringify(store.get('wx_hidden', [])), theme, !!store.get('wx_daily_open', false), navView === 'forecast', !!alertsHTML(d, start), store.get('wx_arrange', false), JSON.stringify(store.get('wx_cols', {}))].join('|');
   if (!(sig === renderSig && patchPage(pageHTML, SECTIONS))){
     $('content').innerHTML = pageHTML;
-    if (cols > 1) arrangeDash(SECTIONS, cols);
+    if (cols > 1) arrangeDash(SECTIONS);
     renderCards = {}; layoutOrder().forEach(k => renderCards[k] = cardHTML(SECTIONS, k));
     renderTop = topParts(pageHTML);
   }
@@ -3628,7 +3685,7 @@ function crackCookie(el){
   el.classList.add('cracking');
   setTimeout(() => {
     store.set('wx_cookie', { day: localDay(), text: F[Math.floor(Math.random() * F.length)], nums: luckyNums() });
-    const c = $('funCard'); if (c) c.outerHTML = funCard();
+    redrawCard('fun', funCard());
   }, 700);
 }
 // Movie quote of the day: random per person per day, 3 choices, one guess (or just reveal)
@@ -3665,7 +3722,7 @@ function pickMovie(k){
   m.picked = k;
   if (k >= 0){ m.played = (m.played || 0) + 1; if (m.choices[k] === window.MOVIE_QUOTES[m.i].m) m.score = (m.score || 0) + 1; }
   store.set('wx_movie', m);
-  const el = $('funCard'); if (el) el.outerHTML = funCard();
+  redrawCard('fun', funCard());
 }
 function funFact(){ const F = window.FUN_FACTS || []; return F.length ? F[(localDay() * 7) % F.length] : ''; }
 const OTD_DARK = /\b(kill|killed|killing|bomb|murder|massacre|war|wars|attack|terror|shot|shooting|assassin|execut|genocide|died|death|dead|serial|crash|disaster|earthquake|tsunami|famine|hijack|riot|invad|invasion|battle|siege|slave|rape|abuse|suicide|hostage|explos|sank|sinking|holocaust|nazi|coup|arrest|prison|plague|epidemic|pandemic|victim|injur)/i;
@@ -3685,7 +3742,7 @@ async function loadOTD(){
     if (pick){
       const page = (pick.pages || [])[0];
       store.set('wx_otd', { key, year: pick.year, text: pick.text, url: page && page.content_urls ? page.content_urls.mobile.page : '' });
-      const el = $('funCard'); if (el) el.outerHTML = funCard();
+      redrawCard('fun', funCard());
     }
   }catch(e){}
   otdLoading = false;
@@ -3702,7 +3759,7 @@ async function loadNews(k){
     newsData[k] = { at: Date.now(), items: (!error && data && data.items) || [] };
   } catch(e){ newsData[k] = { at: Date.now(), items: [] }; }
   newsBusy[k] = false;
-  if (k === newsKey()){ const el = $('newsCard'); if (el) el.outerHTML = newsCard(); }
+  if (k === newsKey()) redrawCard('news', newsCard());
 }
 function agoText(iso){
   if (!iso) return ''; const m = (Date.now() - Date.parse(iso)) / 60e3;
@@ -4842,6 +4899,8 @@ function qualityCheck(){
   if (store.get('wx_lite', false)) document.body.classList.add('lite');
   setTimeout(() => requestAnimationFrame(f), 2500);
 }
+// a card updating itself (fortune cracked, news arrived) keeps its place-marker so later refreshes still find it
+function redrawCard(k, html){ const el = $('content').querySelector(`[data-k="${k}"]`); if (!el) return; const out = html ? cardHTML({ [k]: html }, k) : `<i class="ph" data-k="${k}" hidden></i>`; el.outerHTML = out; renderCards[k] = out; watchCards(); }
 /* ---------- patch rendering: replace only the cards whose content changed ---------- */
 let renderSig = null, renderCards = {}, renderTop = {};
 const TOP_SEL = ['#hero', '.alerts', '.svpill', '.refresh-wrap'];
@@ -4859,6 +4918,7 @@ function patchPage(html, S){
     renderCards[k] = h;
   }
   const u = $('updAgo'); if (u) u.textContent = updAgo();
+  const tm = C.querySelector('.dg-tmrw'); if (tm && lastData) tm.innerHTML = tomorrowHTML(lastData);
   renderTop = top; return true;
 }
 /* ---------- layout: dashboard columns on wide screens, bottom navigation on phones ---------- */
@@ -4881,26 +4941,47 @@ function layoutCols(){
   return innerWidth >= 1200 ? 3 : 2;
 }
 function navOn(){ return phoneSize() && store.get('wx_nav', true) && !LANDSCAPE(); }
-// columns: 3 = now | sky | extras; 2 = now + conditions | SkyView + extras. Your card order is kept inside each column.
-function arrangeDash(S, cols){
-  const C = $('content'), refresh = C.querySelector('.refresh-wrap'), order = layoutOrder();
-  const picks = (store.get('wx_cols', {}) || {})[cols] || {};   // cards you've moved to another column
-  const defCol = k => cols === 3 ? zoneRank(k) : (ZONE[k] === 'x' || k === 'rain3d' ? 1 : 0);
-  const colOf = k => picks[k] != null && picks[k] < cols ? picks[k] : defCol(k);
-  const moved = k => picks[k] != null && picks[k] !== defCol(k);   // a card you moved joins the end of its new column
-  const late = k => k === 'climate' || k === 'news' ? 1 : 0;   // these fetch their own data after the page draws
-  const lists = [...Array(cols)].map((_, i) => order.filter(k => colOf(k) === i && !isHidden(k)).sort((a, b) => (moved(a) - moved(b)) || (zoneRank(a) - zoneRank(b)) || (late(a) - late(b))));
-  // a column left empty (e.g. every extra hidden) folds away instead of leaving a gap
-  const used = lists.map((l, i) => i === 0 || l.some(k => S[k])), n = used.filter(Boolean).length;
-  const dash = document.createElement('div'); dash.className = `dboard c${n}`;
-  lists.forEach((l, i) => { if (!used[i]) return; const col = document.createElement('div'); col.className = 'dcol'; col.dataset.col = i; col.innerHTML = layoutHTML(S, l); dash.appendChild(col); });
-  const first = dash.firstChild; [...C.children].filter(n => n !== refresh && !n.classList.contains('foot')).reverse().forEach(n => first.prepend(n));   // hero, alerts and the SkyView pill head column 1
-  C.insertBefore(dash, refresh);
-  // two columns: if the weather column runs much longer, slide conditions across (only cards you haven't placed yourself)
-  if (n === 2){ const [a, b] = dash.children;
-    for (const k of ['details', 'climate']){ const el = a.querySelector(`:scope > [data-k="${k}"]`); if (!el || picks[k] != null) continue;
-      if (a.offsetHeight - b.offsetHeight > el.offsetHeight + 40){ const after = b.querySelector(':scope > [data-k="rain3d"]'); after ? after.after(el) : b.prepend(el); } } }
+// desktop: one 12-column grid. Now + tomorrow (⅓) beside a big SkyView (⅔), then full-width rain and hours,
+// the week beside today's conditions, typical weather, and the extras in their own section below.
+function tomorrowHTML(d){
+  const dy = d.daily, i = dy.time.length > 1 ? 1 : 0, code = dy.weather_code[i], p = dy.precipitation_probability_max[i];
+  const long = new Date(dy.time[i] + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'long' });
+  return `<div class="tm-top"><div class="tm-ic">${icon(code, 1)}</div>
+    <div class="tm-mid"><small>Tomorrow · ${long}</small><b>${LABELS[code] || ''}</b><span>${p >= 10 ? `💧 ${p}% chance of rain` : 'Dry'}</span></div>
+    <div class="tm-t"><b>${r0(dy.temperature_2m_max[i])}°</b><span>${r0(dy.temperature_2m_min[i])}°</span></div></div>`;
 }
+function arrangeDash(S){
+  const C = $('content'), refresh = C.querySelector('.refresh-wrap'), show = k => !isHidden(k) && S[k];
+  const hero = C.querySelector('#hero'), alerts = C.querySelector('.alerts'), pill = C.querySelector('.svpill');
+  const g = document.createElement('div'); g.className = 'dgrid';
+  const add = (cls, html, k) => { const el = document.createElement('div'); el.className = 'dg ' + cls; if (html != null) el.innerHTML = html; g.appendChild(el); return el; };
+  if (alerts) add('dg-alerts').appendChild(alerts);
+  const sky = show('rain3d'), week = show('daily'), cond = show('details');
+  const now = add('dg-now' + (sky ? '' : ' wide')); const panel = document.createElement('section'); panel.className = 'card dg-nowcard'; now.appendChild(panel);
+  panel.appendChild(hero); if (week){ const t = document.createElement('div'); t.className = 'dg-tmrw'; t.innerHTML = tomorrowHTML(lastData); panel.appendChild(t); }
+  if (pill) panel.appendChild(pill);   // kept for the keyboard/back logic; hidden on the desktop grid
+  if (sky) add('dg-sky', cardHTML(S, 'rain3d'));
+  // rain outlook strip: the next-2-hours card plus the radar, full width
+  const rain = add('dg-rain', show('rain') ? cardHTML(S, 'rain') : '');
+  const rb = document.createElement('button'); rb.className = 'card dg-radar';   // the card class gives it each theme's own glass and text colour
+   rb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l5.5-5.5"/></svg>Rain radar'; rb.onclick = () => openRadar(); rain.appendChild(rb);
+  if (show('hourly')) add('dg-hours', cardHTML(S, 'hourly'));
+  // the week on the left; today's conditions with typical weather beneath them on the right, so both sides end together
+  const clim = show('climate');
+  if (week) add('dg-week' + (cond || clim ? '' : ' wide'), cardHTML(S, 'daily'));
+  if (cond || clim){ const r = add('dg-right' + (week ? '' : ' wide')); r.innerHTML = (cond ? `<div class="dg-cond">${cardHTML(S, 'details')}</div>` : '') + (clim ? `<div class="dg-clim">${cardHTML(S, 'climate')}</div>` : ''); }
+  // extras: their own section, in your order, collapsible
+  const xs = layoutOrder().filter(k => ZONE[k] === 'x' && !isHidden(k));
+  if (xs.length){
+    const open = store.get('wx_xtr_open', true);
+    const x = add('dg-extras' + (open ? '' : ' shut'));
+    x.innerHTML = `<button class="dg-xhead" aria-expanded="${open}" onclick="toggleExtras(this)"><span>Extras</span><small>${xs.length} · puzzle, fun and more</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button><div class="dg-xgrid">${layoutHTML(S, xs)}</div>`;
+  }
+  // anything else (cards added in future) still has a home
+  CARD_KEYS.filter(k => !ZONE[k] && show(k)).forEach(k => add('dg-clim', cardHTML(S, k)));
+  C.insertBefore(g, refresh);
+}
+function toggleExtras(b){ const x = b.parentElement, open = x.classList.toggle('shut') === false; b.setAttribute('aria-expanded', open); store.set('wx_xtr_open', open, true); }
 function setCardCol(k, i){ const cols = layoutCols(), all = store.get('wx_cols', {}) || {}; all[cols] = { ...(all[cols] || {}), [k]: i }; store.set('wx_cols', all, true); }
 let lastCols = null, lastNav = null;
 function relayout(){
@@ -4968,6 +5049,7 @@ function moreHTML(){
 
 /* customise cards: reorder (drag the handle, or the arrows), hide, restore, reset. Works with touch and mouse. */
 function colPick(k){
+  return '';   // the desktop grid places weather cards itself
   const cols = layoutCols(); if (cols < 2) return '';
   const picks = ((store.get('wx_cols', {}) || {})[cols]) || {}, def = cols === 3 ? zoneRank(k) : (ZONE[k] === 'x' || k === 'rain3d' ? 1 : 0), cur = picks[k] ?? def;
   return `<span class="cpick" role="group" aria-label="Column">${[...Array(cols)].map((_, i) => `<button data-col="${i}" class="${i === cur ? 'on' : ''}" aria-label="Column ${i + 1}">${i + 1}</button>`).join('')}</span>`;
@@ -4982,7 +5064,7 @@ function custList(){
 function openCustomise(){
   closeAcct();
   let m = $('cust'); if (!m){ m = document.createElement('div'); m.id = 'cust'; m.className = 'cust'; document.body.appendChild(m); m.onclick = e => { if (e.target === m) closeCustomise(); }; watchOverlay(m); }
-  m.innerHTML = `<div class="cust-in" role="dialog" aria-label="Customise cards"><div class="cust-head"><h3>Customise cards<small>Drag ⋮⋮ or use the arrows to reorder · switch off to hide${layoutCols() > 1 ? ' · 1 2 3 picks the column' : ''}</small></h3><button class="icon-btn" onclick="closeCustomise()" aria-label="Close">${X_SVG}</button></div>
+  m.innerHTML = `<div class="cust-in" role="dialog" aria-label="Customise cards"><div class="cust-head"><h3>Customise cards<small>Drag ⋮⋮ or use the arrows to reorder · switch off to hide${layoutCols() > 1 ? ' · on this screen weather keeps its places and your order sets the Extras' : ''}</small></h3><button class="icon-btn" onclick="closeCustomise()" aria-label="Close">${X_SVG}</button></div>
     <ul id="custL">${custList()}</ul>
     <div class="cust-foot"><button class="btn-ghost" onclick="custReset()">Reset to default</button><button class="btn-solid" onclick="closeCustomise()">Done</button></div></div>`;
   requestAnimationFrame(() => m.classList.add('open'));
@@ -5593,7 +5675,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.62-dev', APP_BUILT = '2026-11-30T02:22:13Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.64-dev', APP_BUILT = '2026-11-30T05:10:19Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
