@@ -253,7 +253,8 @@
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H); host.appendChild(renderer.domElement);
+    // cap the pixels drawn: a big desktop window at full Retina sharpness is 4-8x a phone's work
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2.6e6 / Math.max(1, W * H)))); renderer.setSize(W, H); host.appendChild(renderer.domElement);
     const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#46597A', 60, 170);
     const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace; scene.background = skyT;
     const paintSky = (top, mid, hor) => { const x = skyC.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(1, hor); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); skyT.needsUpdate = true; };
@@ -723,7 +724,7 @@
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
-        if (fps < 40 && pr > 1.01){ renderer.setPixelRatio(Math.max(1, pr - .5)); renderer.setSize(host.clientWidth, host.clientHeight); } }
+        if (fps < 45 && pr > .61){ renderer.setPixelRatio(Math.max(.6, pr - .25)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map') mapCam(dt);
       else {
         mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size){ orb.spin += ((orb.spinT ?? .12) - orb.spin) * Math.min(1, dt * 1.5); orbA += dt * orb.spin; }   // speed changes ease in, never a sudden whirl
@@ -989,7 +990,7 @@
     if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const ov = document.createElement('div'); ov.className = 'r3-fly'; view.after(ov); page.classList.add('flying');
     const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight;
-    const ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); ren.setPixelRatio(Math.min(devicePixelRatio, 1.5)); ren.setSize(W, H); ov.appendChild(ren.domElement);
+    const ren = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); ren.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(2.2e6 / Math.max(1, W * H)))); ren.setSize(W, H); ov.appendChild(ren.domElement);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, W / H, .004, 1200); scene.background = new THREE.Color('#05080F');
     // the Earth as a globe (100 units = 6,371 km), wrapped in satellite photos; sharper photos where you leave from and arrive
     const RE = 100, rad = Math.PI / 180, KU = 6371 / RE;

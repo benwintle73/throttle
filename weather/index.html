@@ -53,7 +53,7 @@
   .stars.peek i:nth-child(3n){opacity:0;animation-duration:4.4s}
   .stars.peek i:nth-child(3n+1){animation-delay:-1.7s}
   @keyframes sparkle{0%,100%{opacity:.15}45%{opacity:1}55%{opacity:.9}}
-  .cloud{position:absolute;height:34px;border-radius:999px;filter:blur(1.5px);transition:opacity 3s,background 3s;animation:drift linear infinite}
+  .cloud{position:absolute;height:34px;border-radius:999px;filter:blur(1.5px);transition:opacity 3s,background 3s;animation:drift linear infinite;will-change:transform}
   .cloud::before,.cloud::after{content:'';position:absolute;border-radius:50%;background:inherit}
   .cloud::before{width:48%;height:180%;left:16%;bottom:20%}
   .cloud::after{width:36%;height:140%;left:50%;bottom:25%}
@@ -65,10 +65,13 @@
   .flash.on{animation:flash 11s infinite}
   @keyframes flash{0%,93%,100%{opacity:0}94%{opacity:.18}95%{opacity:0}96%{opacity:.1}97%{opacity:0}}
   .precip{position:absolute;inset:0;opacity:0;transition:opacity 3s}
-  .precip.rain{background:repeating-linear-gradient(105deg,transparent 0 27px,rgba(255,255,255,.45) 27px 28px);background-size:80px 90px;animation:fall .9s linear infinite}
-  .precip.snow{background-image:radial-gradient(circle,#fff 1.5px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.8) 1px,transparent 1.5px);background-size:46px 46px,30px 30px;animation:snowfall 6s linear infinite}
-  @keyframes fall{to{background-position:-24px 90px}}
-  @keyframes snowfall{to{background-position:20px 184px,-10px 120px}}
+  /* rain and snow move by sliding a pre-drawn layer (cheap on the graphics chip), not by repainting the whole screen each frame */
+  .precip{overflow:hidden}
+  .precip.rain::before,.precip.snow::before{content:'';position:absolute;left:-120px;right:-120px;top:-200px;bottom:-200px;will-change:transform}
+  .precip.rain::before{background:repeating-linear-gradient(105deg,transparent 0 27px,rgba(255,255,255,.45) 27px 28px);background-size:80px 90px;animation:fall .9s linear infinite}
+  .precip.snow::before{background-image:radial-gradient(circle,#fff 1.5px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.8) 1px,transparent 1.5px);background-size:46px 46px,30px 30px;animation:snowfall 6s linear infinite}
+  @keyframes fall{to{transform:translate3d(-24px,90px,0)}}
+  @keyframes snowfall{to{transform:translate3d(-10px,184px,0)}}
 
   .app{
     position:relative;z-index:1;max-width:480px;margin:0 auto;
@@ -107,6 +110,12 @@
   .cond{font-size:21px;font-weight:500;margin-top:6px}
   .hilo{font-size:15px;color:var(--soft);margin-top:4px}
 
+  /* big screens: frosted glass and blended texture layers cost a lot more at desktop size, so go lighter there */
+  @media (min-width:900px){
+    .card,.tmrw,.icon-btn,.chip,.hilo,.ptime,.svpill{backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important}
+    body.gold .bg::after{mix-blend-mode:normal;opacity:.18}
+    .gmist i{filter:blur(10px)}
+  }
   /* cards */
   .card{
     background:var(--glass);border:1px solid var(--line);border-radius:26px;
@@ -5188,7 +5197,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.49', APP_BUILT = '30 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.50', APP_BUILT = '30 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
