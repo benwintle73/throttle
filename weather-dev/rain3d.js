@@ -451,15 +451,16 @@
     const cN = zone.length * 2 + deckPts.length, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN), cDk = new Float32Array(cN), cCov = new Float32Array(cN);
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
     deckPts.forEach(([x, z], k) => { const n2 = zone.length * 2 + k, cv = cover(x, z); cPos.set([x, TOP + .2 + (1 - cv) * 1.3 + Math.random() * .6, z], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = 1; cCov[n2] = cv; });
-    const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1)); cGeo.setAttribute('cov', new THREE.BufferAttribute(cCov, 1));
+    const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1)); cGeo.setAttribute('cov', new THREE.BufferAttribute(cCov, 1)); const cLoc = new Float32Array(cN).fill(1), locAttr = new THREE.BufferAttribute(cLoc, 1); cGeo.setAttribute('loc', locAttr);
     const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };
     const deckU = { value: 0 }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: { vis: visU, lit: litU, deck: deckU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
-      vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
+      vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; attribute float loc; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd;
-          float th = deck * .55;   // the cloudier it is, the more of the pattern fills in, but always broken up with gaps
-          float D = deck * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(${(half * .85).toFixed(1)}, ${(half * 1.35).toFixed(1)}, length(position.xz)));
+          float dl = deck * loc;   // loc: how cloudy the forecast is at this spot (nearby towns), deck: fades it in
+          float th = dl * .55;   // the cloudier it is, the more of the pattern fills in, but always broken up with gaps
+          float D = dl * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(${(half * .85).toFixed(1)}, ${(half * 1.35).toFixed(1)}, length(position.xz)));
           float C = dk > .5 ? D * .3 : I; vC = C;   // deck puffs follow the cloud cover; rain puffs follow the radar (full overcast stays a touch see-through)
           vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
@@ -908,12 +909,27 @@
     const getWx = (tries) => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&wind_speed_unit=kmh&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
       if (j.timezone){ placeTZ = j.timezone; lastLabel = ''; startClock(j.timezone, j.utc_offset_seconds); }   // redraw the timeline in local time
       const c = j.current; if (!c) return; wKmh = c.wind_speed_10m;
-      if (c.cloud_cover != null) deckGo.to = Math.max(0, Math.min(1, (c.cloud_cover - 15) / 80));   // 15% or less: clear; 95%+: a full grey deck const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
+      if (c.cloud_cover != null && !cloudField){ cLoc.fill(1, zone.length * 2); locAttr.needsUpdate = true; deckGo.to = cc01(c.cloud_cover); }   // until the area forecast arrives: this town's cover everywhere
+      const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
       windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
       const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
       setChip('wind', `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h7"/></svg>${Math.round(wKmh)} km/h ${pts}${c.wind_gusts_10m > wKmh + 10 ? ` · gusts ${Math.round(c.wind_gusts_10m)}` : ''}`);
     }).catch(() => { if (tries > 0 && st) setTimeout(() => getWx(tries - 1), 2500); });   // retry: the local time depends on this
     getWx(3);
+    // cloud cover across the whole area: forecasts on a 5 x 5 grid of spots, blended smoothly, so it's overcast where the towns around are overcast
+    const cc01 = v => Math.max(0, Math.min(1, (v - 15) / 80));   // 15% or less: clear; 95%+: full cover
+    let cloudField = null;
+    const getCloudField = () => { const [[s0, w0], [n0, e0]] = bom.bounds, N = 5, la = [], lo = [];
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ la.push((n0 - (n0 - s0) * j / (N - 1)).toFixed(3)); lo.push((w0 + (e0 - w0) * i / (N - 1)).toFixed(3)); }
+      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=cloud_cover&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(arr => {
+        if (!st || !Array.isArray(arr) || arr.length !== N * N) return; const f = arr.map(o => o.current && o.current.cloud_cover != null ? cc01(o.current.cloud_cover) : null);
+        if (f.some(v => v == null)) return; cloudField = f;
+        const at = (u, v) => { u = Math.max(0, Math.min(N - 1.0001, u * (N - 1))); v = Math.max(0, Math.min(N - 1.0001, v * (N - 1))); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (x, y) => f[y * N + x];
+          return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
+        for (let k = zone.length * 2; k < cN; k++) cLoc[k] = at((cPos[k * 3] + half) / G, (cPos[k * 3 + 2] + half) / G);
+        locAttr.needsUpdate = true; deckGo.to = 1;
+      }).catch(() => {}); };
+    getCloudField(); const cloudTimer = setInterval(() => { if (st) getCloudField(); else clearInterval(cloudTimer); }, 30 * 60e3);
     startClock(null, guessOff);
     // -- the local time where you're looking (handy when you've flown somewhere in another time zone)
     function startClock(tz, off){
