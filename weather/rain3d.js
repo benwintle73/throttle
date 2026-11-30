@@ -25,7 +25,7 @@
     const [[s, w], [n, e]] = bom.bounds, z = 7, tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
     const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = []; x.imageSmoothingEnabled = false;
     for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push((async () => {
-      try { const bmp = await createImageBitmap(await (await fetch(`${bom.rv}${f.name}/256/${z}/${X}/${Y}/2/0_0.png`)).blob());
+      try { const bmp = await createImageBitmap(await (await fetch(`${bom.rv}${f.name}/256/${z}/${wrapX(X, z)}/${Y}/2/0_0.png`)).blob());
         x.drawImage(bmp, (X - x0) / (x1 - x0) * S, (Y - y0) / (y1 - y0) * S, S / (x1 - x0) + 1, S / (y1 - y0) + 1); } catch {}
     })());
     await Promise.all(jobs);
@@ -35,6 +35,8 @@
       g[gy * G + gx] = m; }
     return g;
   }
+  // map tiles wrap round the world: past 180° east (Fiji, Tonga, NZ's Chathams) the next tile is the far west one
+  const wrapX = (X, z) => { const n = 2 ** z; return ((X % n) + n) % n; };
   async function frameGrid(url){
     const blob = await (await fetch(url)).blob();
     const bmp = await createImageBitmap(blob);
@@ -59,7 +61,7 @@
   async function vtile0(z, X, Y){
     try {
       if (!vtURL) vtURL = fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]);
-      const u = (await vtURL).replace('{z}', z).replace('{x}', X).replace('{y}', Y), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
+      const u = (await vtURL).replace('{z}', z).replace('{x}', wrapX(X, z)).replace('{y}', Y), ac = new AbortController(), tm = setTimeout(() => ac.abort(), 12000);
       const buf = new Uint8Array(await (await fetch(u, { signal: ac.signal })).arrayBuffer()); clearTimeout(tm); return readRoads(buf);
     } catch { return null; }
   }
@@ -119,9 +121,9 @@
       const get = src => new Promise(r2 => { const im = new Image(); im.crossOrigin = 'anonymous'; const tm = setTimeout(() => { im.src = ''; r2(null); }, 12000); im.onload = () => { clearTimeout(tm); r2(im); }; im.onerror = () => { clearTimeout(tm); r2(null); }; im.src = src; });
       (async () => {
         // aerial photos everywhere (Esri World Imagery) with major roads on top; the plain map if a photo is missing
-        const air = aerial !== false ? await get(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`) : null;
+        const air = aerial !== false ? await get(`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${wrapX(X, z)}`) : null;
         if (air){ x.drawImage(air, ...at); if (z >= 7 && aerial !== 'photo') roadJobs.push({ X, Y, at }); }
-        else { const im = await get(`https://tile.openstreetmap.org/${z}/${X}/${Y}.png`); if (im) try { x.drawImage(im, ...at); } catch {} }
+        else { const im = await get(`https://tile.openstreetmap.org/${z}/${wrapX(X, z)}/${Y}.png`); if (im) try { x.drawImage(im, ...at); } catch {} }
         ok();
       })();
     }));
@@ -152,7 +154,7 @@
       for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push(new Promise(ok => {
         const im = new Image(); im.crossOrigin = 'anonymous';
         im.onload = () => { try { x.drawImage(im, (X - x0) / (x1 - x0) * 256, (Y - y0) / (y1 - y0) * 256, 256 / (x1 - x0) + 1, 256 / (y1 - y0) + 1); } catch {} ok(); };
-        im.onerror = ok; im.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${X}/${Y}.png`;
+        im.onerror = ok; im.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${wrapX(X, z)}/${Y}.png`;
       }));
       await Promise.all(jobs);
       const d = x.getImageData(0, 0, 256, 256).data;
@@ -982,10 +984,10 @@
         mx.drawImage(cv, 0, 0); x.clearRect(0, 0, cw, ch); x.drawImage(m, 0, 0); x.globalCompositeOperation = 'destination-in';
         const f = Math.round(Math.min(cw, ch) * .18); for (const [g, rx, ry, rw, rh] of [[x.createLinearGradient(0, 0, f, 0), 0, 0, cw, ch], [x.createLinearGradient(cw, 0, cw - f, 0), 0, 0, cw, ch], [x.createLinearGradient(0, 0, 0, f), 0, 0, cw, ch], [x.createLinearGradient(0, ch, 0, ch - f), 0, 0, cw, ch]]){
           g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); x.fillStyle = g; x.fillRect(rx, ry, rw, rh); } x.globalCompositeOperation = 'source-over'; tex.needsUpdate = true; };
-      for (let X = Math.floor(mx0 * N); X <= Math.min(N - 1, Math.floor(mx1 * N - 1e-9)); X++) for (let Y = Math.max(0, Math.floor(my0 * N)); Y <= Math.min(N - 1, Math.floor(my1 * N - 1e-9)); Y++){
+      for (let X = Math.floor(mx0 * N); X <= Math.floor(mx1 * N - 1e-9); X++) for (let Y = Math.max(0, Math.floor(my0 * N)); Y <= Math.min(N - 1, Math.floor(my1 * N - 1e-9)); Y++){
         left++; const im = new Image(); im.crossOrigin = 'anonymous';
         im.onload = im.onerror = () => { if (im.naturalWidth){ const px = (X / N - mx0) / (mx1 - mx0) * cw, py = (Y / N - my0) / (my1 - my0) * ch, w = cw / ((mx1 - mx0) * N), h = ch / ((my1 - my0) * N); x.drawImage(im, px, py, w + .6, h + .6); if (!feather) dirty.add(tex); } if (--left === 0) fade(); };
-        im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${X}`;
+        im.src = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y}/${wrapX(X, z)}`;
       }
       if (!left) fade();
       const pos = [], uv = [], idx = [];
