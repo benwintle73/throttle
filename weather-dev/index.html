@@ -330,6 +330,21 @@
   .r3-wh small{opacity:.6;font-weight:600}
   .r3-wh svg{width:16px;height:16px;margin-left:auto;transform:rotate(-90deg);transition:transform .2s}
   .r3-wh svg.on{transform:none}
+  .r3-tourbtn{display:flex;align-items:center;gap:10px;width:100%;margin:4px 0 10px;padding:12px 14px;border-radius:14px;border:0;background:linear-gradient(135deg,rgba(90,140,255,.35),rgba(160,90,255,.3));color:#fff;font:inherit;text-align:left;cursor:pointer}
+  .r3-tourbtn b{display:block;font-size:15px}.r3-tourbtn small{opacity:.75;font-size:12px}.r3-tourbtn svg{width:24px;height:24px;flex:none}
+  .r3-tb{position:sticky;top:-1px;z-index:2;margin:0 -4px 8px;padding:10px;border-radius:14px;background:rgba(30,45,80,.92)}
+  .r3-tb h5{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between;align-items:center}.r3-tb h5 small{opacity:.7;font-weight:500}
+  .r3-tchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.r3-tchips span{display:inline-flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:999px;background:rgba(255,255,255,.14);font-size:12.5px;cursor:pointer}
+  .r3-tchips span i{font-style:normal;opacity:.6}.r3-tchips em{font-style:normal;font-size:12px;opacity:.65}
+  .r3-tgo{display:flex;gap:8px}.r3-tgo button{flex:1;padding:10px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+  .r3-tgo button.go{background:#5B8CFF}.r3-tgo button:disabled{opacity:.4;cursor:default}
+  .r3-row .r3-num{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:#5B8CFF;color:#fff}
+  .r3-row .r3-num.off{background:none;border:1.5px dashed rgba(255,255,255,.35)}
+  .r3-tour{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:6;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:999px;background:rgba(20,30,50,.8);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font-size:13.5px;white-space:nowrap;max-width:calc(100vw - 24px)}
+  .r3-tour[hidden]{display:none}.r3-tour b{font-weight:700}.r3-tour .tl{overflow:hidden;text-overflow:ellipsis}.r3-tour small{opacity:.7;margin-left:4px}
+  .r3-tour button{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
+  .r3-tour button svg{width:16px;height:16px}.r3-tour .tbar{position:absolute;left:14px;right:120px;bottom:3px;height:2px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
+  .r3-tour .tbar i{display:block;height:100%;width:0;background:#8FB4FF}
   .r3-reg{margin:10px 4px 4px;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;opacity:.55}
   /* desktop: the theme's scenery sits on the horizon of the window and stays put while the dashboard scrolls over it */
   html.dashv body:not(.neon) .scene{position:fixed!important;top:auto!important;bottom:0!important;left:0;right:0;z-index:0}
@@ -1950,6 +1965,7 @@
     <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
   </div>
   <div class="r3-note" id="r3Note" style="display:none"></div>
+  <div class="r3-tour" id="r3Tour" hidden></div>
   <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
   <div class="r3-cmp" id="r3Cmp" aria-label="Compass"><div class="r3-dial"><i class="n">N</i><i class="e">E</i><i class="s">S</i><i class="w">W</i></div><b></b></div>
   <div class="r3-storm" id="r3Storm" hidden></div>
@@ -4747,12 +4763,13 @@ function r3Rows(list, tag){ return list.map((p, i) => { if (p.i != null) i = p.i
   const act = tag === 'f' && r3Edit ? `<span class="r3-a"><i data-up="${i}" class="${i ? '' : 'off'}">↑</i><i data-del="f${i}" class="del">${BIN}</i></span>`
     : tag === 'c' && r3Edit ? `<span class="r3-a"><i data-del="c${i}" class="del">${BIN}</i></span>`
     : `<span class="r3-a"><i data-star="${tag}${i}" class="star ${fav ? 'on' : ''}" aria-label="${fav ? 'Remove from' : 'Add to'} favourites">${STAR(fav)}</i></span>`;
-  return `<div class="r3-row" data-k="${tag}${i}"><span class="r3-n"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span>${act}</div>`; }).join(''); }
+  const tn = tourBuild ? tourList.findIndex(q => same(q, p)) : -1;
+  return `<div class="r3-row" data-k="${tag}${i}">${tourBuild ? `<span class="r3-num ${tn < 0 ? 'off' : ''}">${tn < 0 ? '' : tn + 1}</span>` : ''}<span class="r3-n"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span>${act}</div>`; }).join(''); }
 function r3Draw(){
   const q = $('r3Q').value.trim();
-  if (q.length >= 2){ $('r3List').innerHTML = r3Res.length ? r3Rows(r3Res, 'r') : '<h6>No places found</h6>'; return; }
+  if (q.length >= 2){ $('r3List').innerHTML = (tourBuild ? tourBuilderHTML() : '') + (r3Res.length ? r3Rows(r3Res, 'r') : '<h6>No places found</h6>'); return; }
   const edit = `<button class="r3-ed" data-edit>${r3Edit ? 'Done' : 'Edit'}</button>`;
-  $('r3List').innerHTML = `<h6>Favourites ${saved.length || r3Recent.length ? edit : ''}</h6>${saved.length ? r3Rows(saved, 'f') : '<p class="r3-empty">Tap ☆ next to a place to add it here</p>'}
+  $('r3List').innerHTML = (tourBuild ? tourBuilderHTML() : `<button class="r3-tourbtn" data-tour>${PLANE}<span><b>World Tour</b><small>Pick up to ${TOUR_MAX} places and SkyView flies between them</small></span></button>`) + `<h6>Favourites ${saved.length || r3Recent.length ? edit : ''}</h6>${saved.length ? r3Rows(saved, 'f') : '<p class="r3-empty">Tap ☆ next to a place to add it here</p>'}
     ${r3Recent.length ? `<h6>Recent</h6>${r3Rows(r3Recent, 'c')}` : ''}
     <h6 class="r3-wh" data-world>World capitals <small>${WORLD_CAPS.length}</small><svg class="${r3WorldOpen ? 'on' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></h6>
     ${r3WorldOpen ? [...new Set(WORLD_CAPS.map(p => p.region))].map(r => `<p class="r3-reg">${r}</p>${r3Rows(WORLD_CAPS.map((p, i) => ({ ...p, i })).filter(p => p.region === r), 'w')}`).join('') : ''}`;
@@ -4761,7 +4778,7 @@ const WORLD_CAPS = [{r:'Oceania',list:[{name:'Canberra',sub:'Australia',lat:-35.
 let r3WorldOpen = false;
 function r3Remember(p){ r3Recent = [{ name: p.name, sub: p.sub || '', lat: p.lat, lon: p.lon }, ...r3Recent.filter(q => !same(q, p))].slice(0, 8); store.set('wx_r3_recent', r3Recent); }
 const r3Pick = k => ({ f: saved, c: r3Recent, r: r3Res, w: WORLD_CAPS }[k[0]] || [])[+k.slice(1)];
-function r3Find(){ $('r3Find').style.display = ''; $('r3Q').value = ''; r3Res = []; r3Edit = false; r3Draw(); }
+function r3Find(){ if (tour && !tour.flying){ tour.paused = true; tourBar(); } $('r3Find').style.display = ''; $('r3Q').value = ''; r3Res = []; r3Edit = false; r3Draw(); }
 function r3FindClose(){ $('r3Find').style.display = 'none'; $('r3Q').blur(); }
 $('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
   const q = $('r3Q').value.trim(); if (q.length < 2){ r3Res = []; return r3Draw(); }
@@ -4771,6 +4788,19 @@ $('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
 $('r3Form').onsubmit = e => { e.preventDefault(); if (r3Res[0]) r3Go(r3Res[0]); };
 $('r3List').onclick = e => {
   if (e.target.closest('[data-world]')){ e.stopPropagation(); r3WorldOpen = !r3WorldOpen; r3Draw(); return; }
+  if (e.target.closest('[data-tour]')){ e.stopPropagation(); tourBuild = true; r3Edit = false; r3Draw(); return; }
+  const tb = e.target.closest('[data-tdel],[data-tgo],[data-tcancel],[data-tclear]');
+  if (tb){ e.stopPropagation();
+    if (tb.dataset.tdel != null) tourList.splice(+tb.dataset.tdel, 1);
+    else if (tb.dataset.tclear != null) tourList = [];
+    else if (tb.dataset.tcancel != null) tourBuild = false;
+    else if (tb.dataset.tgo != null && tourList.length){ tourBuild = false; store.set('wx_tour', tourList); r3FindClose(); tourStart(); return; }
+    store.set('wx_tour', tourList); r3Draw(); return; }
+  if (tourBuild && !e.target.closest('[data-edit],[data-star],[data-del],[data-up]')){ const b = e.target.closest('[data-k]'); if (!b) return; e.stopPropagation();
+    const p = r3Pick(b.dataset.k); if (!p) return; const i = tourList.findIndex(q => same(q, p));
+    if (i >= 0) tourList.splice(i, 1); else if (tourList.length < TOUR_MAX) tourList.push({ name: p.name, sub: p.sub || '', lat: p.lat, lon: p.lon });
+    else { const n = $('r3Note'); n.textContent = `The tour holds ${TOUR_MAX} places`; n.style.display = ''; setTimeout(() => { n.style.display = 'none'; }, 2000); }
+    store.set('wx_tour', tourList); r3Draw(); return; }
   const t = e.target.closest('[data-edit],[data-star],[data-del],[data-up]');
   if (t){ e.stopPropagation();
     if (t.dataset.edit !== undefined) r3Edit = !r3Edit;
@@ -4781,12 +4811,58 @@ $('r3List').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b || r3Edit) return; r3Go(r3Pick(b.dataset.k));
 };
 async function r3Go(p){
-  if (!p) return; r3Remember(p); r3FindClose(); const note = $('r3Note');
+  if (!p) return; if (tour){ tour.paused = true; tour.n++; tour.flying = false; tourBar(); } r3Remember(p); r3FindClose(); const note = $('r3Note');
   if (Rain3D.goTo(p)){ note.textContent = `Centred on ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2200); return; }
   // another radar: fly across the map to it while it loads
   const ok = await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, radar3D(p.lat, p.lon));
   if (!ok){ note.textContent = `Couldn’t load the radar for ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 3500); }
 }
+/* ---------- World Tour: fly between up to 10 places, look around each, move on; touch anything to take over ---------- */
+const TOUR_MAX = 10, TOUR_STAY = 22;   // seconds of orbit at each place once it has finished loading
+const PLANE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5L3 11l1.5-1.5 7.5.5 4-4.5c.8-.9 2.2-1 3-.2s.7 2.2-.2 3l-4.5 4 .5 7.5L13 21.5l-2.5-7.5"/></svg>`;
+let tourList = store.get('wx_tour', []), tourBuild = false, tour = null;
+function tourBuilderHTML(){
+  return `<div class="r3-tb"><h5>World Tour <small>${tourList.length}/${TOUR_MAX} · tap places below to add</small></h5>
+    <div class="r3-tchips">${tourList.length ? tourList.map((p, i) => `<span data-tdel="${i}">${i + 1}. ${esc(p.name)} <i>✕</i></span>`).join('') : '<em>Search for places, or pick favourites and world capitals below</em>'}</div>
+    <div class="r3-tgo"><button data-tcancel>Close</button>${tourList.length ? '<button data-tclear>Clear</button>' : ''}<button class="go" data-tgo ${tourList.length ? '' : 'disabled'}>Start tour</button></div></div>`;
+}
+const T_ICON = { pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 5v14l9-7zM15 5h3v14h-3z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' };
+function tourBar(){
+  const el = $('r3Tour'); if (!tour){ el.hidden = true; return; }
+  const p = tour.list[tour.i], st2 = tour.paused ? 'Paused' : tour.flying ? 'Flying to' : 'Looking around';
+  el.hidden = false;
+  el.innerHTML = `${PLANE.replace('<svg', '<svg style="width:18px;height:18px;flex:none"')}<span class="tl">${st2} <b>${esc(p.name)}</b><small>${tour.i + 1}/${tour.list.length}</small></span>
+    <button data-t="${tour.paused ? 'play' : 'pause'}" aria-label="${tour.paused ? 'Resume tour' : 'Pause tour'}">${T_ICON[tour.paused ? 'play' : 'pause']}</button>
+    <button data-t="next" aria-label="Next place">${T_ICON.next}</button><button data-t="stop" aria-label="End tour">${T_ICON.stop}</button><span class="tbar"><i id="r3TourBar"></i></span>`;
+}
+$('r3Tour').onclick = e => { const b = e.target.closest('[data-t]'); if (!b || !tour) return; e.stopPropagation(); const a = b.dataset.t;
+  if (a === 'stop') return tourEnd(); if (a === 'next'){ tour.paused = false; return tourGo(tour.i + 1); }
+  tour.paused = a === 'pause'; if (!tour.paused && !tour.flying) tour.left = Math.max(tour.left, 6); tourBar(); };
+function tourStart(){ if (!tourList.length) return; tourEnd(); tour = { list: tourList.slice(0, TOUR_MAX), i: 0, paused: false, flying: false, left: 0, n: 0 }; tourGo(0); tourTick(); }
+function tourEnd(){ if (!tour) return; clearInterval(tour.tick); tour = null; tourBar(); }
+async function tourGo(i){
+  if (!tour) return; const t = tour, run = ++t.n; t.i = ((i % t.list.length) + t.list.length) % t.list.length; t.flying = true; tourBar();
+  const p = t.list[t.i], note = $('r3Note');
+  try {
+    if (!Rain3D.goTo(p)){ const ok = await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, radar3D(p.lat, p.lon));
+      if (tour !== t || run !== t.n) return;
+      if (!ok){ note.textContent = `Couldn’t load ${p.name}, skipping`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2500); return setTimeout(() => { if (tour === t && run === t.n) tourGo(t.i + 1); }, 1500); } }
+  } catch { if (tour === t && run === t.n) setTimeout(() => tourGo(t.i + 1), 1500); return; }
+  if (tour !== t || run !== t.n) return;
+  t.flying = false; t.left = TOUR_STAY; t.stay = TOUR_STAY; tourBar();
+}
+function tourTick(){ tour.tick = setInterval(() => { const t = tour; if (!t) return;
+  if (!$('r3Page').classList.contains('open')) return tourEnd();   // SkyView closed: tour over
+  const bar = document.getElementById('r3TourBar');
+  if (t.flying || t.paused || document.hidden) return;
+  t.left -= .25; if (bar) bar.style.width = (100 * (1 - t.left / t.stay)) + '%';
+  if (t.left <= 0) tourGo(t.i + 1); }, 250); }
+// take over at any time: dragging, zooming or tapping the view pauses the tour (Resume picks up where it left off)
+['pointerdown', 'wheel'].forEach(ev => $('r3View').addEventListener(ev, () => { if (tour && !tour.paused && !tour.flying){ tour.paused = true; tourBar(); } }, { passive: true }));
+addEventListener('keydown', e => { if (tour && e.key === ' ' && $('r3Page').classList.contains('open') && !e.target.closest('input')){ e.preventDefault(); tour.paused = !tour.paused; tourBar(); } });
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); setView(navView, true); }
 $('rpClose').onclick = closeRadar;
 
@@ -5707,7 +5783,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.68-dev', APP_BUILT = '2026-11-30T06:00:44Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.69-dev', APP_BUILT = '2026-11-30T06:14:57Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
