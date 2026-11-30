@@ -295,7 +295,7 @@
       x.lineWidth = 10; x.strokeStyle = 'rgba(8,24,40,.55)'; x.letterSpacing = '10px'; x.strokeText(txt, 512, 50); x.fillStyle = '#BFE9FF'; x.fillText(txt, 512, 50);
       const rt = new THREE.CanvasTexture(c); rt.colorSpace = THREE.SRGBColorSpace; rt.anisotropy = 8;
       const R1 = half - .55, span = 23 / R1, rmat = new THREE.MeshBasicMaterial({ map: rt, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      for (const mid of [Math.PI * .25, Math.PI * .75, Math.PI * 1.25, Math.PI * 1.75]){
+      for (const mid of [0, 1, 2, 3, 4, 5].map(i => i * Math.PI / 3 + .3)){
         const pos3 = [], uv3 = [], idx = [], N2 = 24;
         for (let i = 0; i <= N2; i++){ const a3 = mid - span / 2 + span * i / N2;   // reads left-to-right when looking out from inside the circle
           const x3 = Math.cos(a3) * R1, z3 = Math.sin(a3) * R1, y3 = hAt(x3, z3) + .3; for (const v of [0, 1]){ pos3.push(x3, y3 + v * 2.3, z3); uv3.push(i / N2, v); } }   // stands up like a fence along the ring
@@ -719,7 +719,8 @@
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      for (const m3 of edgeTexts){ const dd = cam.position.distanceTo(m3.geometry.boundingSphere ? m3.geometry.boundingSphere.center : (m3.geometry.computeBoundingSphere(), m3.geometry.boundingSphere.center)); m3.material.opacity = Math.max(0, Math.min(1, (dd - 6) / 10));   // fades out when you're right up against it
+      for (const m3 of edgeTexts){ const dd = cam.position.distanceTo(m3.geometry.boundingSphere ? m3.geometry.boundingSphere.center : (m3.geometry.computeBoundingSphere(), m3.geometry.boundingSphere.center)); const ta = Math.atan2(fc.z, fc.x), da = Math.abs(Math.atan2(Math.sin(m3.userData.mid - ta), Math.cos(m3.userData.mid - ta))), near = Math.hypot(fc.x, fc.z) > half * .6 ? Math.min(1, Math.max(0, (da - .35) / .2)) : 1;
+        m3.material.opacity = Math.max(0, Math.min(1, (dd - 6) / 10)) * near;   // fades out when you're right up against it, or when it would sit on top of your town
         const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
       tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
