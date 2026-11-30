@@ -4870,7 +4870,7 @@ function tourTick(){ tour.tick = setInterval(() => { const t = tour; if (!t) ret
 ['pointerdown', 'wheel'].forEach(ev => $('r3View').addEventListener(ev, () => { if (tour && !tour.paused && !tour.flying){ tour.paused = true; tourBar(); } }, { passive: true }));
 addEventListener('keydown', e => { if (tour && e.key === ' ' && $('r3Page').classList.contains('open') && !e.target.closest('input')){ e.preventDefault(); tour.paused = !tour.paused; tourBar(); } });
 /* ---------- Ride along: what carries you around a place in SkyView ---------- */
-const RIDES = [['orbit', '🔄', 'Orbit'], ['plane', '✈️', 'Plane'], ['balloon', '🎈', 'Balloon'], ['ufo', '🛸', 'UFO']];
+const RIDES = [['orbit', '🔄', 'Orbit'], ['plane', '✈️', 'Plane'], ['balloon', '🎈', 'Balloon'], ['ufo', '🛸', 'Spaceship']];
 window.r3Ride = store.get('wx_ride', 'orbit');
 function rideBtn(){ const r = RIDES.find(x => x[0] === window.r3Ride) || RIDES[0]; $('r3RideBtn').textContent = r[1]; $('r3RideBtn').setAttribute('aria-label', `Ride along: ${r[2]}`); }
 function rideMenu(){ const m = $('r3RideMenu'); m.innerHTML = RIDES.map(([k, ic, nm]) => `<button data-ride="${k}" class="${k === window.r3Ride ? 'on' : ''}"><span>${ic}</span>${nm}</button>`).join(''); }
@@ -5800,7 +5800,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.70-dev', APP_BUILT = '2026-11-30T06:22:24Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.71-dev', APP_BUILT = '2026-11-30T06:36:27Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

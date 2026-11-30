@@ -541,7 +541,7 @@
       labels.forEach(l => { const was = l.home; l.home = o.name ? l.name === o.name : l.home0; if (was !== l.home && l.sp.material.map) drawLabel(l); });
       const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
       const d = Math.hypot(o.x - fc.x, o.z - fc.z);
-      if (d < .05 || !cam){ placeFocus(o.x, o.z); orbFromCam(); return; }
+      if (d < .05 || !cam || rideOn()){ placeFocus(o.x, o.z); if (!rideOn()) orbFromCam(); return; }   // riding: the plane, balloon or spaceship flies you there instead
       const km0 = kmBetween({ lat: flight0.lat, lon: flight0.lon }, o); if (!pinBall){ pinBall = kmBall(); scene.add(pinBall); } pinBall.setText(kmTxt(km0)); pinBall.material.opacity = 1; pinBall.visible = true;
       flight = { arc: 0, km: km0, hold: 1.1, x0: fc.x, z0: fc.z, x1: o.x, z1: o.z, t: 0, dur: Math.max(3, Math.min(7, 2.2 + d / 8)), lift: Math.min(14, d * .35), d0: dist };
       glide = null;
@@ -594,92 +594,69 @@
       setTimeout(() => { note.style.display = 'none'; }, 3500);
     }
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
-    // ===== ride along: a plane, a hot-air balloon or a UFO carries the camera around the place you're looking at (drag still turns the view, pinch still zooms)
+    // ===== ride along: a plane, a hot-air balloon or a spaceship carries the camera around the place you're looking at, and flies you to the next place you pick (drag still turns the view, pinch still zooms)
     const rideOn = () => { const k = window.r3Ride; return !!k && k !== 'orbit' && orb.follow && !live.on && !flight && mode === 'orbit'; };
-    const rideMeshes = {}; let rideK = null, rideT = 0, rideAt = 0, rideA0 = 0, camAng = 0, rideHd = null, rideBank = 0, ufo = null;
-    const trail = { pts: [], t: 0, geo: null, line: null };
+    const rideMeshes = {}; let rideK = null, rideT = 0, rideAt = 0, rideA0 = 0, camAng = 0, rideHd = null, rideBank = 0, ridePitch = 0, ufo = null, transit = null, lastP = null, lastFc = null, burnT = 0;
+    const trails = [0, 1].map(() => ({ pts: [], geo: null, line: null })); let trailT = 0;
     function rideMesh(k){
       if (rideMeshes[k]) return rideMeshes[k];
-      const g = new THREE.Group(), L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), B = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
-      const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
-      if (k === 'plane'){   // a small white jet with a red tail; +z is forward
-        const wht = L(0xF4F6FA), red = L(0xE8453C), dk = L(0x2A3446);
-        add(new THREE.CylinderGeometry(.045, .032, .46, 14), wht, 0, 0, 0, Math.PI / 2);
-        add(new THREE.ConeGeometry(.045, .11, 14), wht, 0, 0, .285, Math.PI / 2);
-        add(new THREE.ConeGeometry(.032, .09, 14), wht, 0, 0, -.275, -Math.PI / 2);
-        add(new THREE.BoxGeometry(.62, .012, .1), wht, 0, -.012, .03);
-        add(new THREE.BoxGeometry(.22, .01, .055), wht, 0, .005, -.235);
-        add(new THREE.BoxGeometry(.012, .11, .075), red, 0, .06, -.24);
-        add(new THREE.CylinderGeometry(.022, .022, .09, 10), dk, .14, -.04, .05, Math.PI / 2);
-        add(new THREE.CylinderGeometry(.022, .022, .09, 10), dk, -.14, -.04, .05, Math.PI / 2);
-        add(new THREE.BoxGeometry(.05, .02, .06), B(0x1C2C44), 0, .03, .2);   // cockpit glass
-        const tip = (x, c) => { const s = add(new THREE.SphereGeometry(.012, 8, 6), B(c), x, -.012, .03); s.userData.blink = true; };
-        tip(.31, 0xFF3344); tip(-.31, 0x33FF77);
-        trail.geo = new THREE.BufferGeometry(); trail.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 3), 3)); trail.geo.setDrawRange(0, 0);
-        trail.line = new THREE.Line(trail.geo, new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: .45, depthWrite: false })); trail.line.frustumCulled = false; scene.add(trail.line);
-      } else if (k === 'balloon'){   // striped hot-air balloon with a wicker basket and a burner that flickers
-        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'), cols = ['#E8453C', '#FFC93C', '#2F80ED', '#FFFFFF'];
-        for (let i = 0; i < 16; i++){ x.fillStyle = cols[i % 4]; x.fillRect(i * 16, 0, 16, 64); }
-        const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-        const env = add(new THREE.SphereGeometry(.22, 32, 20, 0, Math.PI * 2, 0, Math.PI * .78), L(0xFFFFFF, { map: tx, side: THREE.DoubleSide }), 0, .34, 0); env.scale.set(1, 1.18, 1);
-        add(new THREE.CylinderGeometry(.085, .05, .07, 20, 1, true), L(0xC9483C, { side: THREE.DoubleSide }), 0, .1, 0);
-        add(new THREE.BoxGeometry(.07, .055, .07), L(0x8A5A2B), 0, -.045, 0);
-        const rp = []; for (const [a, b] of [[.03, .03], [-.03, .03], [.03, -.03], [-.03, -.03]]) rp.push(a, -.02, b, a * 1.6, .07, b * 1.6);
-        const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); g.add(new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x3A2A1A })));
-        const fl = add(new THREE.SphereGeometry(.022, 10, 8), B(0xFFB347, { transparent: true, opacity: .9 }), 0, .03, 0); fl.userData.flame = true;
-      } else {   // flying saucer: silver disc, glass dome, chasing lights and a tractor beam when it hovers
-        add(new THREE.SphereGeometry(.2, 32, 16), L(0xC9D2DC), 0, 0, 0).scale.set(1, .22, 1);
-        add(new THREE.SphereGeometry(.085, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), L(0x8FD3FF, { transparent: true, opacity: .85 }), 0, .03, 0);
-        add(new THREE.TorusGeometry(.2, .012, 8, 40), L(0x8A96A6), 0, 0, 0, Math.PI / 2);
-        for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2, s = add(new THREE.SphereGeometry(.014, 8, 6), B(0xFFE066), Math.cos(a) * .17, -.012, Math.sin(a) * .17); s.userData.light = i; }
-        const bm = new THREE.MeshBasicMaterial({ color: 0xB8FFD0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-        const beam = add(new THREE.ConeGeometry(.22, 1, 28, 1, true), bm, 0, -.5, 0); beam.userData.beam = true;
-      }
-      g.visible = false; g.renderOrder = 3; scene.add(g); rideMeshes[k] = g; return g;
+      const g = rideModel(k); g.visible = false; scene.add(g); rideMeshes[k] = g;
+      if (k !== 'balloon' && !trails[0].line) trails.forEach(tr => { tr.geo = new THREE.BufferGeometry(); tr.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(140 * 3), 3)); tr.geo.setDrawRange(0, 0);
+        tr.line = new THREE.Line(tr.geo, new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: .4, depthWrite: false })); tr.line.frustumCulled = false; tr.line.visible = false; scene.add(tr.line); });
+      return g;
     }
     const angTo = (c, t, f) => c + Math.atan2(Math.sin(t - c), Math.cos(t - c)) * f;
-    function rideHide(){ Object.values(rideMeshes).forEach(m => { m.visible = false; }); if (trail.line) trail.line.visible = false; rideK = null; }
+    function rideHide(){ Object.values(rideMeshes).forEach(m => { m.visible = false; }); trails.forEach(tr => { if (tr.line) tr.line.visible = false; tr.pts.length = 0; }); rideK = null; transit = null; lastP = null; }
+    function windDir(){ let wx2 = 0, wz2 = 0, wk = 10; try { wx2 = wv.x; wz2 = wv.y; wk = wKmh; } catch {}   // wind arrives a moment after the map opens
+      return { d: wx2 * wx2 + wz2 * wz2 > .01 ? new THREE.Vector3(wx2, 0, wz2).normalize() : new THREE.Vector3(1, 0, 0), kmh: wk }; }
+    // where each ride is at time tt when it's looking around the focus town
+    function pattern(k, tt, now){
+      if (k === 'plane'){ const path = t2 => { const a = t2 * .045, r = 7 + 2.2 * Math.sin(t2 * .09); return new THREE.Vector3(fc.x + Math.cos(a) * r, 0, fc.z + Math.sin(a) * r); };
+        const P = path(tt), P2 = path(tt + .5); P.y = Math.max(hAt(P.x, P.z), hAt(P2.x, P2.z)) + 1.9 + .3 * Math.sin(tt * .23); return { P, F: P2.sub(P).setY(0).normalize() }; }
+      if (k === 'balloon'){ const w2 = windDir(), spd = .05 + Math.min(40, w2.kmh) / 220, s = (tt * spd) % 36, P = new THREE.Vector3(fc.x, 0, fc.z).addScaledVector(w2.d, -3 + s);   // drifts with the real wind, across the town
+        P.y = hAt(P.x, P.z) + 1.15 + .14 * Math.sin(tt * .4); return { P, F: w2.d.clone() }; }
+      if (!ufo){ const near = labels.filter(l => { const d = Math.hypot(l.x - fc.x, l.z - fc.z); return d > .8 && d < 28; }).sort((a, b) => Math.hypot(a.x - fc.x, a.z - fc.z) - Math.hypot(b.x - fc.x, b.z - fc.z)).slice(0, 4);
+        const stops = [{ x: fc.x, z: fc.z }, ...near.map(l => ({ x: l.x, z: l.z }))]; while (stops.length < 3){ const a = stops.length * 2.1; stops.push({ x: fc.x + Math.cos(a) * 6, z: fc.z + Math.sin(a) * 6 }); }
+        ufo = { stops, i: 0, ph: 'hover', t: 0, beam: 0 }; }
+      const a = ufo.stops[ufo.i], b = ufo.stops[(ufo.i + 1) % ufo.stops.length];
+      if (ufo.ph === 'hover') return { P: new THREE.Vector3(a.x, hAt(a.x, a.z) + .9 + .05 * Math.sin(now * 2.2), a.z), F: new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize(), hover: true };
+      const T = 2.4 + Math.hypot(b.x - a.x, b.z - a.z) * .1, u = Math.min(1, ufo.t / T), e = u * u * (3 - 2 * u), P = new THREE.Vector3(a.x + (b.x - a.x) * e, 0, a.z + (b.z - a.z) * e);
+      P.y = Math.max(hAt(P.x, P.z) + .9, (hAt(a.x, a.z) + hAt(b.x, b.z)) / 2 + .9 + 1.1 * Math.sin(Math.PI * u)); return { P, F: new THREE.Vector3(b.x - a.x, 0, b.z - a.z).normalize(), u };
+    }
     function rideCam(){
       const now = performance.now() / 1000, dt = rideAt ? Math.min(.1, now - rideAt) : 0, k = window.r3Ride; rideAt = now;
-      if (k !== rideK){ rideHide(); rideK = k; rideT = Math.random() * 40; rideA0 = orbA; rideHd = null; ufo = null; trail.pts.length = 0; camAng = orbA; }
-      rideT += dt; const m = rideMesh(k); m.visible = true; const yaw = orbA - rideA0, dist = Math.max(.3, Math.min(9, orb.R * .075));
-      let P, F = new THREE.Vector3(1, 0, 0), up = .3, lookY = 0;
-      if (k === 'plane'){
-        const path = tt => { const a = tt * .05, r = 7.5 + 2.5 * Math.sin(tt * .11), x = fc.x + Math.cos(a) * r, z = fc.z + Math.sin(a) * r; return new THREE.Vector3(x, 0, z); };
-        P = path(rideT); const P2 = path(rideT + .4); F.subVectors(P2, P).setY(0).normalize();
-        const gy = Math.max(hAt(P.x, P.z), hAt(P2.x, P2.z)); P.y = gy + 1.9 + .25 * Math.sin(rideT * .3);
-        const hd = Math.atan2(F.x, F.z); if (rideHd != null && dt > 0){ let dh = Math.atan2(Math.sin(hd - rideHd), Math.cos(hd - rideHd)) / dt; rideBank += (Math.max(-.7, Math.min(.7, -dh * 6)) - rideBank) * Math.min(1, dt * 2); } rideHd = hd;
-        m.position.copy(P); m.lookAt(P.clone().add(F)); m.rotateZ(rideBank);
-        m.children.forEach(c => { if (c.userData.blink) c.visible = (now * 1.2 % 1) < .5; });
-        trail.line.visible = true; trail.t += dt; if (trail.t > .12){ trail.t = 0; trail.pts.unshift(P.clone().addScaledVector(F, -.28)); if (trail.pts.length > 120) trail.pts.pop(); }
-        const ta = trail.geo.attributes.position; trail.pts.forEach((q, i) => ta.setXYZ(i, q.x, q.y, q.z)); ta.needsUpdate = true; trail.geo.setDrawRange(0, trail.pts.length);
-        camAng = angTo(camAng, Math.atan2(-F.z, -F.x), Math.min(1, dt * 1.8)); up = .28;
-      } else if (k === 'balloon'){
-        let wx2 = 0, wz2 = 0, wk = 10; try { wx2 = wv.x; wz2 = wv.y; wk = wKmh; } catch {}   // wind arrives a moment after the map opens
-        const d2 = wx2 * wx2 + wz2 * wz2 > .01 ? new THREE.Vector3(wx2, 0, wz2).normalize() : new THREE.Vector3(1, 0, 0), spd = .08 + Math.min(40, wk) / 140, Lp = 40;
-        const s = (rideT * spd) % Lp; P = new THREE.Vector3(fc.x, 0, fc.z).addScaledVector(d2, -4 + s); F.copy(d2);   // drifts with the real wind, across the town
-        P.y = hAt(P.x, P.z) + 1.25 + .12 * Math.sin(rideT * .45); m.position.copy(P);
-        m.children.forEach(c => { if (c.userData.flame){ const f = (Math.sin(now * 23) + Math.sin(now * 37)) * .25 + .9, on = (now % 7) < 2.2; c.scale.setScalar(on ? f * 1.4 : .5); c.material.opacity = on ? .95 : .35; } });
-        camAng += dt * .07; up = .22; lookY = -.08;
-      } else {
-        if (!ufo){ const near = labels.filter(l => Math.hypot(l.x - fc.x, l.z - fc.z) > .8 && Math.hypot(l.x - fc.x, l.z - fc.z) < 30).sort((a, b) => Math.hypot(a.x - fc.x, a.z - fc.z) - Math.hypot(b.x - fc.x, b.z - fc.z)).slice(0, 4);
-          const stops = [{ x: fc.x, z: fc.z }, ...near.map(l => ({ x: l.x, z: l.z }))]; while (stops.length < 3){ const a = stops.length * 2.1; stops.push({ x: fc.x + Math.cos(a) * 6, z: fc.z + Math.sin(a) * 6 }); }
-          ufo = { stops, i: 0, ph: 'hover', t: 0, dir: new THREE.Vector3(1, 0, 0) }; }
-        ufo.t += dt; const a = ufo.stops[ufo.i], b = ufo.stops[(ufo.i + 1) % ufo.stops.length]; let beam = 0;
-        if (ufo.ph === 'hover'){ P = new THREE.Vector3(a.x, hAt(a.x, a.z) + .95 + .06 * Math.sin(now * 2), a.z); beam = Math.min(1, ufo.t * 1.5, (5 - ufo.t) * 2);
-          camAng += dt * .22; if (ufo.t > 5){ ufo.ph = 'go'; ufo.t = 0; } m.rotation.set(0, now * .6, 0); }
-        else { const T = 2.2 + Math.hypot(b.x - a.x, b.z - a.z) * .12, u = Math.min(1, ufo.t / T), e2 = u * u * (3 - 2 * u);
-          P = new THREE.Vector3(a.x + (b.x - a.x) * e2, 0, a.z + (b.z - a.z) * e2); P.y = Math.max(hAt(P.x, P.z) + .95, (hAt(a.x, a.z) + hAt(b.x, b.z)) / 2 + .95 + 1.3 * Math.sin(Math.PI * u));
-          ufo.dir.set(b.x - a.x, 0, b.z - a.z).normalize(); F.copy(ufo.dir); camAng = angTo(camAng, Math.atan2(-F.z, -F.x), Math.min(1, dt * 1.4));
-          m.rotation.set(0, now * 2.5, 0); m.rotateOnWorldAxis(new THREE.Vector3(F.z, 0, -F.x), .3 * Math.sin(Math.PI * u));
-          if (u >= 1){ ufo.i = (ufo.i + 1) % ufo.stops.length; ufo.ph = 'hover'; ufo.t = 0; } }
-        m.position.copy(P);
-        m.children.forEach(c => { if (c.userData.light != null) c.material.color.setHSL(((c.userData.light / 10) + now * .5) % 1, 1, .6);
-          if (c.userData.beam){ const h = Math.max(.2, P.y - hAt(P.x, P.z)); c.scale.set(1, h, 1); c.position.y = -h / 2; c.material.opacity = .22 * beam; c.visible = beam > .01; } });
-        up = .3;
-      }
-      const ca = camAng + yaw, cp = new THREE.Vector3(P.x + Math.cos(ca) * dist, P.y + dist * up, P.z + Math.sin(ca) * dist);
-      return [cp, new THREE.Vector3(P.x + F.x * dist * .25, P.y + lookY * dist, P.z + F.z * dist * .25)];
+      if (k !== rideK){ rideHide(); rideK = k; rideT = Math.random() * 40; rideA0 = orbA; rideHd = null; ufo = null; camAng = orbA; lastFc = { x: fc.x, z: fc.z }; }
+      const m = rideMesh(k); m.visible = true; const yaw = orbA - rideA0, dist = Math.max(.28, Math.min(9, orb.R * .07));
+      // a new place was picked on this map: fly there
+      if (lastFc && Math.hypot(fc.x - lastFc.x, fc.z - lastFc.z) > .4 && lastP){ transit = { from: lastP.clone(), t: 0, T: 2.6 + Math.min(9, Math.hypot(fc.x - lastP.x, fc.z - lastP.z) * .09) }; ufo = null; }
+      lastFc = { x: fc.x, z: fc.z };
+      if (!transit) rideT += dt;
+      let { P, F, hover, u } = pattern(k, rideT, now), beam = 0;
+      if (transit){ transit.t += dt; const v = Math.min(1, transit.t / transit.T), e = v < .5 ? 2 * v * v : 1 - (-2 * v + 2) ** 2 / 2, to = P.clone(), D = to.clone().sub(transit.from);
+        P = transit.from.clone().lerp(to, e); P.y += Math.sin(Math.PI * v) * (1.2 + Math.hypot(D.x, D.z) * .06); const Dh = D.setY(0); if (Dh.lengthSq() > 1e-4) F = Dh.normalize(); hover = false; u = v;
+        if (v >= 1) transit = null; }
+      else if (k === 'ufo'){ ufo.t += dt; if (ufo.ph === 'hover' && ufo.t > 5.5){ ufo.ph = 'go'; ufo.t = 0; } else if (ufo.ph === 'go' && u >= 1){ ufo.i = (ufo.i + 1) % ufo.stops.length; ufo.ph = 'hover'; ufo.t = 0; } }
+      // attitude: planes bank into turns and pitch with the climb; the balloon sways and turns slowly; the saucer spins and leans into its flight
+      const hd = Math.atan2(F.x, F.z), vy = lastP && dt > 0 ? (P.y - lastP.y) / dt : 0, sp = lastP && dt > 0 ? Math.hypot(P.x - lastP.x, P.z - lastP.z) / dt : 1;
+      if (rideHd != null && dt > 0){ const dh = Math.atan2(Math.sin(hd - rideHd), Math.cos(hd - rideHd)) / dt; rideBank += (Math.max(-.75, Math.min(.75, -dh * 5)) - rideBank) * Math.min(1, dt * 2.2); }
+      ridePitch += (Math.max(-.35, Math.min(.35, -Math.atan2(vy, Math.max(.2, sp)))) - ridePitch) * Math.min(1, dt * 2); rideHd = hd;
+      m.position.copy(P);
+      if (k === 'plane'){ m.rotation.set(0, 0, 0); m.lookAt(P.clone().add(F)); m.rotateX(ridePitch); m.rotateZ(rideBank); camAng = angTo(camAng, Math.atan2(-F.z, -F.x), Math.min(1, dt * 1.8)); }
+      else if (k === 'balloon'){ m.rotation.set(Math.sin(now * .5) * .03 + (transit ? .12 : 0), now * .06, Math.sin(now * .7) * .035); camAng = transit ? angTo(camAng, Math.atan2(-F.z, -F.x), Math.min(1, dt * 1.2)) : camAng + dt * .07; }
+      else { m.rotation.set(0, now * (hover ? .7 : 2.2), 0); if (!hover){ const lean = .32 * Math.sin(Math.PI * Math.min(1, u || 0)); m.rotateOnWorldAxis(new THREE.Vector3(F.z, 0, -F.x), lean); }
+        ufo.beam += ((hover && !transit ? 1 : 0) - ufo.beam) * Math.min(1, dt * 1.6); beam = ufo.beam;
+        camAng = hover && !transit ? camAng + dt * .2 : angTo(camAng, Math.atan2(-F.z, -F.x), Math.min(1, dt * 1.4)); }
+      m.userData.tick(now, { beam, beamH: (P.y - hAt(P.x, P.z)) / Math.max(.001, m.scale.y), burn: k === 'balloon' && transit ? true : undefined });
+      // contrails from the engines (plane) or the hull (spaceship)
+      if (trails[0].line){ const show = k !== 'balloon'; trailT += dt;
+        const src = k === 'plane' ? m.userData.U.eng.map(v => m.localToWorld(v.clone())) : [m.localToWorld(new THREE.Vector3(0, -.05, 0))];
+        trails.forEach((tr, i) => { tr.line.visible = show && !!src[i]; if (!tr.line.visible) return; tr.line.material.color.set(k === 'plane' ? 0xFFFFFF : 0x7FFFE6);
+          if (trailT > .1){ tr.pts.unshift(src[i]); if (tr.pts.length > 140) tr.pts.pop(); }
+          const ta = tr.geo.attributes.position; tr.pts.forEach((q, j) => ta.setXYZ(j, q.x, q.y, q.z)); ta.needsUpdate = true; tr.geo.setDrawRange(0, tr.pts.length); });
+        if (trailT > .1) trailT = 0; }
+      lastP = P.clone();
+      const up = k === 'balloon' ? .2 : .26, ca = camAng + yaw, cp = new THREE.Vector3(P.x + Math.cos(ca) * dist, P.y + dist * up, P.z + Math.sin(ca) * dist);
+      return [cp, new THREE.Vector3(P.x + F.x * dist * .2, P.y - (k === 'balloon' ? .1 : 0) * dist + (k === 'balloon' ? .25 : 0), P.z + F.z * dist * .2)];
     }
     const MODES = {
       orbit:  t => { if (rideOn()) return rideCam(); const a = orbA, up = flight ? flight.arc : 0;
@@ -1105,6 +1082,75 @@
   }
 
   // a pink ball with the distance written in it (the pin's head while travelling)
+  // ===== ride-along models (plane, hot-air balloon, spaceship): shared by the map view and the globe flight. +z is forward, +y is up
+  function rideModel(k){
+    const g = new THREE.Group(), U = { blink: [], strobe: [], flames: [], chase: [], beam: null, ring: null, env: null, under: null, eng: [] };
+    const S = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .5, metalness: .1, ...o }), B = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
+    const put = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+    const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const lathe = (pts, n = 32) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), n);
+    const flat = (pts, depth, rot) => { const sh = new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))); const ge = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: depth * .35, bevelSize: depth * .35, bevelSegments: 2 }); rot(ge); return ge; };
+    if (k === 'plane'){
+      // airliner: rounded fuselage with windows and a cheatline, swept wings with winglets, two engines, swept tail in the livery colour
+      const liv = canvas(512, 256, (x, W, H) => { x.fillStyle = '#F6F8FB'; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#1F3F8F'; x.fillRect(0, 0, W * .12, H); x.fillRect(W * .88, 0, W * .12, H);   // belly
+        for (const u of [.255, .705]){ x.fillStyle = '#E8453C'; x.fillRect(W * u, 0, W * .025, H); x.fillStyle = '#1F3F8F'; x.fillRect(W * (u + .03), 0, W * .012, H); }
+        x.fillStyle = '#26354D'; for (const u of [.31, .67]) for (let v = .3; v < .82; v += .022) x.fillRect(W * u, (1 - v) * H - 2, W * .018, 4);   // passenger windows
+        x.fillStyle = '#16233A'; for (const u of [.36, .44, .56, .64]) x.fillRect(W * u - 6, (1 - .93) * H - 3, 12, 6); });   // cockpit
+      const fus = lathe([[0, -.27], [.01, -.262], [.022, -.24], [.034, -.2], [.043, -.13], [.046, -.06], [.046, .16], [.042, .215], [.033, .248], [.02, .27], [.006, .282], [0, .285]], 32);
+      fus.rotateX(Math.PI / 2); put(fus, S(0xFFFFFF, { map: liv, roughness: .35 }));
+      const wingM = S(0xE7EBF1, { roughness: .4 }), tailM = S(0x1F3F8F, { roughness: .4 });
+      const wing = flat([[0, .1], [.33, -.06], [.335, -.1], [.06, -.075], [-.06, -.075], [-.335, -.1], [-.33, -.06]], .008, ge => ge.rotateX(Math.PI / 2)); put(wing, wingM, 0, -.018, 0);
+      for (const s of [1, -1]){ const o = put(new THREE.BoxGeometry(.005, .05, .035), tailM, .337 * s, .006, -.085); o.rotation.z = -.22 * s; }
+      put(flat([[0, -.16], [.12, -.235], [.122, -.262], [.02, -.25], [-.02, -.25], [-.122, -.262], [-.12, -.235]], .005, ge => ge.rotateX(Math.PI / 2)), wingM, 0, .012, 0);
+      put(flat([[-.16, .03], [-.255, .15], [-.285, .152], [-.272, .03]], .006, ge => ge.rotateY(-Math.PI / 2)), tailM, .003, 0, 0);
+      const nac = lathe([[.024, -.05], [.027, -.02], [.027, .03], [.024, .05]], 20); nac.rotateX(Math.PI / 2);
+      for (const s of [1, -1]){ put(nac, S(0xD5DBE3, { metalness: .4, roughness: .3 }), .12 * s, -.045, .06); const fan = new THREE.CircleGeometry(.021, 18); put(fan, B(0x1A2230), .12 * s, -.045, .111);
+        put(new THREE.BoxGeometry(.006, .02, .05), wingM, .12 * s, -.03, .05); U.eng.push(new THREE.Vector3(.12 * s, -.045, .005)); }
+      const dotL = (c, x, y, z, arr) => { const o = put(new THREE.SphereGeometry(.009, 8, 6), B(c), x, y, z); arr.push(o); return o; };
+      dotL(0xFF3344, .335, -.015, -.08, U.blink); dotL(0x33FF77, -.335, -.015, -.08, U.blink); dotL(0xFF2222, 0, .05, -.02, U.strobe); dotL(0xFFFFFF, 0, .14, -.28, U.strobe);
+    } else if (k === 'balloon'){
+      // teardrop envelope in coloured gores with a crown band, cloth scoop, cables, burner frame, wicker basket; the flame lights the envelope from inside
+      const gores = canvas(1024, 512, (x, W, H) => { const cols = ['#E8453C', '#FFC93C', '#2F80ED', '#FFFFFF', '#E8453C', '#FFC93C', '#2FB36A', '#FFFFFF'], n = 24;
+        for (let i = 0; i < n; i++){ x.fillStyle = cols[i % cols.length]; x.fillRect(i * W / n, 0, W / n + 1, H); }
+        x.fillStyle = '#1F3F8F'; x.fillRect(0, H * .44, W, H * .1); x.fillStyle = '#FFC93C'; for (let i = 0; i < 48; i++){ x.beginPath(); x.arc((i + .5) * W / 48, H * .49, H * .02, 0, 7); x.fill(); }
+        x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 2; for (let i = 0; i <= n; i++){ x.beginPath(); x.moveTo(i * W / n, 0); x.lineTo(i * W / n, H); x.stroke(); }
+        x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, H * .9, W, H * .1); });
+      const env = lathe([[.05, .12], [.075, .15], [.11, .195], [.15, .25], [.185, .31], [.21, .37], [.222, .43], [.222, .48], [.21, .53], [.185, .575], [.15, .605], [.1, .628], [.05, .64], [0, .643]], 48);
+      U.env = put(env, S(0xFFFFFF, { map: gores, roughness: .75, side: THREE.DoubleSide, emissive: 0xFF8A2A, emissiveIntensity: 0 }));
+      put(new THREE.CylinderGeometry(.05, .042, .06, 24, 1, true), S(0xC9483C, { side: THREE.DoubleSide, roughness: .8 }), 0, .09, 0);
+      const cab = []; for (let i = 0; i < 8; i++){ const a = i / 8 * Math.PI * 2; cab.push(Math.cos(a) * .045, .12, Math.sin(a) * .045, Math.cos(a) * .032, -.018, Math.sin(a) * .032); }
+      const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cab, 3)); g.add(new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ color: 0x2A2420 })));
+      put(new THREE.TorusGeometry(.03, .004, 6, 20), S(0x3A3F48, { metalness: .6 }), 0, .03, 0).rotation.x = Math.PI / 2;
+      const wick = canvas(128, 64, (x, W, H) => { x.fillStyle = '#9A6A35'; x.fillRect(0, 0, W, H); x.strokeStyle = '#6E4A22'; x.lineWidth = 3; for (let i = 0; i < W; i += 8){ x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); } for (let j = 0; j < H; j += 8){ x.strokeStyle = j % 16 ? '#B07D45' : '#6E4A22'; x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); } });
+      put(new THREE.BoxGeometry(.07, .05, .07), S(0xFFFFFF, { map: wick, roughness: .9 }), 0, -.045, 0);
+      put(new THREE.BoxGeometry(.076, .008, .076), S(0x5A3A1C), 0, -.018, 0);
+      const fo = put(new THREE.ConeGeometry(.016, .07, 12), B(0xFF8A2A, { transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }), 0, .065, 0);
+      const fi = put(new THREE.ConeGeometry(.008, .045, 10), B(0xFFE7A0, { transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false }), 0, .055, 0); U.flames.push(fo, fi);
+    } else {
+      // spaceship: polished saucer, glowing glass canopy, chasing rim lights, a pulsing underside ring and a tractor beam when it hovers
+      const hull = lathe([[0, -.05], [.05, -.055], [.12, -.046], [.185, -.025], [.222, -.004], [.226, .004], [.205, .02], [.15, .036], [.1, .046], [.07, .05]], 64);
+      put(hull, S(0xC4CDD8, { metalness: .75, roughness: .22 }));
+      put(new THREE.TorusGeometry(.224, .006, 8, 64), S(0x5A6676, { metalness: .8, roughness: .3 })).rotation.x = Math.PI / 2;
+      put(new THREE.SphereGeometry(.078, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), S(0x7FD6FF, { transparent: true, opacity: .8, emissive: 0x2A8AC0, emissiveIntensity: .5, roughness: .1, metalness: .2 }), 0, .045, 0);
+      for (let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2; U.chase.push(put(new THREE.SphereGeometry(.009, 8, 6), B(0xFFE066), Math.cos(a) * .212, .006, Math.sin(a) * .212)); }
+      U.ring = put(new THREE.TorusGeometry(.075, .01, 8, 48), B(0x6FFFE0, { transparent: true, opacity: .9 }), 0, -.052, 0); U.ring.rotation.x = Math.PI / 2;
+      U.under = put(new THREE.CircleGeometry(.2, 32), B(0x6FFFE0, { transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, -.058, 0); U.under.rotation.x = Math.PI / 2;
+      U.beam = put(new THREE.ConeGeometry(.24, 1, 32, 1, true), B(0xB8FFD0, { transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), 0, -.5, 0);
+    }
+    g.userData.U = U;
+    // per-frame life: blinking lights, burner bursts, chasing lights, beam
+    g.userData.tick = (now, o = {}) => {
+      U.blink.forEach(b => { b.visible = (now * 1.1 % 1) < .55; }); U.strobe.forEach((b, i) => { b.visible = ((now + i * .5) % 1.3) < .08; });
+      if (U.env){ const on = o.burn != null ? o.burn : (now % 6.5) < 1.8, f = on ? 1.1 + .35 * Math.sin(now * 31) + .2 * Math.sin(now * 47) : .35;
+        U.flames.forEach((fl, i) => { fl.scale.set(f * (i ? .9 : 1), f * (i ? 1.2 : 1.5), f * (i ? .9 : 1)); fl.material.opacity = on ? (i ? .95 : .8) : .25; });
+        U.env.material.emissiveIntensity += ((on ? .22 : 0) - U.env.material.emissiveIntensity) * .15; }
+      if (U.chase.length){ U.chase.forEach((c, i) => c.material.color.setHSL((i / U.chase.length + now * .35) % 1, 1, .62)); const p = .6 + .4 * Math.sin(now * 4);
+        U.ring.material.opacity = .55 + .4 * p; U.under.material.opacity = .12 + .14 * p;
+        const bm = o.beam || 0, h = Math.max(.2, o.beamH || 1); U.beam.visible = bm > .01; U.beam.scale.set(1, h, 1); U.beam.position.y = -.05 - h / 2; U.beam.material.opacity = .2 * bm; }
+    };
+    return g;
+  }
   function kmBall(){
     const bc = document.createElement('canvas'); bc.width = bc.height = 256; const bx = bc.getContext('2d'), tex = new THREE.CanvasTexture(bc); tex.colorSpace = THREE.SRGBColorSpace; let cur = '';
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.15, .15, 1); sp.renderOrder = 9;
@@ -1275,7 +1321,23 @@
     const sats = addSats(scene, V, KU, texs);
     const dot = kmBall(); dot.renderOrder = 9; scene.add(dot); dot.setText(kmTxt(dKm));
     const trailG = new THREE.BufferGeometry(), tp = new Float32Array(800 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
-    scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .85 })));
+    // riding a plane, balloon or spaceship: it carries you across the globe instead of the distance ball
+    const rk = window.r3Ride && window.r3Ride !== 'orbit' ? window.r3Ride : null, rm = rk ? rideModel(rk) : null, rideNames = { plane: '✈️', balloon: '🎈', ufo: '🛸' };
+    let rdl = null, rPrev = null, rPitch = 0, rNote = '';
+    if (rm){ scene.add(rm); scene.add(new THREE.AmbientLight(0xffffff, 1.5)); rdl = new THREE.DirectionalLight(0xffffff, 1.7); scene.add(rdl); scene.add(rdl.target); dot.visible = false; }
+    scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: rk === 'plane' ? 0xFFFFFF : rk === 'ufo' ? 0x7FFFE6 : rk === 'balloon' ? 0xFFC93C : 0xFF2E78, transparent: true, opacity: rk ? .55 : .85 })));
+    const rideNote = (txt) => { const el = document.getElementById('r3Note'); if (!el) return; if (!txt){ if (rNote){ el.style.display = 'none'; rNote = ''; } return; } if (txt !== rNote){ rNote = txt; el.textContent = txt; el.style.display = ''; } };
+    const rideAt = (pos, F, nrm, back, dt, now, fade) => {
+      if (!rm) return; rm.visible = fade > .02; rm.position.copy(pos); rm.scale.setScalar(back * .55);
+      const sp = rPrev && dt > 0 ? pos.distanceTo(rPrev.p) / dt : 1, vy = rPrev && dt > 0 ? (pos.length() - rPrev.r) / dt : 0; rPrev = { p: pos.clone(), r: pos.length() };
+      rPitch += (Math.max(-.35, Math.min(.35, -Math.atan2(vy, Math.max(.05, sp)))) - rPitch) * Math.min(1, dt * 2);
+      rm.up.copy(nrm); rm.lookAt(pos.clone().add(F));
+      if (rk === 'plane'){ rm.rotateX(rPitch); rm.rotateZ(roll * 2.2); }
+      else if (rk === 'balloon'){ rm.rotateX(.1 + Math.sin(now * .5) * .03); rm.rotateZ(Math.sin(now * .7) * .04); rm.rotateY(now * .08); }
+      else { rm.rotateX(.22 + rPitch * .5); rm.rotateY(now * 2.4); }
+      rm.userData.tick(now, { burn: rk === 'balloon' ? (now % 3) < 1.6 : undefined });
+      rdl.position.copy(cam.position).addScaledVector(nrm, 40).addScaledVector(F, -10); rdl.target.position.copy(pos);
+    };
     // flight plan: start a little above where you are, rise on long trips, glide down onto the town
     const dur = Math.max(4.5, Math.min(10, 3.5 + dKm / 450)), lift = Math.max(2.5, Math.min(22, om * RE * .28)), h0 = .3;   // climbs enough to see the Earth curve, not up into space
     const north = n => new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
@@ -1299,6 +1361,7 @@
         if (n < 800 && u < 1 && hold < 0){ tp.set([pos.x, pos.y, pos.z], n * 3); n++; trailG.setDrawRange(0, n); trailG.attributes.position.needsUpdate = true; }
         if (dive){   // last moments: glide into exactly the view the rain map opens with, so the swap is invisible
           dive.t += dt; const v = Math.min(1, dive.t / 2.6), q = v * v * (3 - 2 * v); dot.material.opacity = 1 - Math.min(1, v * 2.5);
+          if (rm){ rm.visible = v < .45; rideNote(v < .8 ? `${rideNames[rk]} Arriving at ${to.name}` : ''); }
           cam.position.lerpVectors(dive.p0, dive.p1, q); look.lerpVectors(dive.l0, Bs, q); up.lerpVectors(dive.u0, dive.u1, q).normalize(); cam.up.copy(up); cam.lookAt(look); cam.rotateZ(dive.r0 * (1 - q));
           ren.render(scene, cam); kmSync(dot, cam, ren.domElement); if (v >= 1 && !out){ out = 1; done(dive.ang); } return;
         }
@@ -1309,6 +1372,7 @@
         else if (!T) Fn = Fp.clone().applyAxisAngle(nrm, dt * .07); else Fn = Fp;
         const turn = Math.atan2(Fp.clone().cross(Fn).dot(nrm), Fp.dot(Fn)); roll += (Math.max(-.3, Math.min(.3, -turn / Math.max(dt, .001) * .3)) - roll) * Math.min(1, dt * 1.5); F = Fn;
         const back = 1.1 + h * 1.1, rise = .45 + h * .55;
+        if (rm){ rideAt(pos, F, nrm, back, dt, now / 1000, 1); rideNote(u < 1 ? `${rideNames[rk]} ${kmTxt(dKm * (1 - e))} to ${to.name}` : `${rideNames[rk]} Arriving at ${to.name}`); }
         cam.position.copy(pos).addScaledVector(F, -back).addScaledVector(nrm, rise);
         look.copy(pos).addScaledVector(F, 3 + h * .4).addScaledVector(nrm, -h * .55); cam.up.copy(nrm);
         if (blend && blend.t < 2.4){ blend.t += dt; const k = Math.min(1, blend.t / 2.4), q = k * k * (3 - 2 * k);
@@ -1326,7 +1390,7 @@
       };
       raf = requestAnimationFrame(step);
     });
-    return { ang: travel.lastAng, finish(){ kmSync(null); ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); ren.forceContextLoss(); texs.forEach(t2 => t2.dispose()); ov.remove(); }, 900); } };
+    return { ang: travel.lastAng, finish(){ kmSync(null); rideNote(''); ov.style.opacity = 0; page.classList.remove('flying'); setTimeout(() => { cancelAnimationFrame(raf); ren.dispose(); ren.forceContextLoss(); texs.forEach(t2 => t2.dispose()); ov.remove(); }, 900); } };
   }
   async function flyTo(to, bomP){
     if (!st) return false; const from = st.where();
