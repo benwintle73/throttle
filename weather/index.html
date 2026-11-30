@@ -5204,7 +5204,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.57', APP_BUILT = '30 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.58', APP_BUILT = '2026-11-30T00:56:24Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5436,7 +5436,8 @@ async function applyUpdate(){
   setTimeout(() => location.replace(location.pathname + '?u=' + Date.now()), 300);
 }
 function agoText(t){ if (!t) return 'not yet'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
-function verHTML(msg){ return `Weather v${APP_VERSION} · updated ${APP_BUILT}<small>${msg || `Checked for updates ${agoText(store.get('wx_upd_at', 0))} · tap to check now`}</small>`; }
+function builtText(){ const d = new Date(APP_BUILT); return isNaN(d) ? APP_BUILT : d.toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/\s?(am|pm)$/i, m => m.toLowerCase()); }
+function verHTML(msg){ return `Weather v${APP_VERSION} · updated ${builtText()}<small>${msg || `Checked for updates ${agoText(store.get('wx_upd_at', 0))} · tap to check now`}</small>`; }
 async function checkNow(btn){
   if (btn.disabled) return; btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = verHTML('<i class="vspin"></i>Checking for updates…');
   try {
