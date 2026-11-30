@@ -345,6 +345,11 @@
   .r3-tour button{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
   .r3-tour button svg{width:16px;height:16px}.r3-tour .tbar{position:absolute;left:14px;right:120px;bottom:3px;height:2px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
   .r3-tour .tbar i{display:block;height:100%;width:0;background:#8FB4FF}
+  .r3-ride{font-size:20px;line-height:1}
+  .r3-ridem{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:7;display:flex;gap:6px;padding:6px;border-radius:20px;background:rgba(20,30,50,.85);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .r3-ridem[hidden]{display:none}
+  .r3-ridem button{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:70px;padding:9px 8px 8px;border-radius:14px;border:0;background:none;color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+  .r3-ridem button span{font-size:24px;line-height:1}.r3-ridem button.on{background:rgba(255,255,255,.16)}
   .r3-reg{margin:10px 4px 4px;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;opacity:.55}
   /* desktop: the theme's scenery sits on the horizon of the window and stays put while the dashboard scrolls over it */
   html.dashv body:not(.neon) .scene{position:fixed!important;top:auto!important;bottom:0!important;left:0;right:0;z-index:0}
@@ -1966,13 +1971,14 @@
   </div>
   <div class="r3-note" id="r3Note" style="display:none"></div>
   <div class="r3-tour" id="r3Tour" hidden></div>
+  <div class="r3-ridem" id="r3RideMenu" hidden></div>
   <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
   <div class="r3-cmp" id="r3Cmp" aria-label="Compass"><div class="r3-dial"><i class="n">N</i><i class="e">E</i><i class="s">S</i><i class="w">W</i></div><b></b></div>
   <div class="r3-storm" id="r3Storm" hidden></div>
   <div class="r3-bot">
     <div class="r3-modes" id="r3Modes" style="display:none;justify-content:center"><button data-m="orbit" class="on">🔄 Back to orbit</button></div>
     <div class="r3-ctl" style="display:none"><button id="r3Play" aria-label="Play">❚❚</button><input type="range" id="r3Slider" min="0" max="9" value="9"></div>
-    <div class="r3-hrow"><button class="r3-mini r3-rec" id="r3Rec" aria-label="Record a clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/></svg></button><div class="r3-hts" id="r3Hts"><button data-h="high">High</button><button data-h="mid" class="on">Medium</button><button data-h="low">Low</button></div><button class="r3-mini r3-snd" id="r3Snd" aria-label="Thunder sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4z"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button></div>
+    <div class="r3-hrow"><button class="r3-mini r3-ride" id="r3RideBtn" aria-label="Ride along"></button><button class="r3-mini r3-rec" id="r3Rec" aria-label="Record a clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/></svg></button><div class="r3-hts" id="r3Hts"><button data-h="high">High</button><button data-h="mid" class="on">Medium</button><button data-h="low">Low</button></div><button class="r3-mini r3-snd" id="r3Snd" aria-label="Thunder sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4z"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button></div>
     <div class="r3-hint">Drag to spin · tap a town to fly there · tap a storm to track it · tap the compass to face your way</div>
     <button class="r3-src" onclick="const c=document.getElementById('r3Credit');c.hidden=!c.hidden;this.textContent=c.hidden?'Sources ›':'Hide sources'">Sources ›</button>
     <p id="r3Credit" hidden></p>
@@ -4863,6 +4869,17 @@ function tourTick(){ tour.tick = setInterval(() => { const t = tour; if (!t) ret
 // take over at any time: dragging, zooming or tapping the view pauses the tour (Resume picks up where it left off)
 ['pointerdown', 'wheel'].forEach(ev => $('r3View').addEventListener(ev, () => { if (tour && !tour.paused && !tour.flying){ tour.paused = true; tourBar(); } }, { passive: true }));
 addEventListener('keydown', e => { if (tour && e.key === ' ' && $('r3Page').classList.contains('open') && !e.target.closest('input')){ e.preventDefault(); tour.paused = !tour.paused; tourBar(); } });
+/* ---------- Ride along: what carries you around a place in SkyView ---------- */
+const RIDES = [['orbit', '🔄', 'Orbit'], ['plane', '✈️', 'Plane'], ['balloon', '🎈', 'Balloon'], ['ufo', '🛸', 'UFO']];
+window.r3Ride = store.get('wx_ride', 'orbit');
+function rideBtn(){ const r = RIDES.find(x => x[0] === window.r3Ride) || RIDES[0]; $('r3RideBtn').textContent = r[1]; $('r3RideBtn').setAttribute('aria-label', `Ride along: ${r[2]}`); }
+function rideMenu(){ const m = $('r3RideMenu'); m.innerHTML = RIDES.map(([k, ic, nm]) => `<button data-ride="${k}" class="${k === window.r3Ride ? 'on' : ''}"><span>${ic}</span>${nm}</button>`).join(''); }
+$('r3RideBtn').onclick = e => { e.stopPropagation(); const m = $('r3RideMenu'); if (m.hidden){ rideMenu(); m.hidden = false; } else m.hidden = true; };
+$('r3RideMenu').onclick = e => { const b = e.target.closest('[data-ride]'); if (!b) return; e.stopPropagation();
+  window.r3Ride = b.dataset.ride; store.set('wx_ride', window.r3Ride); rideBtn(); $('r3RideMenu').hidden = true;
+  const r = RIDES.find(x => x[0] === window.r3Ride), n = $('r3Note'); n.textContent = window.r3Ride === 'orbit' ? 'Orbiting' : `Riding the ${r[2].toLowerCase()} · drag to look around`; n.style.display = ''; setTimeout(() => { n.style.display = 'none'; }, 2200); };
+document.addEventListener('pointerdown', e => { const m = $('r3RideMenu'); if (!m.hidden && !e.target.closest('#r3RideMenu,#r3RideBtn')) m.hidden = true; });
+rideBtn();
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); setView(navView, true); }
 $('rpClose').onclick = closeRadar;
 
@@ -5783,7 +5800,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.69-dev', APP_BUILT = '2026-11-30T06:14:57Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.70-dev', APP_BUILT = '2026-11-30T06:22:24Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
