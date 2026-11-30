@@ -434,26 +434,37 @@
         gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); } }
     const puffT = new THREE.CanvasTexture(puff);
     // plus a sparse layer over the whole radar circle for the cloud deck (overcast with no rain)
-    const deckCells = []; for (let y = 1; y < G; y += 2) for (let x = 1; x < G; x += 2){ const dx = x - half, dy = y - half; if (dx * dx + dy * dy < half * half * .96) deckCells.push(y * G + x); }
-    const cN = zone.length * 2 + deckCells.length, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN), cDk = new Float32Array(cN);
+    // the cloud deck covers the whole map (not just the radar circle): a layered noise pattern decides where cloud forms,
+    // so partial cover comes out as natural clumps and gaps, and it thins away into the haze at the edges
+    const nh = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+      const a = nh(xi, yi), b = nh(xi + 1, yi), c = nh(xi, yi + 1), d = nh(xi + 1, yi + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+    const seedX = Math.random() * 100, seedY = Math.random() * 100;
+    const cover = (x, z) => { let v = 0, amp = .55, f = 1 / 22; for (let o = 0; o < 4; o++){ v += amp * vn(x * f + seedX, z * f + seedY); amp *= .5; f *= 2.1; } return Math.min(1, Math.max(0, (v - .2) / .75)); };
+    const deckPts = [], R = G * 1.45;
+    for (let z = -R; z <= R; z += 1.7) for (let x = -R; x <= R; x += 1.7){ const r = Math.hypot(x, z); if (r > R) continue; if (r > half && (Math.abs(x * 7 + z * 3) % 3.4) < 1.1) continue;   // a little sparser beyond the radar
+      deckPts.push([x + (Math.random() - .5) * 1.4, z + (Math.random() - .5) * 1.4]); }
+    const cN = zone.length * 2 + deckPts.length, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN), cDk = new Float32Array(cN), cCov = new Float32Array(cN);
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
-    deckCells.forEach((i, k) => { const n2 = zone.length * 2 + k; cPos.set([i % G - half + Math.random() * 2 - 1, TOP + .3 + Math.random() * .9, Math.floor(i / G) - half + Math.random() * 2 - 1], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = 1; });
-    const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1));
+    deckPts.forEach(([x, z], k) => { const n2 = zone.length * 2 + k, cv = cover(x, z); cPos.set([x, TOP + .2 + (1 - cv) * 1.3 + Math.random() * .6, z], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = 1; cCov[n2] = cv; });
+    const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1)); cGeo.setAttribute('cov', new THREE.BufferAttribute(cCov, 1));
     const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };
     const deckU = { value: 0 }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: { vis: visU, lit: litU, deck: deckU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
-      vertexShader: FIELD + `attribute float rnd; attribute float dk; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
+      vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd;
-          float D = deck * step(rnd, deck * 1.15 - .05); float C = dk > .5 ? D * .5 : I; vC = C;   // deck puffs follow the cloud cover (more show the cloudier it is); rain puffs follow the radar
+          float th = deck * 1.12 - .06;   // the cloudier it is, the more of the pattern fills in
+          float D = deck * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(${(G * 1.1).toFixed(1)}, ${(G * 1.45).toFixed(1)}, length(position.xz)));
+          float C = dk > .5 ? D * .42 : I; vC = C;   // deck puffs follow the cloud cover; rain puffs follow the radar (full overcast stays a touch see-through)
           vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
           vec3 dd = position - flP; vF = flA * exp(-dot(dd.xz, dd.xz) / 40.0);
-          gl_PointSize = C < .03 ? 0.0 : min(900.0, (dk > .5 ? 4.2 + rnd * 2.0 : 2.2 + C * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
+          gl_PointSize = C < .03 ? 0.0 : min(900.0, (dk > .5 ? 3.6 + rnd * 1.6 + (1.0 - cov) * 2.6 : 2.2 + C * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
       fragmentShader: `uniform float vis; uniform float lit; uniform float deck; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
           float a = texture2D(puff, uv).a * smoothstep(.03, .18, vC); if (a < .01) discard;
-          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)); col = mix(col, vec3(.66,.69,.75), deck * .55 * (1.0 - smoothstep(.1, .75, vI))); col *= (.85 + .15 * (1.0 - gl_PointCoord.y));   // overcast reads grey col *= .3 + .7 * lit; col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
+          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)); col = mix(col, vec3(.70,.73,.79), deck * deck * .5 * (1.0 - smoothstep(.1, .75, vI))); col *= (.85 + .15 * (1.0 - gl_PointCoord.y));   // overcast reads grey col *= .3 + .7 * lit; col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
           float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0); gl_FragColor = vec4(mix(col, fogC, f), a * 1.25 * (1.0 - f) * vis); }` });
     const clouds = new THREE.Points(cGeo, cloudMat); clouds.frustumCulled = false; clouds.renderOrder = 2; scene.add(clouds);
 
