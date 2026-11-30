@@ -947,7 +947,7 @@
   // the distance ball is drawn as a page element on top of everything (the 3D sprite only tracks where it is)
   function kmSync(sp, cam, el){
     let d = document.getElementById('r3Km'); if (!d){ d = document.createElement('div'); d.id = 'r3Km'; document.getElementById('r3Page').appendChild(d); }
-    if (!sp || !sp.visible || sp.material.opacity < .02){ d.style.opacity = 0; return; }
+    const fp = document.getElementById('r3Find'); if (!sp || !sp.visible || sp.material.opacity < .02 || (fp && fp.style.display !== 'none')){ d.style.opacity = 0; return; }   // hidden while the search panel is open
     const v = sp.position.clone().project(cam), r = el.getBoundingClientRect();
     // keep the bubble on screen: if its spot is above, below or behind the view, pin it to the nearest edge of a safe area
     let px = r.left + (v.x + 1) / 2 * r.width, py = r.top + (1 - v.y) / 2 * r.height;

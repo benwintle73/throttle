@@ -1370,7 +1370,12 @@
   .r3-find form{display:flex;gap:8px}.r3-find input{flex:1;min-width:0;font:inherit;font-size:16px;color:#fff;background:rgba(255,255,255,.1);border:0;border-radius:12px;padding:11px 12px;outline:none}
   .r3-find .r3-x{border:0;background:none;color:#8FCBFF;font:inherit;font-weight:600;font-size:15px;padding:0 6px}
   .r3-find h6{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;opacity:.5;margin:12px 6px 4px;font-weight:700}
-  .r3-find .r3-row{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font:inherit;padding:10px 8px;border-radius:12px}.r3-find .r3-row:active{background:rgba(255,255,255,.1)}
+  .r3-find .r3-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:#fff;padding:9px 6px 9px 8px;border-radius:12px;cursor:pointer}
+  .r3-find .r3-n{flex:1;min-width:0}.r3-find .r3-n b,.r3-find .r3-n small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r3-find .r3-a{display:flex;gap:4px;flex:none}.r3-find .r3-a i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;color:rgba(255,255,255,.75);background:rgba(255,255,255,.06)}
+  .r3-find .r3-a i svg{width:18px;height:18px}.r3-find .r3-a i.star.on{color:#FFC94D}.r3-find .r3-a i.del{color:#FF7A7A}.r3-find .r3-a i.off{opacity:.25;pointer-events:none}
+  .r3-find h6{display:flex;justify-content:space-between;align-items:center}.r3-find .r3-ed{border:0;background:none;color:#8FCBFF;font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;padding:2px 4px}
+  .r3-find .r3-empty{font-size:13px;opacity:.6;margin:4px 8px 8px}.r3-find .r3-row:active{background:rgba(255,255,255,.1)}
   .r3-find .r3-row b{font-size:15px;font-weight:600}.r3-find .r3-row small{display:block;font-size:12px;opacity:.6}
   .r3-fly{position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out}.r3-fly canvas{display:block;width:100%;height:100%}
   .r3.flying .r3-msg,.r3.flying .r3-bot,.r3.flying .r3-cmp{display:none!important}
@@ -1755,7 +1760,7 @@
 const DEFAULT_PLACE = { name:'Maryborough', sub:'Victoria, Australia', lat:-37.0457, lon:143.7393 };
 
 /* ---------- storage (safe) ---------- */
-const SYNC_KEYS = ['wx_saved','wx_last','wx_neon','wx_theme','wx_pz_stats','wx_todo','wx_order','wx_otd_on','wx_saju_on','wx_movie_on','wx_mind_on','wx_arrange','wx_news_on','wx_wear_on','wx_radar_src','wx_fun_on'];
+const SYNC_KEYS = ['wx_saved','wx_r3_recent','wx_last','wx_neon','wx_theme','wx_pz_stats','wx_todo','wx_order','wx_otd_on','wx_saju_on','wx_movie_on','wx_mind_on','wx_arrange','wx_news_on','wx_wear_on','wx_radar_src','wx_fun_on'];
 const store = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
   set(k, v, quiet){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} if (!quiet && SYNC_KEYS.includes(k) && window.syncSoon) window.syncSoon(); }
@@ -4466,14 +4471,26 @@ async function open3D(){
   Rain3D.open({ ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon, name: current.name });
 }
 // 3D rain: jump to a favourite or any searched place; a place outside this radar loads the radar that covers it
-let r3Res = [], r3T;
-function r3Rows(list, tag){ return list.map((p, i) => `<button class="r3-row" data-k="${tag}${i}"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</button>`).join(''); }
+let r3Res = [], r3T, r3Edit = false;
+let r3Recent = store.get('wx_r3_recent', []);
+const r3Fav = p => saved.findIndex(q => same(q, p));
+const STAR = on => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>`;
+const BIN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>`;
+function r3Rows(list, tag){ return list.map((p, i) => { const fav = r3Fav(p) >= 0;
+  const act = tag === 'f' && r3Edit ? `<span class="r3-a"><i data-up="${i}" class="${i ? '' : 'off'}">↑</i><i data-del="f${i}" class="del">${BIN}</i></span>`
+    : tag === 'c' && r3Edit ? `<span class="r3-a"><i data-del="c${i}" class="del">${BIN}</i></span>`
+    : `<span class="r3-a"><i data-star="${tag}${i}" class="star ${fav ? 'on' : ''}" aria-label="${fav ? 'Remove from' : 'Add to'} favourites">${STAR(fav)}</i></span>`;
+  return `<div class="r3-row" data-k="${tag}${i}"><span class="r3-n"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span>${act}</div>`; }).join(''); }
 function r3Draw(){
   const q = $('r3Q').value.trim();
-  $('r3List').innerHTML = q.length >= 2 ? (r3Res.length ? r3Rows(r3Res, 'r') : '<h6>No places found</h6>')
-    : `<h6>Favourites</h6>${saved.length ? r3Rows(saved, 'f') : '<h6 style="text-transform:none;letter-spacing:0">Tap ☆ on a place in the app to add favourites</h6>'}`;
+  if (q.length >= 2){ $('r3List').innerHTML = r3Res.length ? r3Rows(r3Res, 'r') : '<h6>No places found</h6>'; return; }
+  const edit = `<button class="r3-ed" data-edit>${r3Edit ? 'Done' : 'Edit'}</button>`;
+  $('r3List').innerHTML = `<h6>Favourites ${saved.length || r3Recent.length ? edit : ''}</h6>${saved.length ? r3Rows(saved, 'f') : '<p class="r3-empty">Tap ☆ next to a place to add it here</p>'}
+    ${r3Recent.length ? `<h6>Recent</h6>${r3Rows(r3Recent, 'c')}` : ''}`;
 }
-function r3Find(){ $('r3Find').style.display = ''; $('r3Q').value = ''; r3Res = []; r3Draw(); }
+function r3Remember(p){ r3Recent = [{ name: p.name, sub: p.sub || '', lat: p.lat, lon: p.lon }, ...r3Recent.filter(q => !same(q, p))].slice(0, 8); store.set('wx_r3_recent', r3Recent); }
+const r3Pick = k => ({ f: saved, c: r3Recent, r: r3Res }[k[0]] || [])[+k.slice(1)];
+function r3Find(){ $('r3Find').style.display = ''; $('r3Q').value = ''; r3Res = []; r3Edit = false; r3Draw(); }
 function r3FindClose(){ $('r3Find').style.display = 'none'; $('r3Q').blur(); }
 $('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
   const q = $('r3Q').value.trim(); if (q.length < 2){ r3Res = []; return r3Draw(); }
@@ -4481,9 +4498,18 @@ $('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
     r3Res = (j.results || []).map(x => ({ name: x.name, sub: [x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude })); } catch { r3Res = []; }
   r3Draw(); }, 250); };
 $('r3Form').onsubmit = e => { e.preventDefault(); if (r3Res[0]) r3Go(r3Res[0]); };
-$('r3List').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k; r3Go((k[0] === 'f' ? saved : r3Res)[+k.slice(1)]); };
+$('r3List').onclick = e => {
+  const t = e.target.closest('[data-edit],[data-star],[data-del],[data-up]');
+  if (t){ e.stopPropagation();
+    if (t.dataset.edit !== undefined) r3Edit = !r3Edit;
+    else if (t.dataset.star){ const p = r3Pick(t.dataset.star), i = r3Fav(p); if (i >= 0) saved.splice(i, 1); else saved.push({ name: p.name, sub: p.sub || '', lat: p.lat, lon: p.lon }); }
+    else if (t.dataset.del){ const k = t.dataset.del; if (k[0] === 'f') saved.splice(+k.slice(1), 1); else { r3Recent.splice(+k.slice(1), 1); store.set('wx_r3_recent', r3Recent); } }
+    else if (t.dataset.up){ const i = +t.dataset.up; if (i > 0) [saved[i - 1], saved[i]] = [saved[i], saved[i - 1]]; }
+    store.set('wx_saved', saved); renderChips(); renderSave(); r3Draw(); return; }
+  const b = e.target.closest('[data-k]'); if (!b || r3Edit) return; r3Go(r3Pick(b.dataset.k));
+};
 async function r3Go(p){
-  r3FindClose(); const note = $('r3Note');
+  if (!p) return; r3Remember(p); r3FindClose(); const note = $('r3Note');
   if (Rain3D.goTo(p)){ note.textContent = `Centred on ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2200); return; }
   // another radar: fly across the map to it while it loads
   const ok = await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, radar3D(p.lat, p.lon));
@@ -5154,7 +5180,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.45', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.46', APP_BUILT = '29 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<p class="ver">Weather v${APP_VERSION} · updated ${APP_BUILT}</p>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
