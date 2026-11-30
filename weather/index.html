@@ -141,7 +141,7 @@
   .sb-dot{width:8px;height:8px;border-radius:50%;background:#FFB547;flex-shrink:0}
   @keyframes sbIn{from{opacity:0;transform:translate(-50%,8px)}}
   /* Reduce Motion: the decorative sky stays still */
-  @media (prefers-reduced-motion:reduce){ .cloud,.scene *,#clouds *,#precip *,[class*=scene] *,.sv *,.pz-card,.pz-card::after{animation:none!important;transition:none!important} }
+  @media (prefers-reduced-motion:reduce){ .pz-card,.pz-card::after{animation:none!important;transition:none!important} }   /* the scenery keeps moving even with Reduce Motion on (Ben's choice) */
 
   /* ===== dashboard: two or three columns on tablets and computers ===== */
   .dboard{display:grid;gap:22px;align-items:start}
@@ -257,9 +257,8 @@
   /* lite: only on devices that measurably struggle — lighter glass and half the drifting gold motes; the scenes stay */
   body.lite .card,body.lite .tmrw,body.lite .icon-btn,body.lite .chip,body.lite .hilo,body.lite .ptime,body.lite .svpill,body.lite .bnav,body.lite .more-panel button{backdrop-filter:blur(5px)!important;-webkit-backdrop-filter:blur(5px)!important}
   body.lite .gmotes i:nth-child(even){display:none}
-  /* Reduce Motion: the scene holds still (frozen where it is, not removed) and cards stop pulsing */
+  /* Reduce Motion: cards stop pulsing (the scenery keeps moving) */
   @media (prefers-reduced-motion:reduce){
-    .bg *,.bg *::before,.bg *::after{animation-play-state:paused!important}
     #content .card,#content .card *,#content .card::before,#content .card::after,.svpill *{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important}
     .bnav i,.cust-in,.stale-b{transition:none!important;animation:none!important}
     html{scroll-behavior:auto!important}
@@ -5800,7 +5799,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.71', APP_BUILT = '2026-11-30T06:38:00Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.72', APP_BUILT = '2026-11-30T06:59:06Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
