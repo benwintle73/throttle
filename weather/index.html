@@ -3740,7 +3740,7 @@ function drawSaju(){
     const now = new Date().getFullYear();
     h = `<div class="sj-tabs" style="padding:0 4px">${[now, now + 1].map(Y => `<button class="${sjYear === Y ? 'on' : ''}" onclick="sjYear=${Y};drawSaju()">${Y}</button>`).join('')}</div>
       <div class="sj-box"><h4>${sjYear}</h4><div class="sj-big">Year of the ${SAJU.EL[S[2]].name} ${B[3]} ${B[5]}</div>
-      <div style="font-size:14.5px;line-height:1.45">${esc(y.text)}${BD[y.bond] ? '<br><br>' + a[5] + ' ' + esc(BD[y.bond]) : ''}${y.samjae ? `<br><br>⚠️ <b>삼재 (Samjae) year ${y.samjae} of 3</b> — a traditionally restless stretch for ${a[3]}s. Go carefully with big moves.` : ''}</div></div>
+      <div style="font-size:14.5px;line-height:1.45">${esc(y.text)}${BD[y.bond] ? '<br><br>' + a[5] + ' ' + esc(BD[y.bond]) : ''}${y.samjae ? `<br><br>⚠️ <b>Samjae (three bad years) year ${y.samjae} of 3</b> — a traditionally restless stretch for ${a[3]}s. Go carefully with big moves.` : ''}</div></div>
       <div class="sj-box sj-months"><h4>Month by month (lunar)</h4>${y.months.map(m => `<div class="m"><b>${m.n}</b><i style="background:${m.tone === 'good' ? '#3FD07A' : m.tone === 'care' ? '#FF8A5C' : '#9FB4D0'}"></i><span>${esc(m.text)}</span></div>`).join('')}</div>
       <div class="sj-note">Inspired by the New Year reading tradition of Tojeong Bigyeol — worked out from your chart and the year’s pillars, not the original text.</div>`;
   }
@@ -5204,7 +5204,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.59', APP_BUILT = '2026-11-30T00:59:54Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.59', APP_BUILT = '2026-11-30T00:59:59Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
