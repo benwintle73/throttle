@@ -290,14 +290,14 @@
       x.font = '700 58px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.lineWidth = 10; x.strokeStyle = 'rgba(8,24,40,.55)'; x.letterSpacing = '10px'; x.strokeText(txt, 512, 50); x.fillStyle = '#BFE9FF'; x.fillText(txt, 512, 50);
       const rt = new THREE.CanvasTexture(c); rt.colorSpace = THREE.SRGBColorSpace; rt.anisotropy = 8;
-      const R1 = half - 1, R0 = R1 - 1.3, span = 13 / R1, rmat = new THREE.MeshBasicMaterial({ map: rt, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const R1 = half - .55, span = 23 / R1, rmat = new THREE.MeshBasicMaterial({ map: rt, transparent: true, depthWrite: false, side: THREE.DoubleSide });
       for (const mid of [Math.PI * .25, Math.PI * .75, Math.PI * 1.25, Math.PI * 1.75]){
         const pos3 = [], uv3 = [], idx = [], N2 = 24;
         for (let i = 0; i <= N2; i++){ const a3 = mid - span / 2 + span * i / N2;   // reads left-to-right when looking out from inside the circle
-          for (const [rr, v] of [[R0, 0], [R1, 1]]){ const x3 = Math.cos(a3) * rr, z3 = Math.sin(a3) * rr; pos3.push(x3, hAt(x3, z3) + .12, z3); uv3.push(i / N2, v); } }
+          const x3 = Math.cos(a3) * R1, z3 = Math.sin(a3) * R1, y3 = hAt(x3, z3) + .3; for (const v of [0, 1]){ pos3.push(x3, y3 + v * 2.3, z3); uv3.push(i / N2, v); } }   // stands up like a fence along the ring
         for (let i = 0; i < N2; i++){ const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
         const g3 = new THREE.BufferGeometry(); g3.setAttribute('position', new THREE.Float32BufferAttribute(pos3, 3)); g3.setAttribute('uv', new THREE.Float32BufferAttribute(uv3, 2)); g3.setIndex(idx);
-        const t3 = rt.clone(); t3.center.set(.5, .5); t3.needsUpdate = true; const mm = rmat.clone(); mm.map = t3;
+        const t3 = rt.clone(); t3.wrapS = THREE.RepeatWrapping; t3.needsUpdate = true; const mm = rmat.clone(); mm.map = t3;
         const m3 = new THREE.Mesh(g3, mm); m3.renderOrder = 3; m3.userData.mid = mid; scene.add(m3); edgeTexts.push(m3); } }
 
     // where you are
@@ -694,7 +694,7 @@
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      for (const m3 of edgeTexts){ const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, rot = out ? Math.PI : 0; if (m3.material.map.rotation !== rot) m3.material.map.rotation = rot; }
+      for (const m3 of edgeTexts){ const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
       tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
