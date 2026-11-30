@@ -613,10 +613,31 @@
     function tapAt(x, y){
       const r = el.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
       const vis = labels.filter(l => l.sp.visible && l.sp.material.opacity > .3).map(l => l.sp);
-      const hit = ray.intersectObjects(vis)[0]; if (!hit){ const gh = ray.intersectObject(ground)[0]; return gh ? stormAt(gh.point) : false; }
+      const hit = ray.intersectObjects(vis)[0];
+      if (!hit){
+        // no tag under the finger: is there a town close to where you tapped? (any town, even one whose tag isn't showing)
+        let best = null, bd = 70; const sx = x - r.left, sy = y - r.top;
+        for (const l of labels){ const v = new THREE.Vector3(l.x, hAt(l.x, l.z) + .2, l.z).project(cam); if (v.z > 1) continue;
+          const d = Math.hypot((v.x + 1) / 2 * r.width - sx, (1 - v.y) / 2 * r.height - sy); if (d < bd){ bd = d; best = l; } }
+        if (best){ townPop(best, x, y); return true; }
+        hidePop(); const gh = ray.intersectObject(ground)[0]; return gh ? stormAt(gh.point) : false; }
+      hidePop();
       const l = labels.find(q => q.sp === hit.object); setFocus(l);
       const note = document.getElementById('r3Note'); note.textContent = `Centred on ${l.name}`; note.style.display = ''; clearTimeout(tapAt.t); tapAt.t = setTimeout(() => { note.style.display = 'none'; }, 2200);
       return true;
+    }
+    // a small card for the town nearest your tap: fly there, or open its full forecast
+    function hidePop(){ const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; }
+    function townPop(l, x, y){
+      let p2 = document.getElementById('r3Pop'); if (!p2){ p2 = document.createElement('div'); p2.id = 'r3Pop'; p2.className = 'r3-pop'; document.getElementById('r3Page').appendChild(p2); }
+      const t = () => l.hi != null ? `<span class="t"><em>${Math.round(l.hi)}°</em> <i>${Math.round(l.lo)}°</i></span>` : '';
+      const paint = () => { p2.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button><b>${esc(l.name)}</b>${t()}<div class="r3-pop-b"><button data-a="fly">Fly here</button><button data-a="wx">Full forecast</button></div>`; };
+      paint(); if (l.hi == null && !l.req) addTemps([l]).then(() => { if (!p2.hidden) paint(); });
+      const W2 = innerWidth; p2.style.left = Math.max(12, Math.min(W2 - 232, x - 110)) + 'px'; p2.style.top = (y - 175 > 120 ? y - 175 : Math.min(innerHeight - 330, y + 40)) + 'px';   // sits just above your finger, clear of the town p2.hidden = false;
+      if (!l.sp.material.map) drawLabel(l);
+      p2.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; hidePop();
+        if (a.dataset.a === 'fly') setFocus(l);
+        if (a.dataset.a === 'wx' && window.r3OpenWeather) window.r3OpenWeather({ name: l.name, lat: l.lat, lon: l.lon }); };
     }
     let glide = null, lastMove = 0, resumeT = 0;
     const minDist = () => nearTown(tgt) || dist < 3 ? .03 : .3;
@@ -624,7 +645,7 @@
     el.addEventListener('pointermove', ev => {
       if (!pts.has(ev.pointerId)) return; const [ox, oy] = pts.get(ev.pointerId);
       if (downAt && Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) < 8) return;   // still a tap
-      if (live.on){ setLive(false); }
+      if (live.on){ setLive(false); } hidePop();
       if (mode === 'orbit'){   // in orbit you steer the orbit itself: drag to spin it (flick to set its speed), up/down to rise or drop, pinch to zoom
         downAt = null; lastMove = performance.now(); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
         const g = orb.follow ? 0 : hAt(orb.x, orb.z);
@@ -1077,6 +1098,6 @@
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
   }
-  function close(keepOpen){ try { kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
+  function close(keepOpen){ try { const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
   window.Rain3D = { open, close, flyTo, goTo: p => !!(st && st.goTo(p)) };
 })();
