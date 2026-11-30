@@ -35,6 +35,12 @@
     -webkit-font-smoothing:antialiased;
     transition:background .6s ease;
   }
+  /* very wide screens: the app stays a 1920px-wide window in the middle with quiet borders either side */
+  @media (min-width:1921px){
+    html{background:#0C0E13}
+    body{max-width:1920px;margin:0 auto;position:relative;box-shadow:0 0 0 1px rgba(255,255,255,.06),0 0 80px rgba(0,0,0,.6)}
+    .bg,.r3{left:calc((100vw - 1920px) / 2)!important;right:calc((100vw - 1920px) / 2)!important}
+  }
   .bg{position:fixed;inset:0;z-index:0;background:linear-gradient(180deg,var(--g1) 0%,var(--g2) 45%,var(--g3) 100%)}
 
   /* sky scene: sun/moon arc from left horizon to right horizon */
@@ -2521,7 +2527,7 @@ setTimeout(lizardRun, 12000 + Math.random() * 10000);
 function sceneW(){
   const land = /[?&]wall\b/.test(location.search) || matchMedia('(orientation:landscape) and (max-height:520px)').matches;
   const h = land ? innerHeight : 262;
-  return Math.max(400, Math.round(262 * innerWidth / h));
+  return Math.max(400, Math.round(262 * Math.min(innerWidth, 1920) / h));
 }
 function buildSeoul(){
   const W = sceneW(), H = 262, DX = (W - 400) / 2; let seed = 23; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -3149,7 +3155,7 @@ function updateSky(){
   let H, W;
   if (neon && hero){
     const LS = LANDSCAPE(), rc = LS ? { top: -scrollY, left: 0, width: innerWidth, height: innerHeight } : hero.getBoundingClientRect();
-    Object.assign(scene.style, {top:(rc.top+scrollY)+'px', left:rc.left+'px', right:'auto', width:rc.width+'px', height:rc.height+'px'});
+    Object.assign(scene.style, {top:(rc.top+scrollY)+'px', left:(rc.left - document.body.getBoundingClientRect().left)+'px', right:'auto', width:rc.width+'px', height:rc.height+'px'});
     W = rc.width; H = rc.height*(LS ? .72 : 0.8);                       // horizon line where sky meets sea
     const sea = $('sea'); sea.style.top = H+'px';
     $('skyline').style.top = (H-70)+'px'; $('skyline').style.bottom = 'auto';
@@ -5197,7 +5203,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.50', APP_BUILT = '30 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.53', APP_BUILT = '30 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

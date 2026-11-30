@@ -198,6 +198,7 @@
     if (bar) bar.style.width = Math.round(pct) + '%'; if (p) p.textContent = Math.round(pct) + '%'; if (st2 && step) st2.textContent = step;
   }
   async function open(bom, here){
+    setTimeout(() => { try { loadSats(); } catch {} }, 4000);   // get satellite data ready for any globe flight
     const page = document.getElementById('r3Page'); page.classList.add('open');
     const msg = document.getElementById('r3Msg'); msg.style.display = ''; document.getElementById('r3Err').textContent = '';
     close(true);
@@ -718,7 +719,8 @@
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
     const loop = now => {
       raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
-      for (const m3 of edgeTexts){ const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
+      for (const m3 of edgeTexts){ const dd = cam.position.distanceTo(m3.geometry.boundingSphere ? m3.geometry.boundingSphere.center : (m3.geometry.computeBoundingSphere(), m3.geometry.boundingSphere.center)); m3.material.opacity = Math.max(0, Math.min(1, (dd - 6) / 10));   // fades out when you're right up against it
+        const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
       tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
@@ -812,6 +814,11 @@
     const SK = { night: [C('#04070F'), C('#0B1426'), C('#18233A')], dawn: [C('#1C2B4C'), C('#6A5C82'), C('#E8A070')], day: [C('#3C6CAE'), C('#78A2D4'), C('#B7CFE6')] };
     const starG = new THREE.BufferGeometry(), sp3 = []; for (let i = 0; i < 1200; i++){ const v = new THREE.Vector3().randomDirection(); if (v.y < .05) v.y = -v.y + .05; v.normalize().multiplyScalar(380); sp3.push(v.x, v.y, v.z); }
     starG.setAttribute('position', new THREE.Float32BufferAttribute(sp3, 3));
+    // the real sky above this place right now (alt/az), turning slowly with the Earth
+    const localDir = (ra, dec) => { const r = Math.PI / 180, H = (gmstDeg(Date.now()) + here.lon - ra) * r, la = here.lat * r, d = dec * r,
+        el = Math.asin(Math.sin(la) * Math.sin(d) + Math.cos(la) * Math.cos(d) * Math.cos(H)), az = Math.atan2(-Math.sin(H), Math.tan(d) * Math.cos(la) - Math.sin(la) * Math.cos(H));
+      return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)); };
+    const realSky = buildSky(localDir, 360); scene.add(realSky); realSky.setOpacity(0);
     const stars = new THREE.Points(starG, new THREE.PointsMaterial({ color: 0xffffff, size: 1.5, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); scene.add(stars);
     // -- the sun and moon in their real places; the moon drawn at its real phase, its lit edge always facing the sun as you orbit
     const moonDir = (lat, lon, ms) => { const r = Math.PI / 180, d = ms / 86400000 + 2440587.5 - 2451545, L = 218.316 + 13.176396 * d, M = (134.963 + 13.064993 * d) * r, F = (93.272 + 13.229350 * d) * r;
@@ -838,7 +845,7 @@
     const cmp = document.getElementById('r3Cmp'), dial = cmp && cmp.querySelector('.r3-dial'), cmpTxt = cmp && cmp.querySelector('b'); let lastHd = 999;
     function tickCompass(){ if (!cmp) return; const f = look.clone().sub(cam.position), hd = (Math.atan2(f.x, -f.z) * 180 / Math.PI + 360) % 360;   // which way the camera faces (0 = north)
       if (Math.abs(hd - lastHd) < .5) return; lastHd = hd; dial.style.transform = `rotate(${-hd}deg)`; dial.style.setProperty('--hd', hd + 'deg'); cmpTxt.textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(hd / 45) % 8]; }
-    function placeOrbs(){ tickCompass();
+    function placeOrbs(){ tickCompass(); realSky.position.copy(cam.position);
       // shown in their true compass direction, with height in the sky squeezed down so they sit in view as you circle
       const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 && !live.on ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
       sunS.position.copy(cam.position).addScaledVector(low(sunV), 340); moonS.position.copy(cam.position).addScaledVector(low(moonV), 330);
@@ -857,7 +864,7 @@
       const fogc = mixC(hor, mid, .35); scene.fog.color.copy(fogc); cloudMat.uniforms.fogC.value.copy(fogc); mat.uniforms.fogC.value.copy(fogc);
       (sd.v.y > -.05 ? sunL.position.copy(sd.v.clone().multiplyScalar(100).setY(Math.max(8, sd.v.y * 100))) : sunL.position.copy(moonV.clone().multiplyScalar(100).setY(Math.max(30, moonV.y * 100))));   // light from the moon's side at night sunL.intensity = .55 + 1.25 * day; sunL.color.copy(day > .05 ? mixC(C('#ffffff'), C('#FFB27A'), tw) : C('#B8C8F0'));
       ambL.intensity = 1.05 + .55 * day; ambL.color.copy(mixC(C('#9FB2E6'), C('#ffffff'), day)); litU.value = .5 + .5 * Math.max(day, tw * .6);   // at night the land stays softly lit, as if by moonlight
-      stars.material.opacity = Math.max(0, .85 - day * 1.6); far.material.color.copy(mixC(C('#0A1220'), C('#2A3850'), day));
+      stars.material.opacity = Math.max(0, .85 - day * 1.6) * .6; realSky.setOpacity(Math.max(0, 1 - day * 1.8)); far.material.color.copy(mixC(C('#0A1220'), C('#2A3850'), day));
     }
     // -- wind: real wind for this place slants the rain and drifts faint streaks across the ground
     const WN = 360, wPos = new Float32Array(WN * 6), wP = Array.from({ length: WN }, () => ({ x: (Math.random() - .5) * 60, z: (Math.random() - .5) * 60, y: .8 + Math.random() * 3.5, life: Math.random() * 4 }));
@@ -983,6 +990,96 @@
   }
   const kmTxt = k => (k >= 10 ? Math.round(k).toLocaleString('en-AU') : k.toFixed(1)) + ' km';
   const kmBetween = (a, b) => { const r = Math.PI / 180; return 2 * 6371 * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2)); };
+  // ---- the real night sky: bright stars and constellation lines (RA in hours, Dec in degrees), and the Milky Way band
+  const STARS = {
+    'Southern Cross': { s: [[12.443,-63.10,.8],[12.795,-59.69,1.3],[12.519,-57.11,1.6],[12.252,-58.75,2.8],[12.356,-60.40,3.6]], l: [[0,2],[1,3]] },
+    'Pointers': { s: [[14.660,-60.83,-.3],[14.064,-60.37,.6]], l: [[0,1]], hide: true },
+    'Orion': { s: [[5.919,7.41,.5],[5.242,-8.20,.1],[5.419,6.35,1.6],[5.796,-9.67,2.1],[5.679,-1.94,1.8],[5.603,-1.20,1.7],[5.533,-.30,2.2],[5.588,9.93,3.4]], l: [[0,2],[0,4],[2,6],[4,5],[5,6],[4,3],[6,1],[0,7],[2,7]] },
+    'Scorpius': { s: [[16.490,-26.43,1.0],[16.006,-22.62,2.3],[16.091,-19.81,2.6],[15.981,-26.11,2.9],[16.598,-28.22,2.8],[16.836,-34.29,2.3],[16.864,-38.05,3.0],[16.910,-42.36,3.6],[17.202,-43.24,3.3],[17.622,-43.00,1.9],[17.793,-40.13,3.0],[17.708,-39.03,2.4],[17.560,-37.10,1.6]], l: [[2,1],[1,3],[1,0],[0,4],[4,5],[5,6],[6,7],[7,8],[8,9],[9,10],[10,11],[11,12]] },
+    'Big Dipper': { s: [[11.062,61.75,1.8],[11.031,56.38,2.4],[11.897,53.69,2.4],[12.257,57.03,3.3],[12.900,55.96,1.8],[13.399,54.93,2.2],[13.792,49.31,1.9]], l: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]] },
+    'Cassiopeia': { s: [[.153,59.15,2.3],[.675,56.54,2.2],[.945,60.72,2.5],[1.430,60.24,2.7],[1.907,63.67,3.4]], l: [[0,1],[1,2],[2,3],[3,4]] },
+    '': { s: [[6.752,-16.72,-1.5],[6.399,-52.70,-.7],[1.629,-57.24,.5],[18.616,38.78,0],[14.261,19.18,-.1],[5.278,46.0,.1],[7.655,5.22,.4],[19.846,8.87,.8],[4.599,16.51,.9],[13.420,-11.16,1.0],[22.961,-29.62,1.2],[18.403,-34.38,1.8]], l: [] },
+  };
+  function galToEq(l, b){ const r = Math.PI / 180, lN = 122.932 * r, dG = 27.128 * r, aG = 192.859 * r; l *= r; b *= r;
+    const sd = Math.sin(b) * Math.sin(dG) + Math.cos(b) * Math.cos(dG) * Math.cos(lN - l);
+    const a = aG + Math.atan2(Math.cos(b) * Math.sin(lN - l), Math.sin(b) * Math.cos(dG) - Math.cos(b) * Math.sin(dG) * Math.cos(lN - l));
+    return [((a / r) % 360 + 360) % 360, Math.asin(sd) / r]; }
+  // dir(raDeg, decDeg) gives a unit direction in the scene; R is the sky radius
+  function buildSky(dir, R, texs){
+    const grp = new THREE.Group(), r2 = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+    const dot = document.createElement('canvas'); dot.width = dot.height = 32; { const x = dot.getContext('2d'), g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(.3, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); }
+    const dt = new THREE.CanvasTexture(dot); texs && texs.push(dt);
+    // Milky Way: a soft band of faint points along the galactic plane, thicker toward the centre in Sagittarius
+    const mw = [], mc = [];
+    for (let i = 0; i < 5200; i++){ const l = Math.random() * 360, cen = Math.cos(l * Math.PI / 180), b = r2() * (5 + 7 * Math.max(0, cen) ** 3), [ra, dec] = galToEq(l, b), v = dir(ra, dec).multiplyScalar(R);
+      mw.push(v.x, v.y, v.z); const w = .35 + .65 * Math.max(0, cen) ** 2, c = new THREE.Color().setHSL(.1 + Math.random() * .5, .25, .55 + Math.random() * .2); mc.push(c.r * w, c.g * w, c.b * w); }
+    const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.Float32BufferAttribute(mw, 3)); mg.setAttribute('color', new THREE.Float32BufferAttribute(mc, 3));
+    const mwP = new THREE.Points(mg, new THREE.PointsMaterial({ map: dt, size: 9, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: .32, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); grp.add(mwP);
+    // named stars and stick figures
+    const sp = [], sz = [], ln = [];
+    for (const [name, c] of Object.entries(STARS)){
+      const vs = c.s.map(([h, d, m]) => { const v = dir(h * 15, d).multiplyScalar(R); sp.push(v.x, v.y, v.z); sz.push(m); return v; });
+      c.l.forEach(([a, b]) => ln.push(vs[a].x, vs[a].y, vs[a].z, vs[b].x, vs[b].y, vs[b].z));
+      if (name && !c.hide){ const ctr = vs.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(vs.length).normalize().multiplyScalar(R);
+        const cc = document.createElement('canvas'), x = cc.getContext('2d'); x.font = '600 26px -apple-system,system-ui,sans-serif'; const tw = Math.ceil(x.measureText(name).width) + 8; cc.width = tw; cc.height = 36;
+        x.font = '600 26px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(200,215,255,.75)'; x.textBaseline = 'middle'; x.fillText(name, 4, 19);
+        const t3 = new THREE.CanvasTexture(cc); texs && texs.push(t3); const lb = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, transparent: true, depthWrite: false, sizeAttenuation: false, fog: false }));
+        lb.scale.set(.024 * tw / 36, .024, 1); lb.position.copy(ctr); lb.center.set(.5, 2.2); grp.add(lb); } }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+    for (const big of [true, false]){   // two sizes: the brightest stars draw larger
+      const idx = sz.map((m, i) => (m < 1.2) === big ? i : -1).filter(i => i >= 0), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(idx.flatMap(i => sp.slice(i * 3, i * 3 + 3)), 3));
+      grp.add(new THREE.Points(g, new THREE.PointsMaterial({ map: dt, size: big ? 9 : 6, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false }))); }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(ln, 3));
+    grp.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x9FB6E8, transparent: true, opacity: .35, depthWrite: false, fog: false })));
+    grp.traverse(o => { if (o.material){ o.material.userData.base = o.material.opacity; o.renderOrder = -2; o.frustumCulled = false; } });
+    grp.setOpacity = k => grp.traverse(o => { if (o.material) o.material.opacity = (o.material.userData.base ?? 1) * k; });
+    return grp;
+  }
+  const gmstDeg = ms => { const d = ms / 86400000 + 2440587.5 - 2451545; return ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360; };
+  // ---- real satellites (CelesTrak orbit data + satellite.js), shown in their true positions during globe flights
+  let satLib = null, satData = null;
+  function loadSats(){
+    if (satData) return satData;
+    satData = (async () => {
+      satLib = await import('https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/+esm');
+      let txt = null; try { const c = JSON.parse(localStorage.getItem('wx_sats') || 'null'); if (c && Date.now() - c.t < 6 * 3600e3) txt = c.d; } catch {}
+      if (!txt){ const get = g => fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`).then(r => r.ok ? r.text() : '').catch(() => '');
+        const [st, vis, sl] = await Promise.all([get('stations'), get('visual'), get('starlink')]);
+        const cut = (t, n) => t.split(/\r?\n/).filter(Boolean).slice(0, n * 3).join('\n');
+        txt = [st, vis, cut(sl, 260)].join('\n'); try { localStorage.setItem('wx_sats', JSON.stringify({ t: Date.now(), d: txt })); } catch {} }
+      const L = txt.split(/\r?\n/).map(x => x.trimEnd()).filter(Boolean), out = [], seen = new Set();
+      for (let i = 0; i + 2 < L.length + 1; i += 3){ if (!L[i + 1] || !L[i + 1].startsWith('1 ')) { i -= 2; continue; } const id = L[i + 1].slice(2, 7); if (seen.has(id)) continue; seen.add(id);
+        try { out.push({ name: L[i].trim(), rec: satLib.twoline2satrec(L[i + 1], L[i + 2]) }); } catch {} }
+      return out;
+    })().catch(() => (satData = null, []));
+    return satData;
+  }
+  const SAT_TAGS = { 'ISS (ZARYA)': 'ISS · International Space Station', 'CSS (TIANHE)': 'Tiangong space station', 'HST': 'Hubble Space Telescope' };
+  function addSats(scene, V, KU, texs){
+    const grp = new THREE.Group(); scene.add(grp); let list = [], pts = null, pos = null, tagged = [], t0 = 0;
+    loadSats().then(all => { if (!all || !all.length) return; list = all;
+      pos = new Float32Array(list.length * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const dc = document.createElement('canvas'); dc.width = dc.height = 32; { const x = dc.getContext('2d'), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.25, 'rgba(210,230,255,.9)'); gr.addColorStop(1, 'rgba(160,200,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); }
+      const dt2 = new THREE.CanvasTexture(dc); texs.push(dt2);
+      pts = new THREE.Points(g, new THREE.PointsMaterial({ map: dt2, size: 7, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); pts.frustumCulled = false; grp.add(pts);
+      list.forEach((sat, i) => { const name = SAT_TAGS[sat.name]; if (!name) return;
+        const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 30px -apple-system,system-ui,sans-serif'; const tw = Math.ceil(x.measureText(name).width) + 56; c.width = tw; c.height = 50;
+        x.font = '700 30px -apple-system,system-ui,sans-serif'; x.fillStyle = 'rgba(10,16,28,.72)'; x.beginPath(); x.roundRect(0, 0, tw, 50, 25); x.fill(); x.fillStyle = '#FFE27A'; x.beginPath(); x.arc(26, 25, 8, 0, 7); x.fill();
+        x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(name, 44, 26);
+        const t3 = new THREE.CanvasTexture(c); t3.colorSpace = THREE.SRGBColorSpace; texs.push(t3);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t3, transparent: true, depthTest: false, sizeAttenuation: false })); sp.scale.set(.034 * tw / 50, .034, 1); sp.center.set(.1, -.5); sp.renderOrder = 7; grp.add(sp);
+        // its path for the next half orbit
+        const path = []; for (let m = 0; m <= 48; m++){ const p = where(sat, new Date(Date.now() + m * 60000)); if (p) path.push(p); }
+        const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(path), new THREE.LineBasicMaterial({ color: 0xFFE27A, transparent: true, opacity: .45, depthWrite: false })); grp.add(ln);
+        tagged.push({ i, sp }); });
+      tick(0, true); });
+    function where(sat, when){ try { const pv = satLib.propagate(sat.rec, when); if (!pv.position) return null; const gd = satLib.eciToGeodetic(pv.position, satLib.gstime(when));
+      return V(satLib.degreesLat(gd.latitude), satLib.degreesLong(gd.longitude), gd.height / KU); } catch { return null; } }
+    function tick(dt, force){ if (!pts) return; t0 += dt; if (!force && t0 < .12) return; t0 = 0; const now = new Date();
+      list.forEach((sat, i) => { const p = where(sat, now); if (p) pos.set([p.x, p.y, p.z], i * 3); else pos.set([0, 0, 0], i * 3); });
+      pts.geometry.attributes.position.needsUpdate = true; tagged.forEach(({ i, sp }) => sp.position.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])); }
+    return { tick };
+  }
   // ---- flying across the country to a place on another radar: a big map view, banking toward the town, while the new radar loads ----
   const mX = lon => (lon + 180) / 360, mY = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
   async function travel(from, to, bomP, pose, onNear){
@@ -1023,6 +1120,7 @@
     const det = (p, d) => { const dl = d, dn = d / Math.max(.3, Math.cos(p.lat * rad)); cap(p.lat - dl, p.lat + dl, p.lon - dn, p.lon + dn, d > 3 ? 6 : 7, 32, 32, .01, true).renderOrder = 1; };
     det(to, 3.2); det(from, 3.2);
     scene.add(new THREE.Mesh(new THREE.SphereGeometry(RE * 1.018, 64, 32), new THREE.MeshBasicMaterial({ color: 0x5FA8FF, transparent: true, opacity: .16, side: THREE.BackSide, depthWrite: false })));   // thin blue air
+    { const gm = gmstDeg(Date.now()), globeSky = buildSky((ra, dec) => V(dec, ra - gm).normalize(), 900, texs); scene.add(globeSky); globeSky.setOpacity(1.4); }   // the stars where they really are
     { const sg = new THREE.BufferGeometry(), sp2 = []; for (let i = 0; i < 1500; i++){ const v = new THREE.Vector3().randomDirection().multiplyScalar(900); sp2.push(v.x, v.y, v.z); }
       sg.setAttribute('position', new THREE.Float32BufferAttribute(sp2, 3)); scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: .7 }))); }
     const tag = (name, at) => { const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = '700 34px -apple-system,system-ui,sans-serif'; const tw = Math.ceil(x.measureText(name).width) + 30; c.width = tw; c.height = 56;
@@ -1031,6 +1129,7 @@
     const As = V(from.lat, from.lon), Bs = V(to.lat, to.lon); if (from.name) tag(from.name, V(from.lat, from.lon, .05)); tag(to.name, V(to.lat, to.lon, .05));
     const dKm = kmBetween(from, to), a = As.clone().normalize(), b = Bs.clone().normalize(), om = Math.max(1e-4, a.angleTo(b));
     const slerp = e => a.clone().multiplyScalar(Math.sin((1 - e) * om)).add(b.clone().multiplyScalar(Math.sin(e * om))).divideScalar(Math.sin(om));
+    const sats = addSats(scene, V, KU, texs);
     const dot = kmBall(); dot.renderOrder = 9; scene.add(dot); dot.setText(kmTxt(dKm));
     const trailG = new THREE.BufferGeometry(), tp = new Float32Array(800 * 3); trailG.setAttribute('position', new THREE.BufferAttribute(tp, 3)); trailG.setDrawRange(0, 0);
     scene.add(new THREE.Line(trailG, new THREE.LineBasicMaterial({ color: 0xFF2E78, transparent: true, opacity: .85 })));
@@ -1048,7 +1147,7 @@
     requestAnimationFrame(() => { ov.style.opacity = 1; });
     travel.lastAng = await new Promise(done => {
       const step = now => {
-        raf = requestAnimationFrame(step); const raw = Math.min(.1, (now - last) / 1000); last = now; dtS += (raw - dtS) * .15; const dt = dtS; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
+        raf = requestAnimationFrame(step); const raw = Math.min(.1, (now - last) / 1000); sats.tick(raw); last = now; dtS += (raw - dtS) * .15; const dt = dtS; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
         upT += raw; if (dirty.size && upT > .35){ upT = 0; const t2 = dirty.values().next().value; dirty.delete(t2); t2.needsUpdate = true; }   // one texture per upload slot
         if (!nearSent && (t / dur > .8 || hold < -dur)){ nearSent = true; onNear && onNear(); }
         const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = h0 + Math.sin(Math.PI * e) * lift;
