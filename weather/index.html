@@ -319,6 +319,20 @@
   @media (max-width:1099px){ .dgrid{gap:16px} .dg-week,.dg-right{grid-column:span 12} .dg-sky .sv{min-height:280px} .dg-xgrid{columns:2 300px} }
   @media (max-width:900px){ .dg-now,.dg-sky{grid-column:span 12} .dg-sky .sv{min-height:300px} .dg-nowcard .hero{padding-top:10px} }
   @media (min-width:1700px){ html.dashv .app{max-width:1760px} .dg-sky .sv{min-height:360px} .dgrid{gap:24px} }
+  /* scenery break between the top row and the rest (desktop) */
+  .dg-reveal{grid-column:span 12;height:62vh;min-height:300px;display:flex;align-items:flex-start;justify-content:center;pointer-events:none}
+  .dg-hint{pointer-events:auto;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:#fff;font:600 14px/1.2 inherit;font-family:inherit;letter-spacing:.4px;cursor:pointer;text-shadow:0 1px 12px rgba(0,0,0,.35);opacity:.9}
+  .dg-hint svg{width:26px;height:26px;animation:hintBob 2.2s ease-in-out infinite}
+  @keyframes hintBob{50%{transform:translateY(5px)}}
+  html.dashv .top,.dg-now,.dg-sky,.dg-alerts{will-change:opacity,transform}
+  @media (prefers-reduced-motion:reduce){ .dg-hint svg{animation:none} }
+  .r3-wh{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+  .r3-wh small{opacity:.6;font-weight:600}
+  .r3-wh svg{width:16px;height:16px;margin-left:auto;transform:rotate(-90deg);transition:transform .2s}
+  .r3-wh svg.on{transform:none}
+  .r3-reg{margin:10px 4px 4px;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;opacity:.55}
+  /* desktop: the theme's scenery sits on the horizon of the window and stays put while the dashboard scrolls over it */
+  html.dashv body:not(.neon) .scene{position:fixed!important;top:auto!important;bottom:0!important;left:0;right:0;z-index:0}
   /* cards */
   .card{
     background:var(--glass);border:1px solid var(--line);border-radius:26px;
@@ -2274,6 +2288,7 @@ function render(d){
   if (!(sig === renderSig && patchPage(pageHTML, SECTIONS))){
     $('content').innerHTML = pageHTML;
     if (cols > 1) arrangeDash(SECTIONS);
+    else if (revEls){ revEls.forEach(el => { el.style.opacity = el.style.transform = el.style.pointerEvents = ''; }); revEls = null; }
     renderCards = {}; layoutOrder().forEach(k => renderCards[k] = cardHTML(SECTIONS, k));
     renderTop = topParts(pageHTML);
   }
@@ -4728,7 +4743,7 @@ let r3Recent = store.get('wx_r3_recent', []);
 const r3Fav = p => saved.findIndex(q => same(q, p));
 const STAR = on => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>`;
 const BIN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg>`;
-function r3Rows(list, tag){ return list.map((p, i) => { const fav = r3Fav(p) >= 0;
+function r3Rows(list, tag){ return list.map((p, i) => { if (p.i != null) i = p.i; const fav = r3Fav(p) >= 0;
   const act = tag === 'f' && r3Edit ? `<span class="r3-a"><i data-up="${i}" class="${i ? '' : 'off'}">↑</i><i data-del="f${i}" class="del">${BIN}</i></span>`
     : tag === 'c' && r3Edit ? `<span class="r3-a"><i data-del="c${i}" class="del">${BIN}</i></span>`
     : `<span class="r3-a"><i data-star="${tag}${i}" class="star ${fav ? 'on' : ''}" aria-label="${fav ? 'Remove from' : 'Add to'} favourites">${STAR(fav)}</i></span>`;
@@ -4738,10 +4753,14 @@ function r3Draw(){
   if (q.length >= 2){ $('r3List').innerHTML = r3Res.length ? r3Rows(r3Res, 'r') : '<h6>No places found</h6>'; return; }
   const edit = `<button class="r3-ed" data-edit>${r3Edit ? 'Done' : 'Edit'}</button>`;
   $('r3List').innerHTML = `<h6>Favourites ${saved.length || r3Recent.length ? edit : ''}</h6>${saved.length ? r3Rows(saved, 'f') : '<p class="r3-empty">Tap ☆ next to a place to add it here</p>'}
-    ${r3Recent.length ? `<h6>Recent</h6>${r3Rows(r3Recent, 'c')}` : ''}`;
+    ${r3Recent.length ? `<h6>Recent</h6>${r3Rows(r3Recent, 'c')}` : ''}
+    <h6 class="r3-wh" data-world>World capitals <small>${WORLD_CAPS.length}</small><svg class="${r3WorldOpen ? 'on' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></h6>
+    ${r3WorldOpen ? [...new Set(WORLD_CAPS.map(p => p.region))].map(r => `<p class="r3-reg">${r}</p>${r3Rows(WORLD_CAPS.map((p, i) => ({ ...p, i })).filter(p => p.region === r), 'w')}`).join('') : ''}`;
 }
+const WORLD_CAPS = [{r:'Oceania',list:[{name:'Canberra',sub:'Australia',lat:-35.28,lon:149.13},{name:'Wellington',sub:'New Zealand',lat:-41.29,lon:174.78},{name:'Suva',sub:'Fiji',lat:-18.14,lon:178.44},{name:'Port Moresby',sub:'Papua New Guinea',lat:-9.44,lon:147.18},{name:'Apia',sub:'Samoa',lat:-13.83,lon:-171.76}]},{r:'Asia',list:[{name:'Tokyo',sub:'Japan',lat:35.68,lon:139.69},{name:'Seoul',sub:'South Korea',lat:37.57,lon:126.98},{name:'Beijing',sub:'China',lat:39.9,lon:116.41},{name:'Taipei',sub:'Taiwan',lat:25.03,lon:121.57},{name:'Manila',sub:'Philippines',lat:14.6,lon:120.98},{name:'Hanoi',sub:'Vietnam',lat:21.03,lon:105.85},{name:'Bangkok',sub:'Thailand',lat:13.76,lon:100.5},{name:'Kuala Lumpur',sub:'Malaysia',lat:3.14,lon:101.69},{name:'Singapore',sub:'Singapore',lat:1.35,lon:103.82},{name:'Jakarta',sub:'Indonesia',lat:-6.21,lon:106.85},{name:'New Delhi',sub:'India',lat:28.61,lon:77.21},{name:'Kathmandu',sub:'Nepal',lat:27.72,lon:85.32},{name:'Dhaka',sub:'Bangladesh',lat:23.81,lon:90.41},{name:'Colombo',sub:'Sri Lanka',lat:6.93,lon:79.86}]},{r:'Middle East and Africa',list:[{name:'Abu Dhabi',sub:'United Arab Emirates',lat:24.45,lon:54.38},{name:'Riyadh',sub:'Saudi Arabia',lat:24.71,lon:46.68},{name:'Doha',sub:'Qatar',lat:25.29,lon:51.53},{name:'Ankara',sub:'Türkiye',lat:39.93,lon:32.86},{name:'Cairo',sub:'Egypt',lat:30.04,lon:31.24},{name:'Nairobi',sub:'Kenya',lat:-1.29,lon:36.82},{name:'Addis Ababa',sub:'Ethiopia',lat:9.03,lon:38.74},{name:'Abuja',sub:'Nigeria',lat:9.08,lon:7.4},{name:'Pretoria',sub:'South Africa',lat:-25.75,lon:28.19},{name:'Rabat',sub:'Morocco',lat:34.02,lon:-6.83}]},{r:'Europe',list:[{name:'London',sub:'United Kingdom',lat:51.51,lon:-0.13},{name:'Dublin',sub:'Ireland',lat:53.35,lon:-6.26},{name:'Paris',sub:'France',lat:48.86,lon:2.35},{name:'Madrid',sub:'Spain',lat:40.42,lon:-3.7},{name:'Lisbon',sub:'Portugal',lat:38.72,lon:-9.14},{name:'Rome',sub:'Italy',lat:41.9,lon:12.5},{name:'Berlin',sub:'Germany',lat:52.52,lon:13.4},{name:'Amsterdam',sub:'Netherlands',lat:52.37,lon:4.9},{name:'Brussels',sub:'Belgium',lat:50.85,lon:4.35},{name:'Vienna',sub:'Austria',lat:48.21,lon:16.37},{name:'Bern',sub:'Switzerland',lat:46.95,lon:7.45},{name:'Copenhagen',sub:'Denmark',lat:55.68,lon:12.57},{name:'Oslo',sub:'Norway',lat:59.91,lon:10.75},{name:'Stockholm',sub:'Sweden',lat:59.33,lon:18.07},{name:'Helsinki',sub:'Finland',lat:60.17,lon:24.94},{name:'Warsaw',sub:'Poland',lat:52.23,lon:21.01},{name:'Prague',sub:'Czechia',lat:50.08,lon:14.44},{name:'Athens',sub:'Greece',lat:37.98,lon:23.73},{name:'Reykjavík',sub:'Iceland',lat:64.15,lon:-21.94},{name:'Moscow',sub:'Russia',lat:55.76,lon:37.62}]},{r:'Americas',list:[{name:'Washington, D.C.',sub:'United States',lat:38.91,lon:-77.04},{name:'Ottawa',sub:'Canada',lat:45.42,lon:-75.7},{name:'Mexico City',sub:'Mexico',lat:19.43,lon:-99.13},{name:'Havana',sub:'Cuba',lat:23.11,lon:-82.37},{name:'Bogotá',sub:'Colombia',lat:4.71,lon:-74.07},{name:'Lima',sub:'Peru',lat:-12.05,lon:-77.04},{name:'Brasília',sub:'Brazil',lat:-15.79,lon:-47.88},{name:'Santiago',sub:'Chile',lat:-33.45,lon:-70.67},{name:'Buenos Aires',sub:'Argentina',lat:-34.6,lon:-58.38},{name:'Montevideo',sub:'Uruguay',lat:-34.9,lon:-56.16}]}].flatMap(g => g.list.map(p => ({ ...p, region: g.r })));
+let r3WorldOpen = false;
 function r3Remember(p){ r3Recent = [{ name: p.name, sub: p.sub || '', lat: p.lat, lon: p.lon }, ...r3Recent.filter(q => !same(q, p))].slice(0, 8); store.set('wx_r3_recent', r3Recent); }
-const r3Pick = k => ({ f: saved, c: r3Recent, r: r3Res }[k[0]] || [])[+k.slice(1)];
+const r3Pick = k => ({ f: saved, c: r3Recent, r: r3Res, w: WORLD_CAPS }[k[0]] || [])[+k.slice(1)];
 function r3Find(){ $('r3Find').style.display = ''; $('r3Q').value = ''; r3Res = []; r3Edit = false; r3Draw(); }
 function r3FindClose(){ $('r3Find').style.display = 'none'; $('r3Q').blur(); }
 $('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
@@ -4751,6 +4770,7 @@ $('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
   r3Draw(); }, 250); };
 $('r3Form').onsubmit = e => { e.preventDefault(); if (r3Res[0]) r3Go(r3Res[0]); };
 $('r3List').onclick = e => {
+  if (e.target.closest('[data-world]')){ e.stopPropagation(); r3WorldOpen = !r3WorldOpen; r3Draw(); return; }
   const t = e.target.closest('[data-edit],[data-star],[data-del],[data-up]');
   if (t){ e.stopPropagation();
     if (t.dataset.edit !== undefined) r3Edit = !r3Edit;
@@ -4961,6 +4981,8 @@ function arrangeDash(S){
   panel.appendChild(hero); if (week){ const t = document.createElement('div'); t.className = 'dg-tmrw'; t.innerHTML = tomorrowHTML(lastData); panel.appendChild(t); }
   if (pill) panel.appendChild(pill);   // kept for the keyboard/back logic; hidden on the desktop grid
   if (sky) add('dg-sky', cardHTML(S, 'rain3d'));
+  // scenery break: scrolling first fades the top row away to show the theme's scene, then the rest of the dashboard scrolls up
+  if (store.get('wx_reveal', true) && theme !== 'neon') add('dg-reveal', `<button class="dg-hint" onclick="scrollTo({ top: document.querySelector('.dg-rain').getBoundingClientRect().top + scrollY - 24, behavior: 'smooth' })"><span>Forecast and more</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`);
   // rain outlook strip: the next-2-hours card plus the radar, full width
   const rain = add('dg-rain', show('rain') ? cardHTML(S, 'rain') : '');
   const rb = document.createElement('button'); rb.className = 'card dg-radar';   // the card class gives it each theme's own glass and text colour
@@ -4980,7 +5002,17 @@ function arrangeDash(S){
   // anything else (cards added in future) still has a home
   CARD_KEYS.filter(k => !ZONE[k] && show(k)).forEach(k => add('dg-clim', cardHTML(S, k)));
   C.insertBefore(g, refresh);
+  requestAnimationFrame(revealMeasure);
 }
+// the scroll-linked fade: the header and top cards ease up and out over the first stretch of scrolling
+let revRaf = 0, revEls = null, revSpan = 1;
+function revealMeasure(){ const sp = document.querySelector('.dg-reveal'); revEls = sp ? [document.querySelector('.top'), ...document.querySelectorAll('.dg-alerts, .dg-now, .dg-sky, .dg-hint')].filter(Boolean) : null;
+  if (sp) revSpan = Math.max(200, sp.getBoundingClientRect().top + scrollY - 40); revealFx(); }
+function revealFx(){ revRaf = 0; if (!revEls) return;
+  const p = Math.min(1, Math.max(0, scrollY / revSpan)), e = p * p * (3 - 2 * p), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  revEls.forEach(el => { el.style.opacity = (1 - e * 1.05).toFixed(3); el.style.transform = still || !e ? '' : `translateY(${(-e * 70).toFixed(1)}px) scale(${(1 - e * .04).toFixed(4)})`; el.style.pointerEvents = e > .85 ? 'none' : ''; }); }
+addEventListener('scroll', () => { if (revEls && !revRaf) revRaf = requestAnimationFrame(revealFx); }, { passive: true });
+addEventListener('resize', () => setTimeout(revealMeasure, 200));
 function toggleExtras(b){ const x = b.parentElement, open = x.classList.toggle('shut') === false; b.setAttribute('aria-expanded', open); store.set('wx_xtr_open', open, true); }
 function setCardCol(k, i){ const cols = layoutCols(), all = store.get('wx_cols', {}) || {}; all[cols] = { ...(all[cols] || {}), [k]: i }; store.set('wx_cols', all, true); }
 let lastCols = null, lastNav = null;
@@ -5675,7 +5707,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.64', APP_BUILT = '2026-11-30T05:20:16Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.67', APP_BUILT = '2026-11-30T05:55:56Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5701,6 +5733,8 @@ function appearanceHTML(){
   <details class="appear xtras" ${layoutOpen ? 'open' : ''} ontoggle="layoutOpen=this.open"><summary><h4>Layout</h4><span class="xn">${store.get('wx_layout', 'dash') === 'compact' ? 'Compact' : 'Dashboard'}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
     <label class="sw-row"><span>Dashboard on big screens<small>Two or three columns on tablets and computers. Off keeps the single compact column.</small></span>
       <input type="checkbox" id="dashToggle" ${store.get('wx_layout', 'dash') !== 'compact' ? 'checked' : ''}><i class="sw"></i></label>
+    <label class="sw-row"><span>Scenery break on big screens<small>Scrolling first moves the top cards aside to show your theme's scene, then the rest scrolls up.</small></span>
+      <input type="checkbox" id="revealToggle" ${store.get('wx_reveal', true) ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Bottom navigation on phones<small>Today, Forecast, Radar, SkyView and More along the bottom. Games and fun live under More.</small></span>
       <input type="checkbox" id="navToggle" ${store.get('wx_nav', true) ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Bedside clock when sideways<small>Turn your phone on its side to see a big clock. Off shows the weather instead.</small></span>
@@ -5726,6 +5760,7 @@ function appearanceHTML(){
 let layoutOpen = false;
 function bindAppearance(){
   const dt = $('dashToggle'); if (dt) dt.onchange = () => { store.set('wx_layout', dt.checked ? 'dash' : 'compact', true); relayout(); if (lastData) render(lastData); };
+  const rt = $('revealToggle'); if (rt) rt.onchange = () => { store.set('wx_reveal', rt.checked, true); renderSig = null; if (lastData) render(lastData); };
   const nt = $('navToggle'); if (nt) nt.onchange = () => { store.set('wx_nav', nt.checked, true); relayout(); if (lastData) render(lastData); };
   const ldt = $('landToggle'); if (ldt) ldt.onchange = () => setLandPref(ldt.checked ? 'clock' : 'dash');
   const lt = $('locToggle');
