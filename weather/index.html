@@ -259,7 +259,8 @@
   body.lite .gmotes i:nth-child(even){display:none}
   /* Reduce Motion: the scene holds still (frozen where it is, not removed) and cards stop pulsing */
   @media (prefers-reduced-motion:reduce){
-    .bg *,.bg *::before,.bg *::after,#content .card,#content .card *,#content .card::before,#content .card::after,.svpill *{animation-play-state:paused!important}
+    .bg *,.bg *::before,.bg *::after{animation-play-state:paused!important}
+    #content .card,#content .card *,#content .card::before,#content .card::after,.svpill *{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important}
     .bnav i,.cust-in,.stale-b{transition:none!important;animation:none!important}
     html{scroll-behavior:auto!important}
   }
@@ -3628,7 +3629,7 @@ function crackCookie(el){
   el.classList.add('cracking');
   setTimeout(() => {
     store.set('wx_cookie', { day: localDay(), text: F[Math.floor(Math.random() * F.length)], nums: luckyNums() });
-    const c = $('funCard'); if (c) c.outerHTML = funCard();
+    redrawCard('fun', funCard());
   }, 700);
 }
 // Movie quote of the day: random per person per day, 3 choices, one guess (or just reveal)
@@ -3665,7 +3666,7 @@ function pickMovie(k){
   m.picked = k;
   if (k >= 0){ m.played = (m.played || 0) + 1; if (m.choices[k] === window.MOVIE_QUOTES[m.i].m) m.score = (m.score || 0) + 1; }
   store.set('wx_movie', m);
-  const el = $('funCard'); if (el) el.outerHTML = funCard();
+  redrawCard('fun', funCard());
 }
 function funFact(){ const F = window.FUN_FACTS || []; return F.length ? F[(localDay() * 7) % F.length] : ''; }
 const OTD_DARK = /\b(kill|killed|killing|bomb|murder|massacre|war|wars|attack|terror|shot|shooting|assassin|execut|genocide|died|death|dead|serial|crash|disaster|earthquake|tsunami|famine|hijack|riot|invad|invasion|battle|siege|slave|rape|abuse|suicide|hostage|explos|sank|sinking|holocaust|nazi|coup|arrest|prison|plague|epidemic|pandemic|victim|injur)/i;
@@ -3685,7 +3686,7 @@ async function loadOTD(){
     if (pick){
       const page = (pick.pages || [])[0];
       store.set('wx_otd', { key, year: pick.year, text: pick.text, url: page && page.content_urls ? page.content_urls.mobile.page : '' });
-      const el = $('funCard'); if (el) el.outerHTML = funCard();
+      redrawCard('fun', funCard());
     }
   }catch(e){}
   otdLoading = false;
@@ -3702,7 +3703,7 @@ async function loadNews(k){
     newsData[k] = { at: Date.now(), items: (!error && data && data.items) || [] };
   } catch(e){ newsData[k] = { at: Date.now(), items: [] }; }
   newsBusy[k] = false;
-  if (k === newsKey()){ const el = $('newsCard'); if (el) el.outerHTML = newsCard(); }
+  if (k === newsKey()) redrawCard('news', newsCard());
 }
 function agoText(iso){
   if (!iso) return ''; const m = (Date.now() - Date.parse(iso)) / 60e3;
@@ -4842,6 +4843,8 @@ function qualityCheck(){
   if (store.get('wx_lite', false)) document.body.classList.add('lite');
   setTimeout(() => requestAnimationFrame(f), 2500);
 }
+// a card updating itself (fortune cracked, news arrived) keeps its place-marker so later refreshes still find it
+function redrawCard(k, html){ const el = $('content').querySelector(`[data-k="${k}"]`); if (!el) return; const out = html ? cardHTML({ [k]: html }, k) : `<i class="ph" data-k="${k}" hidden></i>`; el.outerHTML = out; renderCards[k] = out; watchCards(); }
 /* ---------- patch rendering: replace only the cards whose content changed ---------- */
 let renderSig = null, renderCards = {}, renderTop = {};
 const TOP_SEL = ['#hero', '.alerts', '.svpill', '.refresh-wrap'];
@@ -5593,7 +5596,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.62', APP_BUILT = '2026-11-30T02:26:54Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.63', APP_BUILT = '2026-11-30T03:25:46Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
