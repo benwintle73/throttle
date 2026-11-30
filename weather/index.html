@@ -12,7 +12,9 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Mountains+of+Christmas:wght@700&family=Jua&family=Luckiest+Guy&family=Pacifico&family=Orbitron:wght@500;700;900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400&family=Outfit:wght@300;400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&family=Cinzel:wght@500;600&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Anton&family=Mountains+of+Christmas:wght@700&family=Jua&family=Luckiest+Guy&family=Pacifico&family=Orbitron:wght@500;700;900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400&family=Outfit:wght@300;400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&family=Cinzel:wght@500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Mountains+of+Christmas:wght@700&family=Jua&family=Luckiest+Guy&family=Pacifico&family=Orbitron:wght@500;700;900&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,400&family=Outfit:wght@300;400;500;600;700;800&family=Cormorant+Garamond:wght@500;600;700&family=Cinzel:wght@500;600&display=swap"></noscript>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://api.open-meteo.com" crossorigin>
 <style>
   :root{
     --g1:#FFD166; --g2:#FF8A5B; --g3:#FF5E7E;
@@ -123,6 +125,13 @@
     .gmist i{filter:blur(10px)}
   }
   @media (min-width:900px){ .r3 *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important} .r3 .icon-btn,.r3 .r3-chips span,.r3 .r3-hts,.r3 .r3-mini,.r3 .r3-cmp,.r3 .r3-find,.r3 .r3-storm,.r3 .r3-pop{background-color:rgba(14,20,34,.86)!important} }
+  /* bigger touch areas without changing the look: an invisible margin round small controls */
+  .icon-btn::before,.tm-radar::before,.go::before{content:'';position:absolute;inset:-6px}
+  .tm-radar,.go{position:relative}
+  .rp-spd{width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font:700 14px/1 inherit;cursor:pointer;flex-shrink:0}
+  .stale-b{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:rgba(20,24,34,.88);color:#fff;font:600 13px/1.2 inherit;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}
+  /* Reduce Motion: the decorative sky stays still */
+  @media (prefers-reduced-motion:reduce){ .cloud,.scene *,#clouds *,#precip *,[class*=scene] *,.sv *,.pz-card,.pz-card::after{animation:none!important;transition:none!important} }
   /* cards */
   .card{
     background:var(--glass);border:1px solid var(--line);border-radius:26px;
@@ -1715,6 +1724,7 @@
     <div id="radarMap"></div>
     <div class="rp-ctl">
       <button id="rpPlay" aria-label="Play">▶</button>
+      <button id="rpSpeed" class="rp-spd" aria-label="Playback speed">1×</button>
       <input type="range" id="rpSlider" min="0" max="0" value="0">
     </div>
     <div class="rp-key"><span>Light</span><i></i><span>Heavy</span></div>
@@ -1769,17 +1779,18 @@
     <div class="acct-card" id="acctBody"></div>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="suncalc.js"></script>
 <script>const WALL_CSS = "\n    html,body{overflow:hidden!important;height:100%}\n    .land{display:flex;position:fixed;inset:0;z-index:90;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;color:#fff;text-align:center;pointer-events:none;\n      padding:max(14px,env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);text-shadow:0 2px 18px rgba(0,0,0,.35)}\n    .app,.ptr,#editDone{display:none!important}\n    .scene{position:fixed!important;top:0!important;height:100vh!important}\n    .river{height:100vh!important}\n    body:not(.neon):not(.murray):not(.beach):not(.island):not(.drop):not(.retro) .lhills{display:block;position:absolute;left:0;right:0;bottom:0;height:42%}\n    .lhills svg{width:100%;height:100%;display:block}\n    body.retro .lgrid{display:block;position:absolute;left:0;right:0;bottom:0;height:44%}\n    .lgrid .mtn{position:absolute;left:0;right:0;bottom:62%;width:100%;height:38%;opacity:var(--mtn,1)}\n    .lgrid .floor{position:absolute;left:-50%;right:-50%;top:38%;height:170%;transform:perspective(220px) rotateX(58deg);transform-origin:50% 0;\n      background:linear-gradient(180deg,rgba(255,63,142,.0),rgba(255,63,142,.12)),\n        repeating-linear-gradient(90deg,rgba(255,63,142,.85) 0 2px,transparent 2px 60px),\n        repeating-linear-gradient(0deg,rgba(255,63,142,.85) 0 2px,transparent 2px 40px),#140A2E;\n      background-position:0 0,0 0,0 0,0 0;animation:gridrun 2.5s linear infinite}\n    @keyframes gridrun{to{background-position:0 0,0 0,0 40px,0 0}}\n    .land .lt{font-size:min(24vh,18vw);font-weight:200;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}\n    .land .lt small{font-size:.22em;font-weight:500;margin-left:.15em;letter-spacing:0;opacity:.85}\n    .land .ld{font-size:min(6vh,30px);font-weight:600;opacity:.9;margin-top:6px}\n    .land .lw{font-size:min(8vh,40px);font-weight:500;margin-top:10px;opacity:.95}\n    .land .lw b{font-weight:700}\n    body.retro .land .lt{font-family:'Orbitron',sans-serif;font-weight:700;color:#FFB000;text-shadow:0 0 18px rgba(255,176,0,.6)}\n    body.neon .land .lt{font-family:'Anton',sans-serif;font-weight:400}\n  ";</script>
-<script src="quotes.js"></script>
-<script src="fortunes.js"></script>
-<script src="fun.js"></script>
-<script src="saju.js"></script>
-<script src="mind.js"></script>
-<script src="movies.js"></script>
-<script src="puzzle-words.js"></script>
+<script defer src="quotes.js"></script>
+<script defer src="fortunes.js"></script>
+<script defer src="fun.js"></script>
+<script defer src="saju.js"></script>
+<script defer src="mind.js"></script>
+<script defer src="movies.js"></script>
+<script defer src="puzzle-words.js"></script>
 <script>
+const DOC_READY = document.readyState === 'loading' ? new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true })) : Promise.resolve();   // deferred extras (quotes, puzzle words…) are in once this resolves
 const DEFAULT_PLACE = { name:'Maryborough', sub:'Victoria, Australia', lat:-37.0457, lon:143.7393 };
 
 /* ---------- storage (safe) ---------- */
@@ -1904,9 +1915,10 @@ async function load(p, quiet=false){ climPick = null;
   try{
     const d = await getWeather(p);
     lastFetch = Date.now();
-    render(d);
+    await DOC_READY; render(d); staleBadge(false); drawLand();
   }catch(e){
-    if (!lastData || !quiet)
+    if (lastData && quiet) staleBadge(true);
+    else if (!lastData || !quiet)
       $('content').innerHTML = `<div class="err">Couldn't load the weather.<br><button class="btn" onclick="load(current)">Try again</button></div>`;
   }
   $('app').classList.remove('loading');
@@ -2266,7 +2278,7 @@ function drawLand(){
     $('landW').innerHTML = `<b>${Math.round(c.temperature_2m)}°</b> · ${LABELS[c.weather_code] || ''}${current && current.name ? ` · ${esc(current.name)}` : ''}${there}`;
   }
 }
-setInterval(drawLand, 5000);
+setInterval(drawLand, 5000); setTimeout(drawLand, 0);   // right after startup (the river scene it may build is defined further down)
 addEventListener('resize', drawLand);
 addEventListener('orientationchange', () => setTimeout(drawLand, 200));
 // Straight-line distance from where you are to the place you're viewing
@@ -4429,8 +4441,7 @@ async function openRadar(){
   rSrc = bom ? 'bom' : 'rv'; rBom = bom;
   if (!bom){
     try {
-      const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
-      const j = await res.json();
+      const j = await rvMaps();
       rHost = j.host; rFrames = ((j.radar && j.radar.past) || []).map(f => ({ t: f.time, path: f.path }));
       if (!rFrames.length) throw new Error('no frames');
     } catch { $('rpTime').textContent = 'Radar unavailable right now'; radarPills(); return; }
@@ -4441,6 +4452,7 @@ async function openRadar(){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 12 }).addTo(RMAP);
     $('rpPlay').onclick = () => rTimer ? stopRadar() : playRadar();
     $('rpSlider').oninput = e => { stopRadar(); showFrame(+e.target.value); };
+    $('rpSpeed').onclick = () => { const S = [1, 2, .5], k = (S.indexOf(rSpeed) + 1) % S.length; rSpeed = S[k]; $('rpSpeed').textContent = (rSpeed === .5 ? '½' : rSpeed) + '×'; store.set('wx_rspeed', rSpeed, true); if (rTimer) playRadar(rIdx); };
   }
   RMAP.setMaxZoom(rSrc === 'bom' ? 12 : 10);
   RMAP.setView([current.lat, current.lon], rSrc === 'bom' ? (R_ZOOM[bom.km] || 9) : 7);
@@ -4458,8 +4470,14 @@ async function openRadar(){
     + ` · Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors`;
   $('rpNote').textContent = rNote; $('rpNote').style.display = rNote ? '' : 'none';
   setTimeout(() => RMAP.invalidateSize(), 60);
-  showFrame(rFrames.length - 1); playRadar();
+  showFrame(rFrames.length - 1);
+  // play once every frame has arrived (or after 4 s), so the first loop doesn't flash blanks
+  const imgs = rSrc === 'bom' ? rLayers.map(l => l.getElement && l.getElement()).filter(Boolean) : [];
+  const ready = imgs.map(im => im.complete ? 0 : new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); }));
+  $('rpTime').textContent = 'Loading frames…'; const tok = rLoadTok = {};
+  Promise.race([Promise.all(ready), new Promise(r => setTimeout(r, rSrc === 'bom' ? 4000 : 1500))]).then(() => { if (tok !== rLoadTok) return; showFrame(rFrames.length - 1); playRadar(); });
 }
+let rLoadTok = null, rSpeed = store.get('wx_rspeed', 1);
 function showFrame(i){
   rIdx = i; rLayers.forEach((l, k) => l.setOpacity(k === i ? (rSrc === 'bom' ? .85 : .75) : 0));
   $('rpSlider').value = i;
@@ -4467,7 +4485,7 @@ function showFrame(i){
   const pt = new Date(t.getTime() + ((lastData && lastData.utc_offset_seconds) || 0) * 1000);
   $('rpTime').textContent = `${pt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
 }
-function playRadar(){ stopRadar(); $('rpPlay').textContent = '❚❚'; let i = 0; rTimer = setInterval(() => { showFrame(i); i = (i + 1) % rFrames.length; if (i === 0) { clearInterval(rTimer); setTimeout(() => { if ($('rpPlay').textContent === '❚❚') playRadar(); }, 1200); } }, 500); }
+function playRadar(from = 0){ stopRadar(); $('rpPlay').textContent = '❚❚'; let i = from; rTimer = setInterval(() => { showFrame(i); i = (i + 1) % rFrames.length; if (i === 0) { clearInterval(rTimer); setTimeout(() => { if ($('rpPlay').textContent === '❚❚') playRadar(); }, 1200 / rSpeed); } }, 500 / rSpeed); }
 function stopRadar(){ clearInterval(rTimer); rTimer = null; $('rpPlay').textContent = '▶'; }
 // straight to 3D rain from the forecast card: finds the BoM radar for this place first
 // radar for 3D at any place: BoM inside Australia, otherwise a RainViewer square of the same size centred on the place
@@ -4477,7 +4495,7 @@ async function radar3D(lat, lon){
     const j = await (await fetch(`${SB_URL}/functions/v1/weather-radar?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&km=${km}&fit=1`)).json();
     if (!j.outside && j.frames && j.frames.length) return { ...j, base: SB_URL };
   } catch {}
-  const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), fr = ((j.radar && j.radar.past) || []).map(f => ({ name: f.path, t: f.time }));
+  const j = await rvMaps(), fr = ((j.radar && j.radar.past) || []).map(f => ({ name: f.path, t: f.time }));
   if (!fr.length) throw new Error('none');
   const dLat = km / 111.32, dLon = km / (111.32 * Math.cos(lat * Math.PI / 180));
   return { id: `rv${lat.toFixed(1)}_${lon.toFixed(1)}`, name: 'RainViewer', km, rv: j.host, base: SB_URL, frames: fr, bounds: [[lat - dLat, lon - dLon], [lat + dLat, lon + dLon]] };
@@ -4551,8 +4569,8 @@ function rain3dCard(d){
   const fx = (lon + 180) / 360 * n, fy = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n;
   const X = Math.floor(fx), Y = Math.floor(fy), ox = (fx - X) * 256, oy = (fy - Y) * 256;
   // the ground: real satellite photos around you, laid flat in perspective; the live radar sits on top once it arrives
-  const tiles = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) tiles.push(`<img alt="" loading="lazy" src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y + j}/${X + i}" style="left:${640 + i * 256 - ox}px;top:${640 + j * 256 - oy}px">`);
-  requestAnimationFrame(skyCardRadar);
+  const tiles = []; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) tiles.push(`<img alt="" decoding="async" data-src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${Y + j}/${X + i}" style="left:${640 + i * 256 - ox}px;top:${640 + j * 256 - oy}px">`);
+  idleSoon(() => { document.querySelectorAll('.sv-plane img[data-src]').forEach(i => { i.src = i.dataset.src; i.removeAttribute('data-src'); }); skyCardRadar(); });
   return `<section class="card r3card ${night ? 'night' : ''}" onclick="go3D(this)">
       <h2>${svgSky()} SkyView</h2>
       <div class="sv">
@@ -4565,11 +4583,13 @@ function rain3dCard(d){
       </div>
     </section>`;
 }
-let svFrame = null;
+let svFrame = null, rvMapsP = null, rvMapsAt = 0;
+function rvMaps(){ if (!rvMapsP || Date.now() - rvMapsAt > 120e3){ rvMapsAt = Date.now(); rvMapsP = fetch('https://api.rainviewer.com/public/weather-maps.json').then(r => { if (!r.ok) throw 0; return r.json(); }); rvMapsP.catch(() => { rvMapsP = null; }); } return rvMapsP; }
+function idleSoon(f){ (window.requestIdleCallback || (g => setTimeout(g, 300)))(f, { timeout: 1500 }); }
 async function skyCardRadar(){
   const el = document.getElementById('svRadar'); if (!el) return;
   try {
-    if (!svFrame || Date.now() - svFrame.at > 5 * 60e3){ const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), past = j.radar.past; svFrame = { host: j.host, path: past[past.length - 1].path, at: Date.now() }; }
+    if (!svFrame || Date.now() - svFrame.at > 5 * 60e3){ const j = await rvMaps(), past = j.radar.past; svFrame = { host: j.host, path: past[past.length - 1].path, at: Date.now() }; }
     const z = 7, n = 2 ** z, fx = (current.lon + 180) / 360 * n, fy = (1 - Math.log(Math.tan(current.lat * Math.PI / 180) + 1 / Math.cos(current.lat * Math.PI / 180)) / Math.PI) / 2 * n, X = Math.floor(fx), Y = Math.floor(fy), k = 16;   // one z7 tile = 16 photo tiles across
     el.innerHTML = [-1, 0, 1].flatMap(j => [-1, 0, 1].map(i => `<img alt="" src="${svFrame.host}${svFrame.path}/256/${z}/${X + i}/${Y + j}/2/1_1.png" style="left:${640 + ((X + i) - fx) * 256 * k}px;top:${640 + ((Y + j) - fy) * 256 * k}px;width:${256 * k}px;height:${256 * k}px">`)).join('');
   } catch {}
@@ -5142,7 +5162,8 @@ function pick(i){ closeSheet(); load(lastResults[i]); }
 /* ---------- account + sync (Supabase) ---------- */
 const SB_URL = 'https://nkkhbtrrytctpfwjenrz.supabase.co';
 const SB_KEY = 'sb_publishable_1bZLkfdxFTM4w3SWqPklDw_l3leLxxl';   // publishable key: safe in the page, row-level security protects data
-const sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+let sb = null;   // the sign-in library loads alongside the page (deferred) and is switched on once it's in — the forecast never waits for it
+const sbMake = () => (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
 let user = null, lastSync = store.get('wx_lastsync', null), acctMode = 'in', acctMsg = '', acctErr = '';
 
 const sameDay = (a,b) => a && b && a.day === b.day;
@@ -5204,7 +5225,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.59', APP_BUILT = '2026-11-30T00:59:59Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.60', APP_BUILT = '2026-11-30T01:15:55Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5347,7 +5368,7 @@ function closeAcct(){ $('acct').classList.remove('open'); acctMsg = acctErr = ''
 $('acctBtn').onclick = openAcct;
 $('acct').onclick = e => { if (e.target === $('acct')) closeAcct(); };
 
-if (sb){
+DOC_READY.then(() => { sb = sbMake(); if (sb){
   sb.auth.getSession().then(({ data }) => { setUser(data.session && data.session.user); if (user) pull().catch(()=>{}); });
   sb.auth.onAuthStateChange((ev, session) => {
     setUser(session && session.user);
@@ -5355,16 +5376,22 @@ if (sb){
   });
   // pick up changes made on another phone when the app comes back to the front
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user) pull().catch(()=>{}); });
-}
+} });
 
+function staleBadge(on){
+  let b = document.getElementById('staleB');
+  if (!on){ if (b) b.remove(); return; }
+  let at = 0; try { at = JSON.parse(localStorage.getItem('wx_snap') || 'null').t; } catch {}
+  if (!b){ b = document.createElement('button'); b.id = 'staleB'; b.className = 'stale-b'; b.onclick = () => load(current, true); document.body.appendChild(b); }
+  b.textContent = `Offline · forecast from ${at ? new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : 'earlier'} · tap to retry`;
+}
+addEventListener('online', () => { if (document.getElementById('staleB')) load(current, true); });
 /* ---------- go ---------- */
 setThemeClass();
 // draw straight away from the last forecast we had (same place, under 12 hours old), then refresh in the background
-try{
-  const sn = JSON.parse(localStorage.getItem('wx_snap') || 'null');
-  if (sn && sn.k === `${current.lat},${current.lon}` && Date.now() - sn.t < 12 * 36e5){ render(sn.d); $('app').classList.remove('loading'); }
-}catch(e){}
-load(current, !!lastData);
+let snap0 = null; try{ const sn = JSON.parse(localStorage.getItem('wx_snap') || 'null'); if (sn && sn.k === `${current.lat},${current.lon}` && Date.now() - sn.t < 12 * 36e5) snap0 = sn; }catch(e){}
+DOC_READY.then(() => { try{ if (!lastFetch && snap0){ render(snap0.d); $('app').classList.remove('loading'); drawLand(); } }catch(e){} });
+load(current, !!snap0);
 if (useLoc) locGranted().then(ok => { if (ok) locateAndLoad(true); });
 
 // Auto refresh: every 10 min while open, and whenever the app comes back to the foreground
@@ -5456,13 +5483,15 @@ function offerUpdate(){
 }
 try{ if (sessionStorage.getItem('wx_updated')){ sessionStorage.removeItem('wx_updated'); setTimeout(() => toast(`Updated to v${APP_VERSION}`), 800); } }catch(e){}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
-  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg => {
+  const swGo = () => navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg => {
     swReg = reg;
     document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible') checkForUpdate(); });
     addEventListener('pageshow', checkForUpdate); addEventListener('focus', checkForUpdate);
     setTimeout(checkForUpdate, 3000);
     setInterval(checkForUpdate, 5 * 60 * 1000);
   }).catch(()=>{});
+  // start the offline cache after the page has loaded, so it doesn't compete with the forecast
+  if (document.readyState === 'complete') setTimeout(swGo, 1500); else addEventListener('load', () => setTimeout(swGo, 1500), { once: true });
   let offered = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (offered || !hadController) return; offered = true; offerUpdate();
