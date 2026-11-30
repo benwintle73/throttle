@@ -7,6 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Weather</title>
+<script>/* repeat visit: hold the first paint until the saved forecast is drawn, so nothing jumps into place (failsafe 1.5 s) */try{if(localStorage.getItem('wx_snap')){document.documentElement.classList.add('boot');setTimeout(function(){document.documentElement.classList.remove('boot')},1500)}}catch(e){}</script>
+<style>html.boot body{visibility:hidden}</style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -5225,7 +5227,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.60', APP_BUILT = '2026-11-30T01:15:55Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.60', APP_BUILT = '2026-11-30T01:21:15Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5390,7 +5392,7 @@ addEventListener('online', () => { if (document.getElementById('staleB')) load(c
 setThemeClass();
 // draw straight away from the last forecast we had (same place, under 12 hours old), then refresh in the background
 let snap0 = null; try{ const sn = JSON.parse(localStorage.getItem('wx_snap') || 'null'); if (sn && sn.k === `${current.lat},${current.lon}` && Date.now() - sn.t < 12 * 36e5) snap0 = sn; }catch(e){}
-DOC_READY.then(() => { try{ if (!lastFetch && snap0){ render(snap0.d); $('app').classList.remove('loading'); drawLand(); } }catch(e){} });
+DOC_READY.then(() => { try{ if (!lastFetch && snap0){ render(snap0.d); $('app').classList.remove('loading'); drawLand(); } }catch(e){} document.documentElement.classList.remove('boot'); });
 load(current, !!snap0);
 if (useLoc) locGranted().then(ok => { if (ok) locateAndLoad(true); });
 
