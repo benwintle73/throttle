@@ -9,6 +9,7 @@
 <title>Weather</title>
 <script>/* repeat visit: hold the first paint until the saved forecast is drawn, so nothing jumps into place (failsafe 1.5 s) */try{if(localStorage.getItem('wx_snap')){document.documentElement.classList.add('boot');setTimeout(function(){document.documentElement.classList.remove('boot')},1500)}}catch(e){}</script>
 <style>html.boot body{visibility:hidden}</style>
+<script>/* wide screens: switch to the dashboard before anything is drawn, so the header doesn't jump */try{var ns=/\/weather-dev\//.test(location.pathname)?'dev:':'',lay=localStorage.getItem(ns+'wx_layout')||localStorage.getItem('wx_layout');if(lay!=='"compact"'&&innerWidth>=720&&!(innerWidth>innerHeight&&innerHeight<=520))document.documentElement.classList.add('dashv')}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -28,6 +29,7 @@
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{overflow-x:clip;max-width:100%;touch-action:pan-y;-webkit-text-size-adjust:100%}
   .hourly,.chips{touch-action:pan-x pan-y}
+  button,a,[onclick],.bnav,.more-panel{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   input,textarea,select{font-size:16px!important}
   .app{overflow-x:clip}
   input,select,textarea{max-width:100%}
@@ -85,7 +87,7 @@
 
   .app{
     position:relative;z-index:1;max-width:480px;margin:0 auto;
-    padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 32px);
+    padding:calc(env(safe-area-inset-top) + 18px) max(18px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 32px) max(18px, env(safe-area-inset-left));
   }
 
   /* top bar */
@@ -131,7 +133,13 @@
   .icon-btn::before,.tm-radar::before,.go::before{content:'';position:absolute;inset:-6px}
   .tm-radar,.go{position:relative}
   .rp-spd{width:46px;height:46px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font:700 14px/1 inherit;cursor:pointer;flex-shrink:0}
-  .stale-b{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:rgba(20,24,34,.88);color:#fff;font:600 13px/1.2 inherit;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer}
+  .stale-b{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;border:0;border-radius:999px;padding:10px 16px;min-height:40px;max-width:calc(100vw - 24px);background:rgba(20,24,34,.88);color:#fff;font:600 13px/1.25 'Outfit',system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.3);cursor:pointer;display:flex;align-items:center;gap:8px;animation:sbIn .25s ease-out;transition:opacity .3s,transform .3s}
+  .stale-b.cached{cursor:default;background:rgba(20,24,34,.62);font-weight:500}
+  .stale-b.stale{background:#5A3A12} .stale-b.stale.old{background:#7A2E1A}
+  .stale-b.bye{opacity:0;transform:translate(-50%,8px)}
+  .sb-spin{width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin .8s linear infinite;flex-shrink:0}
+  .sb-dot{width:8px;height:8px;border-radius:50%;background:#FFB547;flex-shrink:0}
+  @keyframes sbIn{from{opacity:0;transform:translate(-50%,8px)}}
   /* Reduce Motion: the decorative sky stays still */
   @media (prefers-reduced-motion:reduce){ .cloud,.scene *,#clouds *,#precip *,[class*=scene] *,.sv *,.pz-card,.pz-card::after{animation:none!important;transition:none!important} }
 
@@ -141,10 +149,11 @@
   .dboard.c3{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr) minmax(0,1fr)}
   .dcol{min-width:0}
   .dcol > .card:first-child,.dcol > .grid:first-child{margin-top:0}
-  body.dashv .app{max-width:1000px;padding-left:24px;padding-right:24px}
-  @media (min-width:1200px){ body.dashv .app{max-width:1480px;padding-left:32px;padding-right:32px} }
-  body.dashv .dboard .hero{padding-top:18px}
+  html.dashv .app{max-width:1000px;padding-left:24px;padding-right:24px}
+  @media (min-width:1200px){ html.dashv .app{max-width:1480px;padding-left:32px;padding-right:32px} }
+  html.dashv .dboard .hero{padding-top:18px}
   .ph{display:none}
+  .pv-tag{display:block;font-size:11px;letter-spacing:.6px;color:#B5651D;margin-bottom:4px}
   /* 1440p/4K screens without display scaling: scale the whole app up evenly (like the system's own 150-200% scaling) instead of a tiny dashboard in the middle */
   @media (min-width:2560px) and (min-height:1300px){
     html{background:transparent} body{max-width:none!important;box-shadow:none!important} .bg{left:0!important;right:0!important}
@@ -152,9 +161,9 @@
   }
   @media (min-width:3200px) and (min-height:1700px){ .app,.sheet,.cust,.tp,.pz,.toast,.updpill,.stale-b{zoom:1.8} }
   /* wide header: town name and buttons share one line */
-  body.dashv .top .place h1{grid-column:1;grid-row:1}
-  body.dashv .top > .icon-btn{grid-row:1}
-  body.dashv .top{margin-bottom:18px}
+  html.dashv .top .place h1{grid-column:1;grid-row:1}
+  html.dashv .top > .icon-btn{grid-row:1}
+  html.dashv .top{margin-bottom:18px}
 
   /* ===== bottom navigation (phones) ===== */
   .bnav{display:none}
@@ -170,6 +179,22 @@
   .bnav button:active i{transform:scale(.9)}
   body.has-nav .app{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
   body.has-nav .stale-b,body.has-nav .updpill{bottom:calc(78px + env(safe-area-inset-bottom))}
+  /* each theme's own accent on the active tab */
+  .bnav button.on{color:var(--nav-acc,#fff)} .bnav button.on i{background:color-mix(in srgb,var(--nav-acc,#fff) 24%,transparent)}
+  body.murray .bnav{--nav-acc:#F2C46D}
+  body.retro .bnav{--nav-acc:#FFB347}
+  body.beach .bnav{--nav-acc:#5FD3E0}
+  body.island .bnav{--nav-acc:#FFB15C}
+  body.drop .bnav{--nav-acc:#FFD54A}
+  body.ufo .bnav{--nav-acc:#7CF29C}
+  body.wild .bnav{--nav-acc:#F2B66D}
+  body.xmas .bnav{--nav-acc:#FF7A7A}
+  body.seoul .bnav{--nav-acc:#FF9EC4}
+  body.kstreet .bnav{--nav-acc:#C9A6FF}
+  body.pro .bnav{--nav-acc:#7DB2FF}
+  body.pro .bnav{background:rgba(12,18,32,.86)}
+  /* town name stays readable over the lightest skies */
+  .top .place h1{text-shadow:0 1px 12px rgba(0,0,0,.28)}
   body.gold .bnav{background:rgba(30,24,15,.8);border-top-color:rgba(215,168,69,.38)}
   body.gold .bnav button.on{color:#F0CF78} body.gold .bnav button.on i{background:rgba(215,168,69,.24)}
   body.neon .bnav{background:#000;border-top:2px solid #fff;backdrop-filter:none;-webkit-backdrop-filter:none} body.neon .bnav i{border-radius:2px}
@@ -177,8 +202,8 @@
   /* views: Today (weather), Forecast (week + hours), More (extras) */
   .vhead,.more-panel{display:none}
   body.has-nav[data-view=today] #content [data-k=puzzle],body.has-nav[data-view=today] #content [data-k=thought],body.has-nav[data-view=today] #content [data-k=todo],body.has-nav[data-view=today] #content [data-k=fun],body.has-nav[data-view=today] #content [data-k=saju],body.has-nav[data-view=today] #content [data-k=mind],body.has-nav[data-view=today] #content [data-k=news]{display:none}
-  body.has-nav[data-view=forecast] #content > :not([data-k=daily]):not([data-k=hourly]):not([data-k=rain]):not([data-k=climate]):not([data-vh=forecast]):not(.foot){display:none}
-  body.has-nav[data-view=more] #content > :not([data-k=puzzle]):not([data-k=thought]):not([data-k=todo]):not([data-k=fun]):not([data-k=saju]):not([data-k=mind]):not([data-k=news]):not(.more-panel):not([data-vh=more]){display:none}
+  body.has-nav[data-view=forecast] #content > :not(.alerts):not([data-k=daily]):not([data-k=hourly]):not([data-k=rain]):not([data-k=climate]):not([data-vh=forecast]):not(.foot){display:none}
+  body.has-nav[data-view=more] #content > :not(.alerts):not([data-k=puzzle]):not([data-k=thought]):not([data-k=todo]):not([data-k=fun]):not([data-k=saju]):not([data-k=mind]):not([data-k=news]):not(.more-panel):not([data-vh=more]){display:none}
   body.has-nav[data-view=forecast] .vhead[data-vh=forecast],body.has-nav[data-view=more] .vhead[data-vh=more]{display:block}
   body.has-nav[data-view=more] .more-panel{display:grid}
   .vhead{font-size:30px;font-weight:700;margin:20px 4px 2px;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.25)}
@@ -206,6 +231,10 @@
   #custL .ar:hover{background:#E8EAF0}
   #custL .eye{display:flex;align-items:center;margin:0 2px 0 4px;padding:0;border:0;min-height:44px;cursor:pointer}
   .cust-foot{display:flex;gap:10px;margin-top:12px}
+  .cpick{display:flex;background:#E8EAF0;border-radius:10px;padding:2px;margin-right:4px}
+  .cpick button{width:30px;height:32px;border:0;border-radius:8px;background:none;font:700 13px/1 inherit;font-family:inherit;color:#667;cursor:pointer}
+  .cpick button.on{background:#fff;color:#1C1F2A;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .cust-in{max-width:min(560px,100%)}
   .btn-ghost,.btn-solid{flex:1;min-height:48px;border-radius:14px;font:600 15px/1 inherit;font-family:inherit;cursor:pointer}
   .btn-ghost{border:1px solid #DDE0E8;background:#fff;color:#333} .btn-solid{border:0;background:#1C1F2A;color:#fff}
   .cust-btn{width:100%;min-height:46px;margin-top:10px;border-radius:14px;border:1px solid #DDE0E8;background:#F5F6FA;color:#222;font:600 14.5px/1 inherit;font-family:inherit;cursor:pointer}
@@ -218,6 +247,22 @@
 
   /* sky keeps still while a full-screen page covers it (it's blurred out of sight anyway) */
   body.covered .cloud,body.covered .scene *,body.covered #precip *,body.covered .bg *,body.covered [class*=scene] *{animation-play-state:paused!important}
+  /* ===== animation housekeeping: nothing animates that can't be seen ===== */
+  .svp-busy i,.r3c-busy i{animation-play-state:paused!important}
+  .svpill.busy .svp-busy i,.r3card.busy .r3c-busy i{animation-play-state:running!important}
+  body:not(.gold-sunny) .gmotes i{animation-play-state:paused}   /* gold dust only drifts when it's sunny enough to see it */
+  #stars.dim *{animation-play-state:paused}
+  .offv,.offv *,.offv::before,.offv::after{animation-play-state:paused!important}
+  body.bgpause .bg *,body.bgpause .bg *::before,body.bgpause .bg *::after{animation-play-state:paused!important}
+  /* lite: only on devices that measurably struggle — lighter glass and half the drifting gold motes; the scenes stay */
+  body.lite .card,body.lite .tmrw,body.lite .icon-btn,body.lite .chip,body.lite .hilo,body.lite .ptime,body.lite .svpill,body.lite .bnav,body.lite .more-panel button{backdrop-filter:blur(5px)!important;-webkit-backdrop-filter:blur(5px)!important}
+  body.lite .gmotes i:nth-child(even){display:none}
+  /* Reduce Motion: the scene holds still (frozen where it is, not removed) and cards stop pulsing */
+  @media (prefers-reduced-motion:reduce){
+    .bg *,.bg *::before,.bg *::after,#content .card,#content .card *,#content .card::before,#content .card::after,.svpill *{animation-play-state:paused!important}
+    .bnav i,.cust-in,.stale-b{transition:none!important;animation:none!important}
+    html{scroll-behavior:auto!important}
+  }
   /* cards */
   .card{
     background:var(--glass);border:1px solid var(--line);border-radius:26px;
@@ -1878,13 +1923,16 @@
 <script>const WALL_CSS = "\n    html,body{overflow:hidden!important;height:100%}\n    .land{display:flex;position:fixed;inset:0;z-index:90;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;color:#fff;text-align:center;pointer-events:none;\n      padding:max(14px,env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);text-shadow:0 2px 18px rgba(0,0,0,.35)}\n    .app,.ptr,#editDone{display:none!important}\n    .scene{position:fixed!important;top:0!important;height:100vh!important}\n    .river{height:100vh!important}\n    body:not(.neon):not(.murray):not(.beach):not(.island):not(.drop):not(.retro) .lhills{display:block;position:absolute;left:0;right:0;bottom:0;height:42%}\n    .lhills svg{width:100%;height:100%;display:block}\n    body.retro .lgrid{display:block;position:absolute;left:0;right:0;bottom:0;height:44%}\n    .lgrid .mtn{position:absolute;left:0;right:0;bottom:62%;width:100%;height:38%;opacity:var(--mtn,1)}\n    .lgrid .floor{position:absolute;left:-50%;right:-50%;top:38%;height:170%;transform:perspective(220px) rotateX(58deg);transform-origin:50% 0;\n      background:linear-gradient(180deg,rgba(255,63,142,.0),rgba(255,63,142,.12)),\n        repeating-linear-gradient(90deg,rgba(255,63,142,.85) 0 2px,transparent 2px 60px),\n        repeating-linear-gradient(0deg,rgba(255,63,142,.85) 0 2px,transparent 2px 40px),#140A2E;\n      background-position:0 0,0 0,0 0,0 0;animation:gridrun 2.5s linear infinite}\n    @keyframes gridrun{to{background-position:0 0,0 0,0 40px,0 0}}\n    .land .lt{font-size:min(24vh,18vw);font-weight:200;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}\n    .land .lt small{font-size:.22em;font-weight:500;margin-left:.15em;letter-spacing:0;opacity:.85}\n    .land .ld{font-size:min(6vh,30px);font-weight:600;opacity:.9;margin-top:6px}\n    .land .lw{font-size:min(8vh,40px);font-weight:500;margin-top:10px;opacity:.95}\n    .land .lw b{font-weight:700}\n    body.retro .land .lt{font-family:'Orbitron',sans-serif;font-weight:700;color:#FFB000;text-shadow:0 0 18px rgba(255,176,0,.6)}\n    body.neon .land .lt{font-family:'Anton',sans-serif;font-weight:400}\n  ";</script>
 <script>
 const DOC_READY = document.readyState === 'loading' ? new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true })) : Promise.resolve();   // deferred extras (quotes, puzzle words…) are in once this resolves
+// The preview (/weather-dev/) shares this site's storage with the live app. It starts from your real settings, but everything it changes is kept
+// under its own 'dev:' names and never synced to your account, so trying things in the preview can't alter the live app. Sign-in is shared.
+const PREVIEW = /\/weather-dev\//.test(location.pathname), NS = PREVIEW ? 'dev:' : '';
 const DEFAULT_PLACE = { name:'Maryborough', sub:'Victoria, Australia', lat:-37.0457, lon:143.7393 };
 
 /* ---------- storage (safe) ---------- */
 const SYNC_KEYS = ['wx_saved','wx_r3_recent','wx_last','wx_neon','wx_theme','wx_pz_stats','wx_todo','wx_order','wx_otd_on','wx_saju_on','wx_movie_on','wx_mind_on','wx_arrange','wx_news_on','wx_wear_on','wx_radar_src','wx_fun_on','wx_hidden'];
 const store = {
-  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
-  set(k, v, quiet){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch{} if (!quiet && SYNC_KEYS.includes(k) && window.syncSoon) window.syncSoon(); }
+  get(k, d){ try{ let v = NS ? localStorage.getItem(NS + k) : null; if (v == null) v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch{ return d; } },
+  set(k, v, quiet){ try{ localStorage.setItem(NS + k, JSON.stringify(v)); }catch{} if (!quiet && SYNC_KEYS.includes(k) && window.syncSoon) window.syncSoon(); }
 };
 let saved = store.get('wx_saved', [DEFAULT_PLACE]);
 let current = store.get('wx_last', DEFAULT_PLACE);
@@ -1955,9 +2003,12 @@ async function getWeather(p){
    + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max`
    + `&minutely_15=precipitation&forecast_minutely_15=10`
    + `&timezone=auto&forecast_days=7`;
-  const res = await fetch(url);
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);   // a hung connection can't freeze refreshes
+  let res; try { res = await fetch(url, { signal: ac.signal }); } finally { clearTimeout(to); }
   if(!res.ok) throw new Error('Weather unavailable');
-  return tidyCodes(await res.json());
+  const d = tidyCodes(await res.json());
+  if (res.headers.get('x-wx-from-cache')){ d.__at = +res.headers.get('x-wx-at') || 0; const e = new Error('offline copy'); e.cached = d; throw e; }   // offline: the saved copy is shown, labelled as such
+  return d;
 }
 /* The model's weather code often says drizzle/showers/storm when only a trace is forecast.
    Only show rain or storms when rain is actually falling or likely. */
@@ -2004,7 +2055,8 @@ async function load(p, quiet=false){ climPick = null;
     lastFetch = Date.now();
     await DOC_READY; if (extrasBlock() && extrasState !== 'ready') await Promise.race([loadExtras(), new Promise(r => setTimeout(r, 1500))]); render(d); staleBadge(false); drawLand();
   }catch(e){
-    if (lastData && quiet) staleBadge(true);
+    if (e && e.cached && (!lastData || (JSON.parse(localStorage.getItem('wx_snap') || '{}').k !== `${p.lat},${p.lon}`))){ await DOC_READY; render(e.cached); staleBadge('stale'); }   // nothing on screen yet, or you've switched town: show that town's saved copy
+    else if (lastData && quiet) staleBadge('stale');
     else if (!lastData || !quiet)
       $('content').innerHTML = `<div class="err">Couldn't load the weather.<br><button class="btn" onclick="load(current)">Try again</button></div>`;
   }
@@ -2054,7 +2106,7 @@ try { localStorage.removeItem('wx_badge_on'); } catch {}   // left over from v2.
 function render(d){
   const c = d.current, h = d.hourly, dy = d.daily;
   lastData = d;
-  try{ localStorage.setItem('wx_snap', JSON.stringify({ k: `${current.lat},${current.lon}`, t: Date.now(), d })); }catch(e){}
+  try{ localStorage.setItem('wx_snap', JSON.stringify({ k: `${current.lat},${current.lon}`, t: d.__at || Date.now(), d })); }catch(e){}
 
   // hourly: from current hour, 24 entries
   const nowKey = c.time.slice(0,13);
@@ -2141,7 +2193,7 @@ function render(d){
   lastDays = days; lastSections = SECTIONS;
   const cols = layoutCols(), cardsHTML = cols === 1 ? (navOn() ? moreHTML() : '') + layoutHTML(SECTIONS) : '';
 
-  $('content').innerHTML = `
+  const pageHTML = `
     <section class="hero" id="hero">
       <div class="temp">${r0(c.temperature_2m)}<sup>°</sup></div>
       <div class="cond">${theme === 'pro' ? `<span class="proicon">${icon(c.weather_code, c.is_day)}</span>` : ''}${LABELS[c.weather_code] || '—'}</div>
@@ -2160,7 +2212,16 @@ function render(d){
     ${store.get('wx_arrange', false) ? '<p class="foot" style="margin-top:10px">Tip: hold a card to rearrange</p>' : ''}
     <p class="foot"><span id="updAgo">${updAgo()}</span> · Data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></p>
   `;
-  if (cols > 1) arrangeDash(SECTIONS, cols);
+  // refreshes only swap what actually changed, so scroll, open cards, half-scrolled hour strips and animations carry on undisturbed
+  const sig = [cols, navOn(), editLayout, layoutOrder().join(), JSON.stringify(store.get('wx_hidden', [])), theme, !!store.get('wx_daily_open', false), navView === 'forecast', !!alertsHTML(d, start), store.get('wx_arrange', false), JSON.stringify(store.get('wx_cols', {}))].join('|');
+  if (!(sig === renderSig && patchPage(pageHTML, SECTIONS))){
+    $('content').innerHTML = pageHTML;
+    if (cols > 1) arrangeDash(SECTIONS, cols);
+    renderCards = {}; layoutOrder().forEach(k => renderCards[k] = cardHTML(SECTIONS, k));
+    renderTop = topParts(pageHTML);
+  }
+  renderSig = sig;
+  watchCards();
   buildClouds(kind(c.weather_code));
   updateSky();
   if (extrasState !== 'ready') loadExtras().then(refreshExtras);
@@ -3505,6 +3566,7 @@ function updateSky(){
     document.documentElement.style.setProperty('--shade', Math.max(0, Math.min(.34, (pale - .55) * 1.1)).toFixed(3));
   }
   $('stars').style.opacity = night * Math.max(cloud >= .5 ? .32 : 0, 1 - cloud * 1.6);
+  $('stars').classList.toggle('dim', +$('stars').style.opacity < .02);   // daytime: the 46 twinkles stop rather than run invisibly
   $('stars').classList.toggle('peek', cloud >= .5);
 
   // clouds tint with the sky
@@ -4472,7 +4534,7 @@ async function loadClimate(p){
     localStorage.setItem(k, JSON.stringify({ t: Date.now(), m: out })); delete climFail[k];
   }catch(e){ climFail[k] = Date.now(); }
   climLoading = '';
-  if (current && climKey(current) === k){ const el = $('climCard'); if (el && lastData) el.outerHTML = climateCard(lastData); }
+  if (current && climKey(current) === k){ const el = $('climCard'); if (el && lastData){ const h = cardHTML({ climate: climateCard(lastData) }, 'climate'); el.outerHTML = h; renderCards.climate = h; } }
 }
 function climateCard(d){
   const p = current; if (!p || p.lat == null) return '';
@@ -4768,6 +4830,37 @@ function toggleLayoutEdit(on = !editLayout){
   C.addEventListener('contextmenu', e => { if (cardAt(e.target) || editLayout) e.preventDefault(); });
 })();
 
+/* off-screen cards pause their own animations (SkyView sweep, puzzle glow…) */
+const offIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('offv', !e.isIntersecting)), { rootMargin: '120px' }) : null;
+function watchCards(){ if (!offIO) return; offIO.disconnect(); document.querySelectorAll('#content [data-k]').forEach(el => offIO.observe(el)); }
+/* quality: watch the first few seconds of real frames; if this device clearly struggles (<40 fps), go lite. Never on capable devices. */
+function qualityCheck(){
+  if (store.get('wx_lite_off', false)) return;
+  const t = []; let last = 0, n = 0;
+  const f = ts => { if (last) t.push(ts - last); last = ts; if (++n < 150 && !document.hidden) requestAnimationFrame(f); else done(); };
+  const done = () => { if (t.length < 60) return; t.sort((a, b) => a - b); const p75 = t[Math.floor(t.length * .75)]; if (p75 > 25){ document.body.classList.add('lite'); store.set('wx_lite', true, true); } };
+  if (store.get('wx_lite', false)) document.body.classList.add('lite');
+  setTimeout(() => requestAnimationFrame(f), 2500);
+}
+/* ---------- patch rendering: replace only the cards whose content changed ---------- */
+let renderSig = null, renderCards = {}, renderTop = {};
+const TOP_SEL = ['#hero', '.alerts', '.svpill', '.refresh-wrap'];
+function topParts(html){ const t = document.createElement('div'); t.innerHTML = html; const o = {}; TOP_SEL.forEach(q => { const e = t.querySelector(':scope > ' + q); o[q] = e ? e.outerHTML : ''; }); return o; }
+function patchPage(html, S){
+  const C = $('content'); if (!C.querySelector('#hero')) return false;
+  const top = topParts(html);
+  for (const q of TOP_SEL){ if (top[q] === renderTop[q]) continue; const el = C.querySelector(q); if (!el || !top[q]) return false; el.outerHTML = top[q]; }
+  for (const k of layoutOrder()){
+    const h = cardHTML(S, k); if (h === renderCards[k]) continue;
+    let el = C.querySelector(`[data-k="${k}"]`);
+    if (!el){ const id = (renderCards[k] || '').match(/^\s*<section[^>]*\bid="([^"]+)"/); if (id) el = document.getElementById(id[1]); }   // cards that redraw themselves (typical weather) lose the marker
+    if (!el && h) return false;
+    if (el){ const sx = el.querySelector('.hourly') ? el.querySelector('.hourly').scrollLeft : 0; el.outerHTML = h || `<i class="ph" data-k="${k}" hidden></i>`; const n = C.querySelector(`[data-k="${k}"] .hourly`); if (n && sx) n.scrollLeft = sx; }
+    renderCards[k] = h;
+  }
+  const u = $('updAgo'); if (u) u.textContent = updAgo();
+  renderTop = top; return true;
+}
 /* ---------- layout: dashboard columns on wide screens, bottom navigation on phones ---------- */
 // zones: 'now' = today & forecast, 'sky' = SkyView and conditions, 'x' = extras (games and fun)
 const ZONE = { daily:'now', rain:'now', hourly:'now', rain3d:'sky', details:'sky', climate:'sky', puzzle:'x', thought:'x', todo:'x', fun:'x', saju:'x', mind:'x', news:'x' };
@@ -4791,16 +4884,28 @@ function navOn(){ return phoneSize() && store.get('wx_nav', true) && !LANDSCAPE(
 // columns: 3 = now | sky | extras; 2 = now + conditions | SkyView + extras. Your card order is kept inside each column.
 function arrangeDash(S, cols){
   const C = $('content'), refresh = C.querySelector('.refresh-wrap'), order = layoutOrder();
-  const colOf = k => cols === 3 ? zoneRank(k) : (ZONE[k] === 'x' || k === 'rain3d' ? 1 : 0);
-  const dash = document.createElement('div'); dash.className = `dboard c${cols}`;
-  for (let i = 0; i < cols; i++){ const col = document.createElement('div'); col.className = 'dcol'; col.innerHTML = layoutHTML(S, order.filter(k => colOf(k) === i).sort((a, b) => zoneRank(a) - zoneRank(b))); dash.appendChild(col); }
+  const picks = (store.get('wx_cols', {}) || {})[cols] || {};   // cards you've moved to another column
+  const defCol = k => cols === 3 ? zoneRank(k) : (ZONE[k] === 'x' || k === 'rain3d' ? 1 : 0);
+  const colOf = k => picks[k] != null && picks[k] < cols ? picks[k] : defCol(k);
+  const moved = k => picks[k] != null && picks[k] !== defCol(k);   // a card you moved joins the end of its new column
+  const late = k => k === 'climate' || k === 'news' ? 1 : 0;   // these fetch their own data after the page draws
+  const lists = [...Array(cols)].map((_, i) => order.filter(k => colOf(k) === i && !isHidden(k)).sort((a, b) => (moved(a) - moved(b)) || (zoneRank(a) - zoneRank(b)) || (late(a) - late(b))));
+  // a column left empty (e.g. every extra hidden) folds away instead of leaving a gap
+  const used = lists.map((l, i) => i === 0 || l.some(k => S[k])), n = used.filter(Boolean).length;
+  const dash = document.createElement('div'); dash.className = `dboard c${n}`;
+  lists.forEach((l, i) => { if (!used[i]) return; const col = document.createElement('div'); col.className = 'dcol'; col.dataset.col = i; col.innerHTML = layoutHTML(S, l); dash.appendChild(col); });
   const first = dash.firstChild; [...C.children].filter(n => n !== refresh && !n.classList.contains('foot')).reverse().forEach(n => first.prepend(n));   // hero, alerts and the SkyView pill head column 1
   C.insertBefore(dash, refresh);
+  // two columns: if the weather column runs much longer, slide conditions across (only cards you haven't placed yourself)
+  if (n === 2){ const [a, b] = dash.children;
+    for (const k of ['details', 'climate']){ const el = a.querySelector(`:scope > [data-k="${k}"]`); if (!el || picks[k] != null) continue;
+      if (a.offsetHeight - b.offsetHeight > el.offsetHeight + 40){ const after = b.querySelector(':scope > [data-k="rain3d"]'); after ? after.after(el) : b.prepend(el); } } }
 }
+function setCardCol(k, i){ const cols = layoutCols(), all = store.get('wx_cols', {}) || {}; all[cols] = { ...(all[cols] || {}), [k]: i }; store.set('wx_cols', all, true); }
 let lastCols = null, lastNav = null;
 function relayout(){
   const c = layoutCols(), n = navOn();
-  document.body.classList.toggle('has-nav', n); document.body.classList.toggle('dashv', c > 1);
+  document.body.classList.toggle('has-nav', n); document.documentElement.classList.toggle('dashv', c > 1);
   if (!n && navView !== 'today') setView('today', true);
   if ((c !== lastCols || n !== lastNav) && lastCols !== null && lastData) render(lastData);
   lastCols = c; lastNav = n;
@@ -4808,19 +4913,46 @@ function relayout(){
 let rlT = 0; addEventListener('resize', () => { clearTimeout(rlT); rlT = setTimeout(relayout, 150); });
 mqSide.addEventListener && mqSide.addEventListener('change', () => setTimeout(relayout, 60));
 
-const coverCheck = () => document.body.classList.toggle('covered', !!document.querySelector('.tp.open, .pz.open, .r3.open'));
+const coverCheck = () => { const c = !!document.querySelector('.tp.open, .pz.open, .r3.open'); document.body.classList.toggle('covered', c); document.body.classList.toggle('bgpause', c); };
 addEventListener('DOMContentLoaded', () => { const mo = new MutationObserver(() => requestAnimationFrame(coverCheck)); document.querySelectorAll('.tp, .pz, .r3').forEach(el => mo.observe(el, { attributes: true, attributeFilter: ['class'] })); });
+/* back button / back gesture: closes the top overlay first (radar, settings, SkyView, a game…), then steps back through the tabs */
+const ovlStack = []; let popping = false;
+function ovlIsOpen(el){ return el.classList.contains('open'); }
+function closeOverlay(el){
+  if (el.id === 'sheet') return closeSheet(); if (el.id === 'acct') return closeAcct(); if (el.id === 'cust') return closeCustomise(); if (el.id === 'radarPage') return closeRadar();
+  if (el.id === 'r3Page' && window.Rain3D) return Rain3D.close();
+  const b = el.querySelector('[aria-label="Close"]'); if (b) b.click(); else el.classList.remove('open');
+}
+function watchOverlay(el){
+  if (el.__wx) return; el.__wx = 1;
+  new MutationObserver(() => {
+    const open = ovlIsOpen(el), i = ovlStack.indexOf(el);
+    if (open && i < 0){ ovlStack.push(el); history.pushState({ ...(history.state || {}), wxo: ovlStack.length }, ''); }
+    else if (!open && i >= 0){ ovlStack.splice(i, 1); if (!popping && history.state && history.state.wxo){ navBack = true; history.back(); } }
+  }).observe(el, { attributes: true, attributeFilter: ['class'] });
+}
+addEventListener('DOMContentLoaded', () => document.querySelectorAll('.tp, .pz, .sheet, .r3').forEach(watchOverlay));
+addEventListener('popstate', e => {
+  if (navBack){ navBack = false; return; }   // our own step back after closing something with its button
+  const top = ovlStack[ovlStack.length - 1];
+  if (top){ popping = true; closeOverlay(top); setTimeout(() => popping = false, 0); return; }
+  if (navOn()) setView((e.state && e.state.wxv) || 'today', false, true);
+});
 /* bottom navigation: Today, Forecast, Radar, SkyView, More */
-function setView(v, quiet){
-  if (v === 'radar'){ openRadar(); return; }
+let viewScroll = {}, navBack = false;
+function setView(v, quiet, fromPop){
+  if (v === 'radar'){ if (!$('radarPage').classList.contains('open')) openRadar(); return; }   // a double tap won't open it twice
   if (v === 'sky'){ go3D(document.querySelector('.svpill')); return; }
   if (editLayout) toggleLayoutEdit(false);
-  const was = navView; navView = v; document.body.dataset.view = v;
+  const was = navView; if (v === was && !quiet){ scrollTo({ top: 0, behavior: 'smooth' }); return; }   // tapping the tab you're on scrolls it to the top, like native apps
+  viewScroll[was] = scrollY;
+  navView = v; document.body.dataset.view = v;
+  if (!quiet && !fromPop){ const st = history.state || {}; if (v === 'today'){ if (st.wxv) { navBack = true; history.back(); } } else if (st.wxv) history.replaceState({ wxv: v }, ''); else history.pushState({ wxv: v }, ''); }
   document.querySelectorAll('#bnav button').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   if (quiet) return;
   if ((was === 'forecast') !== (v === 'forecast') && lastData && lastDays){ const el = $('content').querySelector('[data-k="daily"]'); if (el) el.outerHTML = cardHTML({ daily: dailyCardHTML(lastDays, lastData) }, 'daily'); }
   if (v === 'more' && extrasState !== 'ready') loadExtras().then(refreshExtras);
-  scrollTo(0, 0);
+  scrollTo(0, viewScroll[v] || 0);   // each tab remembers where you were
 }
 function moreHTML(){
   const ic = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -4834,17 +4966,22 @@ function moreHTML(){
 }
 
 /* customise cards: reorder (drag the handle, or the arrows), hide, restore, reset. Works with touch and mouse. */
+function colPick(k){
+  const cols = layoutCols(); if (cols < 2) return '';
+  const picks = ((store.get('wx_cols', {}) || {})[cols]) || {}, def = cols === 3 ? zoneRank(k) : (ZONE[k] === 'x' || k === 'rain3d' ? 1 : 0), cur = picks[k] ?? def;
+  return `<span class="cpick" role="group" aria-label="Column">${[...Array(cols)].map((_, i) => `<button data-col="${i}" class="${i === cur ? 'on' : ''}" aria-label="Column ${i + 1}">${i + 1}</button>`).join('')}</span>`;
+}
 function custList(){
   return layoutOrder().map(k => `<li data-k="${k}" class="${isHidden(k) ? 'off' : ''}">
     <span class="h" aria-label="Drag to move">⋮⋮</span>
     <b>${esc(CARD_NAMES[k] || k)}${ZONE[k] === 'x' ? ' <small>Extra</small>' : ''}</b>
-    <button class="ar" data-mv="-1" aria-label="Move up">↑</button><button class="ar" data-mv="1" aria-label="Move down">↓</button>
+    ${colPick(k)}<button class="ar" data-mv="-1" aria-label="Move up">↑</button><button class="ar" data-mv="1" aria-label="Move down">↓</button>
     <label class="sw-row eye"><input type="checkbox" ${isHidden(k) ? '' : 'checked'} aria-label="Show ${esc(CARD_NAMES[k] || k)}"><i class="sw"></i></label></li>`).join('');
 }
 function openCustomise(){
   closeAcct();
-  let m = $('cust'); if (!m){ m = document.createElement('div'); m.id = 'cust'; m.className = 'cust'; document.body.appendChild(m); m.onclick = e => { if (e.target === m) closeCustomise(); }; }
-  m.innerHTML = `<div class="cust-in" role="dialog" aria-label="Customise cards"><div class="cust-head"><h3>Customise cards<small>Drag ⋮⋮ or use the arrows to reorder · switch off to hide</small></h3><button class="icon-btn" onclick="closeCustomise()" aria-label="Close">${X_SVG}</button></div>
+  let m = $('cust'); if (!m){ m = document.createElement('div'); m.id = 'cust'; m.className = 'cust'; document.body.appendChild(m); m.onclick = e => { if (e.target === m) closeCustomise(); }; watchOverlay(m); }
+  m.innerHTML = `<div class="cust-in" role="dialog" aria-label="Customise cards"><div class="cust-head"><h3>Customise cards<small>Drag ⋮⋮ or use the arrows to reorder · switch off to hide${layoutCols() > 1 ? ' · 1 2 3 picks the column' : ''}</small></h3><button class="icon-btn" onclick="closeCustomise()" aria-label="Close">${X_SVG}</button></div>
     <ul id="custL">${custList()}</ul>
     <div class="cust-foot"><button class="btn-ghost" onclick="custReset()">Reset to default</button><button class="btn-solid" onclick="closeCustomise()">Done</button></div></div>`;
   requestAnimationFrame(() => m.classList.add('open'));
@@ -4852,11 +4989,12 @@ function openCustomise(){
 }
 function closeCustomise(){ const m = $('cust'); if (m) m.classList.remove('open'); if (lastData) render(lastData); }
 function custSave(){ store.set('wx_order', [...$('custL').children].map(li => li.dataset.k)); }
-function custReset(){ store.set('wx_order', CARD_KEYS.slice()); store.set('wx_hidden', []); $('custL').innerHTML = custList(); toast('Cards reset to the default layout'); }
+function custReset(){ store.set('wx_order', CARD_KEYS.slice()); store.set('wx_hidden', []); store.set('wx_cols', {}, true); $('custL').innerHTML = custList(); toast('Cards reset to the default layout'); }
 function bindCust(){
   const L = $('custL');
   L.onchange = e => { const li = e.target.closest('li'); if (!li) return; setHidden(li.dataset.k, !e.target.checked); li.classList.toggle('off', !e.target.checked); };
-  L.onclick = e => { const b = e.target.closest('[data-mv]'); if (!b) return; const li = b.closest('li'), d = +b.dataset.mv;
+  L.onclick = e => { const cb = e.target.closest('[data-col]'); if (cb){ const li = cb.closest('li'); setCardCol(li.dataset.k, +cb.dataset.col); li.querySelectorAll('[data-col]').forEach(x => x.classList.toggle('on', x === cb)); return; }
+    const b = e.target.closest('[data-mv]'); if (!b) return; const li = b.closest('li'), d = +b.dataset.mv;
     if (d < 0 && li.previousElementSibling) L.insertBefore(li, li.previousElementSibling); else if (d > 0 && li.nextElementSibling) L.insertBefore(li.nextElementSibling, li);
     custSave(); b.focus(); };
   let drag = null;
@@ -4900,7 +5038,7 @@ function refreshExtras(){
   const work = EXTRA_KEYS.slice();
   const step = () => { const t0 = performance.now();   // a few cards per slice, so the page never stalls
     while (work.length && performance.now() - t0 < 8){ const k = work.shift(), el = $('content').querySelector(`[data-k="${k}"]`); if (!el || !fns[k]) continue;
-      const html = fns[k](); el.outerHTML = html ? cardHTML({ [k]: html }, k) : `<i class="ph" data-k="${k}" hidden></i>`; }
+      const html = fns[k](), out = html ? cardHTML({ [k]: html }, k) : `<i class="ph" data-k="${k}" hidden></i>`; el.outerHTML = out; renderCards[k] = out; }
     if (work.length) setTimeout(step, 0); };
   step();
 }
@@ -5427,7 +5565,7 @@ function applyData(d){
   if ($('todoPage').classList.contains('open')) drawTodo();
 }
 async function pull(){
-  if (!sb || !user) return;
+  if (!sb || !user || PREVIEW) return;   // preview: never mixes its experiments into your account
   const { data, error } = await sb.from('weather_profiles').select('data').eq('user_id', user.id).maybeSingle();
   if (error) throw error;
   const merged = data ? mergeData(data.data || {}, localData()) : localData();
@@ -5435,7 +5573,7 @@ async function pull(){
   await push(merged);
 }
 async function push(d = localData()){
-  if (!sb || !user) return;
+  if (!sb || !user || PREVIEW) return;
   const { error } = await sb.from('weather_profiles').upsert({ user_id: user.id, data: d, updated_at: new Date().toISOString() });
   if (error) throw error;
   lastSync = Date.now(); store.set('wx_lastsync', lastSync, true);
@@ -5454,7 +5592,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.61-dev', APP_BUILT = '2026-11-30T01:41:08Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.62-dev', APP_BUILT = '2026-11-30T02:19:56Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5619,23 +5757,28 @@ DOC_READY.then(() => { sb = sbMake(); if (sb){
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user) pull().catch(()=>{}); });
 } });
 
-function staleBadge(on){
+// data state: live (no badge) · cached (saved forecast on screen while a fresh one loads) · stale (refresh failed, older forecast shown) · unavailable (error card)
+function staleBadge(mode){
   let b = document.getElementById('staleB');
-  if (!on){ if (b) b.remove(); return; }
+  if (!mode){ if (b){ b.classList.add('bye'); setTimeout(() => b.remove(), 300); b.id = ''; } return; }
   let at = 0; try { at = JSON.parse(localStorage.getItem('wx_snap') || 'null').t; } catch {}
-  if (!b){ b = document.createElement('button'); b.id = 'staleB'; b.className = 'stale-b'; b.onclick = () => load(current, true); document.body.appendChild(b); }
-  b.textContent = `Offline · forecast from ${at ? new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : 'earlier'} · tap to retry`;
+  const when = at ? new Date(at).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : 'earlier', old = at && Date.now() - at > 3 * 36e5;
+  if (!b){ b = document.createElement('button'); b.id = 'staleB'; document.body.appendChild(b); }
+  b.className = 'stale-b ' + mode + (old ? ' old' : '');
+  b.onclick = mode === 'stale' ? () => { b.textContent = 'Retrying…'; load(current, true); } : null;
+  b.innerHTML = mode === 'cached' ? `<i class="sb-spin"></i>Saved forecast from ${when} · updating…`
+    : `<i class="sb-dot"></i>${navigator.onLine === false ? 'Offline' : 'Couldn’t refresh'} · forecast from ${when}${old ? ' (may be out of date)' : ''} · tap to retry`;
 }
 addEventListener('online', () => { if (document.getElementById('staleB')) load(current, true); });
 /* ---------- go ---------- */
 setThemeClass();
 // draw straight away from the last forecast we had (same place, under 12 hours old), then refresh in the background
-applyLandPref(); relayout(); setView('today', true);
+applyLandPref(); relayout(); setView('today', true); qualityCheck();
 if (!navOn()) loadExtras();   // extras are on the first screen (dashboard / compact): fetch them in parallel with the forecast
 // only the single compact column mixes extras in among the weather, so only there does the first draw wait for them (elsewhere they arrive at the end of a column, moving nothing)
 function extrasBlock(){ return layoutCols() === 1 && !navOn(); }
 let snap0 = null; try{ const sn = JSON.parse(localStorage.getItem('wx_snap') || 'null'); if (sn && sn.k === `${current.lat},${current.lon}` && Date.now() - sn.t < 12 * 36e5) snap0 = sn; }catch(e){}
-Promise.all([DOC_READY, !extrasBlock() ? 0 : Promise.race([loadExtras(), new Promise(r => setTimeout(r, 1500))])]).then(() => { try{ if (!lastFetch && snap0){ render(snap0.d); $('app').classList.remove('loading'); drawLand(); } }catch(e){} document.documentElement.classList.remove('boot'); });
+Promise.all([DOC_READY, !extrasBlock() ? 0 : Promise.race([loadExtras(), new Promise(r => setTimeout(r, 1500))])]).then(() => { try{ if (!lastFetch && snap0){ render(snap0.d); $('app').classList.remove('loading'); drawLand(); staleBadge('cached'); } }catch(e){} document.documentElement.classList.remove('boot'); });
 load(current, !!snap0);
 if (useLoc) locGranted().then(ok => { if (ok) locateAndLoad(true); });
 
@@ -5709,7 +5852,7 @@ async function applyUpdate(){
 }
 function agoText(t){ if (!t) return 'not yet'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
 function builtText(){ const d = new Date(APP_BUILT); return isNaN(d) ? APP_BUILT : d.toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/\s?(am|pm)$/i, m => m.toLowerCase()); }
-function verHTML(msg){ return `Weather v${APP_VERSION} · updated ${builtText()}<small>${msg || `Checked for updates ${agoText(store.get('wx_upd_at', 0))} · tap to check now`}</small>`; }
+function verHTML(msg){ return `${PREVIEW ? '<b class="pv-tag">PREVIEW · settings here stay in the preview</b>' : ''}Weather v${APP_VERSION} · updated ${builtText()}<small>${msg || `Checked for updates ${agoText(store.get('wx_upd_at', 0))} · tap to check now`}</small>`; }
 async function checkNow(btn){
   if (btn.disabled) return; btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = verHTML('<i class="vspin"></i>Checking for updates…');
   try {
