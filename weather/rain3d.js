@@ -594,8 +594,95 @@
       setTimeout(() => { note.style.display = 'none'; }, 3500);
     }
     const ShapeTri = pts3 => THREE.ShapeUtils.triangulateShape(pts3, []);
+    // ===== ride along: a plane, a hot-air balloon or a UFO carries the camera around the place you're looking at (drag still turns the view, pinch still zooms)
+    const rideOn = () => { const k = window.r3Ride; return !!k && k !== 'orbit' && orb.follow && !live.on && !flight && mode === 'orbit'; };
+    const rideMeshes = {}; let rideK = null, rideT = 0, rideAt = 0, rideA0 = 0, camAng = 0, rideHd = null, rideBank = 0, ufo = null;
+    const trail = { pts: [], t: 0, geo: null, line: null };
+    function rideMesh(k){
+      if (rideMeshes[k]) return rideMeshes[k];
+      const g = new THREE.Group(), L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o }), B = (c, o = {}) => new THREE.MeshBasicMaterial({ color: c, ...o });
+      const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
+      if (k === 'plane'){   // a small white jet with a red tail; +z is forward
+        const wht = L(0xF4F6FA), red = L(0xE8453C), dk = L(0x2A3446);
+        add(new THREE.CylinderGeometry(.045, .032, .46, 14), wht, 0, 0, 0, Math.PI / 2);
+        add(new THREE.ConeGeometry(.045, .11, 14), wht, 0, 0, .285, Math.PI / 2);
+        add(new THREE.ConeGeometry(.032, .09, 14), wht, 0, 0, -.275, -Math.PI / 2);
+        add(new THREE.BoxGeometry(.62, .012, .1), wht, 0, -.012, .03);
+        add(new THREE.BoxGeometry(.22, .01, .055), wht, 0, .005, -.235);
+        add(new THREE.BoxGeometry(.012, .11, .075), red, 0, .06, -.24);
+        add(new THREE.CylinderGeometry(.022, .022, .09, 10), dk, .14, -.04, .05, Math.PI / 2);
+        add(new THREE.CylinderGeometry(.022, .022, .09, 10), dk, -.14, -.04, .05, Math.PI / 2);
+        add(new THREE.BoxGeometry(.05, .02, .06), B(0x1C2C44), 0, .03, .2);   // cockpit glass
+        const tip = (x, c) => { const s = add(new THREE.SphereGeometry(.012, 8, 6), B(c), x, -.012, .03); s.userData.blink = true; };
+        tip(.31, 0xFF3344); tip(-.31, 0x33FF77);
+        trail.geo = new THREE.BufferGeometry(); trail.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(120 * 3), 3)); trail.geo.setDrawRange(0, 0);
+        trail.line = new THREE.Line(trail.geo, new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: .45, depthWrite: false })); trail.line.frustumCulled = false; scene.add(trail.line);
+      } else if (k === 'balloon'){   // striped hot-air balloon with a wicker basket and a burner that flickers
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d'), cols = ['#E8453C', '#FFC93C', '#2F80ED', '#FFFFFF'];
+        for (let i = 0; i < 16; i++){ x.fillStyle = cols[i % 4]; x.fillRect(i * 16, 0, 16, 64); }
+        const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+        const env = add(new THREE.SphereGeometry(.22, 32, 20, 0, Math.PI * 2, 0, Math.PI * .78), L(0xFFFFFF, { map: tx, side: THREE.DoubleSide }), 0, .34, 0); env.scale.set(1, 1.18, 1);
+        add(new THREE.CylinderGeometry(.085, .05, .07, 20, 1, true), L(0xC9483C, { side: THREE.DoubleSide }), 0, .1, 0);
+        add(new THREE.BoxGeometry(.07, .055, .07), L(0x8A5A2B), 0, -.045, 0);
+        const rp = []; for (const [a, b] of [[.03, .03], [-.03, .03], [.03, -.03], [-.03, -.03]]) rp.push(a, -.02, b, a * 1.6, .07, b * 1.6);
+        const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); g.add(new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0x3A2A1A })));
+        const fl = add(new THREE.SphereGeometry(.022, 10, 8), B(0xFFB347, { transparent: true, opacity: .9 }), 0, .03, 0); fl.userData.flame = true;
+      } else {   // flying saucer: silver disc, glass dome, chasing lights and a tractor beam when it hovers
+        add(new THREE.SphereGeometry(.2, 32, 16), L(0xC9D2DC), 0, 0, 0).scale.set(1, .22, 1);
+        add(new THREE.SphereGeometry(.085, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), L(0x8FD3FF, { transparent: true, opacity: .85 }), 0, .03, 0);
+        add(new THREE.TorusGeometry(.2, .012, 8, 40), L(0x8A96A6), 0, 0, 0, Math.PI / 2);
+        for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2, s = add(new THREE.SphereGeometry(.014, 8, 6), B(0xFFE066), Math.cos(a) * .17, -.012, Math.sin(a) * .17); s.userData.light = i; }
+        const bm = new THREE.MeshBasicMaterial({ color: 0xB8FFD0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+        const beam = add(new THREE.ConeGeometry(.22, 1, 28, 1, true), bm, 0, -.5, 0); beam.userData.beam = true;
+      }
+      g.visible = false; g.renderOrder = 3; scene.add(g); rideMeshes[k] = g; return g;
+    }
+    const angTo = (c, t, f) => c + Math.atan2(Math.sin(t - c), Math.cos(t - c)) * f;
+    function rideHide(){ Object.values(rideMeshes).forEach(m => { m.visible = false; }); if (trail.line) trail.line.visible = false; rideK = null; }
+    function rideCam(){
+      const now = performance.now() / 1000, dt = rideAt ? Math.min(.1, now - rideAt) : 0, k = window.r3Ride; rideAt = now;
+      if (k !== rideK){ rideHide(); rideK = k; rideT = Math.random() * 40; rideA0 = orbA; rideHd = null; ufo = null; trail.pts.length = 0; camAng = orbA; }
+      rideT += dt; const m = rideMesh(k); m.visible = true; const yaw = orbA - rideA0, dist = Math.max(.3, Math.min(9, orb.R * .075));
+      let P, F = new THREE.Vector3(1, 0, 0), up = .3, lookY = 0;
+      if (k === 'plane'){
+        const path = tt => { const a = tt * .05, r = 7.5 + 2.5 * Math.sin(tt * .11), x = fc.x + Math.cos(a) * r, z = fc.z + Math.sin(a) * r; return new THREE.Vector3(x, 0, z); };
+        P = path(rideT); const P2 = path(rideT + .4); F.subVectors(P2, P).setY(0).normalize();
+        const gy = Math.max(hAt(P.x, P.z), hAt(P2.x, P2.z)); P.y = gy + 1.9 + .25 * Math.sin(rideT * .3);
+        const hd = Math.atan2(F.x, F.z); if (rideHd != null && dt > 0){ let dh = Math.atan2(Math.sin(hd - rideHd), Math.cos(hd - rideHd)) / dt; rideBank += (Math.max(-.7, Math.min(.7, -dh * 6)) - rideBank) * Math.min(1, dt * 2); } rideHd = hd;
+        m.position.copy(P); m.lookAt(P.clone().add(F)); m.rotateZ(rideBank);
+        m.children.forEach(c => { if (c.userData.blink) c.visible = (now * 1.2 % 1) < .5; });
+        trail.line.visible = true; trail.t += dt; if (trail.t > .12){ trail.t = 0; trail.pts.unshift(P.clone().addScaledVector(F, -.28)); if (trail.pts.length > 120) trail.pts.pop(); }
+        const ta = trail.geo.attributes.position; trail.pts.forEach((q, i) => ta.setXYZ(i, q.x, q.y, q.z)); ta.needsUpdate = true; trail.geo.setDrawRange(0, trail.pts.length);
+        camAng = angTo(camAng, Math.atan2(-F.z, -F.x), Math.min(1, dt * 1.8)); up = .28;
+      } else if (k === 'balloon'){
+        let wx2 = 0, wz2 = 0, wk = 10; try { wx2 = wv.x; wz2 = wv.y; wk = wKmh; } catch {}   // wind arrives a moment after the map opens
+        const d2 = wx2 * wx2 + wz2 * wz2 > .01 ? new THREE.Vector3(wx2, 0, wz2).normalize() : new THREE.Vector3(1, 0, 0), spd = .08 + Math.min(40, wk) / 140, Lp = 40;
+        const s = (rideT * spd) % Lp; P = new THREE.Vector3(fc.x, 0, fc.z).addScaledVector(d2, -4 + s); F.copy(d2);   // drifts with the real wind, across the town
+        P.y = hAt(P.x, P.z) + 1.25 + .12 * Math.sin(rideT * .45); m.position.copy(P);
+        m.children.forEach(c => { if (c.userData.flame){ const f = (Math.sin(now * 23) + Math.sin(now * 37)) * .25 + .9, on = (now % 7) < 2.2; c.scale.setScalar(on ? f * 1.4 : .5); c.material.opacity = on ? .95 : .35; } });
+        camAng += dt * .07; up = .22; lookY = -.08;
+      } else {
+        if (!ufo){ const near = labels.filter(l => Math.hypot(l.x - fc.x, l.z - fc.z) > .8 && Math.hypot(l.x - fc.x, l.z - fc.z) < 30).sort((a, b) => Math.hypot(a.x - fc.x, a.z - fc.z) - Math.hypot(b.x - fc.x, b.z - fc.z)).slice(0, 4);
+          const stops = [{ x: fc.x, z: fc.z }, ...near.map(l => ({ x: l.x, z: l.z }))]; while (stops.length < 3){ const a = stops.length * 2.1; stops.push({ x: fc.x + Math.cos(a) * 6, z: fc.z + Math.sin(a) * 6 }); }
+          ufo = { stops, i: 0, ph: 'hover', t: 0, dir: new THREE.Vector3(1, 0, 0) }; }
+        ufo.t += dt; const a = ufo.stops[ufo.i], b = ufo.stops[(ufo.i + 1) % ufo.stops.length]; let beam = 0;
+        if (ufo.ph === 'hover'){ P = new THREE.Vector3(a.x, hAt(a.x, a.z) + .95 + .06 * Math.sin(now * 2), a.z); beam = Math.min(1, ufo.t * 1.5, (5 - ufo.t) * 2);
+          camAng += dt * .22; if (ufo.t > 5){ ufo.ph = 'go'; ufo.t = 0; } m.rotation.set(0, now * .6, 0); }
+        else { const T = 2.2 + Math.hypot(b.x - a.x, b.z - a.z) * .12, u = Math.min(1, ufo.t / T), e2 = u * u * (3 - 2 * u);
+          P = new THREE.Vector3(a.x + (b.x - a.x) * e2, 0, a.z + (b.z - a.z) * e2); P.y = Math.max(hAt(P.x, P.z) + .95, (hAt(a.x, a.z) + hAt(b.x, b.z)) / 2 + .95 + 1.3 * Math.sin(Math.PI * u));
+          ufo.dir.set(b.x - a.x, 0, b.z - a.z).normalize(); F.copy(ufo.dir); camAng = angTo(camAng, Math.atan2(-F.z, -F.x), Math.min(1, dt * 1.4));
+          m.rotation.set(0, now * 2.5, 0); m.rotateOnWorldAxis(new THREE.Vector3(F.z, 0, -F.x), .3 * Math.sin(Math.PI * u));
+          if (u >= 1){ ufo.i = (ufo.i + 1) % ufo.stops.length; ufo.ph = 'hover'; ufo.t = 0; } }
+        m.position.copy(P);
+        m.children.forEach(c => { if (c.userData.light != null) c.material.color.setHSL(((c.userData.light / 10) + now * .5) % 1, 1, .6);
+          if (c.userData.beam){ const h = Math.max(.2, P.y - hAt(P.x, P.z)); c.scale.set(1, h, 1); c.position.y = -h / 2; c.material.opacity = .22 * beam; c.visible = beam > .01; } });
+        up = .3;
+      }
+      const ca = camAng + yaw, cp = new THREE.Vector3(P.x + Math.cos(ca) * dist, P.y + dist * up, P.z + Math.sin(ca) * dist);
+      return [cp, new THREE.Vector3(P.x + F.x * dist * .25, P.y + lookY * dist, P.z + F.z * dist * .25)];
+    }
     const MODES = {
-      orbit:  t => { const a = orbA, up = flight ? flight.arc : 0;
+      orbit:  t => { if (rideOn()) return rideCam(); const a = orbA, up = flight ? flight.arc : 0;
         if (orb.follow){ orb.x = fc.x; orb.z = fc.z; const gl = hAt(fc.x, fc.z), cp = new THREE.Vector3(fc.x + Math.cos(a) * orb.R, Math.max(gl + .01, orb.Y + up), fc.z + Math.sin(a) * orb.R);
           if (live.on && live.tilt){ const cpch = Math.cos(live.pitch); return [cp, cp.clone().add(new THREE.Vector3(Math.sin(live.hd) * cpch, Math.sin(live.pitch), -Math.cos(live.hd) * cpch).multiplyScalar(30))]; }   // look where the phone points, up or down
           return [cp, new THREE.Vector3(fc.x, gl + Math.min(1.5, orb.R * .05), fc.z)]; }
@@ -761,11 +848,11 @@
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
         if (fps < 45 && pr > .61){ renderer.setPixelRatio(Math.max(.6, pr - .25)); renderer.setSize(host.clientWidth, host.clientHeight); } }
-      if (mode === 'map') mapCam(dt);
+      if (mode === 'map'){ if (rideK) rideHide(); mapCam(dt); }
       else {
-        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size){ orb.spin += ((orb.spinT ?? .12) - orb.spin) * Math.min(1, dt * 1.5); orbA += dt * orb.spin; }   // speed changes ease in, never a sudden whirl
+        mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size){ orb.spin += ((rideOn() ? 0 : (orb.spinT ?? .12)) - orb.spin) * Math.min(1, dt * 1.5); orbA += dt * orb.spin; }   // speed changes ease in, never a sudden whirl
         if (orb.follow && !pts.size){ const ke = 1 - Math.exp(-dt * .9); orb.R += (orb.tR - orb.R) * ke; orb.Y += (orb.tY - orb.Y) * ke; }
-        if (orb.R < 1.6 && performance.now() - lastMove > 800) loadCloseUpAt(orb.x, orb.z); const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : 1.6));
+        if (orb.R < 1.6 && performance.now() - lastMove > 800) loadCloseUpAt(orb.x, orb.z); if (rideK && !rideOn()) rideHide(); const [p, l] = MODES[mode](mT), k = 1 - Math.exp(-dt * (mode === 'town' || mode === 'stand' ? 2.6 : rideK ? 3.2 : 1.6));
         want.copy(p); clampPos(want); cam.position.lerp(want, k); look.lerp(l, k); cam.lookAt(look);
       }
       if (playing){ if (ft >= frames.length - 1){ hold2 -= dt; if (hold2 <= 0){ ft = 0; hold2 = 1.5; } } else ft = Math.min(frames.length - 1, ft + dt * Math.max(1, nowIdx) / 15); show(ft); }
