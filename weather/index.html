@@ -1759,7 +1759,7 @@
 </div>
 <div class="tp sj" id="sjPage">
   <div class="tp-in">
-    <div class="pz-head"><h3>Korean fortune <small>운세 · for fun</small></h3><button class="icon-btn" id="sjClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="pz-head"><h3>Korean fortune <small>for fun</small></h3><button class="icon-btn" id="sjClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="sj-tabs" id="sjTabs"></div>
     <div class="tp-body" id="sjBody"></div>
   </div>
@@ -3666,9 +3666,9 @@ function mindCard(){
     <div class="sj-top"><div class="sj-ani">🔮</div><div class="sj-mid"><b>${live ? `Game on — question ${md.q + 1}` : 'Think of something…'}</b><small>${st.played ? `I’ve read ${st.won} of ${st.played} minds` : 'I’ll guess it in 20 questions'}</small></div>
     <button class="go" onclick="openMind()">${live ? 'Resume' : 'Play'}</button></div></section>`;
 }
-/* ---------- Korean fortune (운세): 띠, Saju four pillars, today, year, gunghap, dreams. Birthday stays on this device. ---------- */
-const SJ_HOURS = [['','I don’t know'],[0,'11pm–1am (자)'],[2,'1–3am (축)'],[4,'3–5am (인)'],[6,'5–7am (묘)'],[8,'7–9am (진)'],[10,'9–11am (사)'],
-  [12,'11am–1pm (오)'],[14,'1–3pm (미)'],[16,'3–5pm (신)'],[18,'5–7pm (유)'],[20,'7–9pm (술)'],[22,'9–11pm (해)']];
+/* ---------- Korean fortune: 띠, Saju four pillars, today, year, gunghap, dreams. Birthday stays on this device. ---------- */
+const SJ_HOURS = [['','I don’t know'],[0,'11pm–1am'],[2,'1–3am'],[4,'3–5am'],[6,'5–7am'],[8,'7–9am'],[10,'9–11am'],
+  [12,'11am–1pm'],[14,'1–3pm'],[16,'3–5pm'],[18,'5–7pm'],[20,'7–9pm'],[22,'9–11pm']];
 let sjTab = 'today', sjYear = new Date().getFullYear();
 const sjBirth = () => (window.SAJU ? SAJU.parse(store.get('wx_saju', null)) : null);
 const stars = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
@@ -3678,11 +3678,11 @@ function sajuCard(){
   if (!window.SAJU || !store.get('wx_saju_on', true)) return '';
   const head = `<h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a4.5 4.5 0 0 1 0 9a4.5 4.5 0 0 0 0 9"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="12" cy="16.5" r="1" fill="currentColor"/></svg> Korean fortune</h2>`;
   const b = sjBirth();
-  if (!b) return `<section class="card saju" id="sajuCard">${head}<div class="sj-top"><div class="sj-ani">🐲</div><div class="sj-mid"><b>Your 띠 and today’s 운세</b><small>Korean zodiac, Saju and dream meanings</small></div>
+  if (!b) return `<section class="card saju" id="sajuCard">${head}<div class="sj-top"><div class="sj-ani">🐲</div><div class="sj-mid"><b>Your zodiac animal and today’s fortune</b><small>Korean zodiac, birth chart and dream meanings</small></div>
     <button class="go" onclick="openSaju('saju')">Start</button></div></section>`;
   const t = SAJU.today(b), a = SAJU.BRANCHES[SAJU.tti(b)];
   return `<section class="card saju" id="sajuCard">${head}
-    <div class="sj-top"><div class="sj-ani">${a[5]}</div><div class="sj-mid"><b>${a[4]}띠 · ${a[3]}</b><small class="sj-stars">${stars(t.stars)}</small></div><button class="go" onclick="openSaju('today')">Open</button></div>
+    <div class="sj-top"><div class="sj-ani">${a[5]}</div><div class="sj-mid"><b>Year of the ${a[3]}</b><small class="sj-stars">${stars(t.stars)}</small></div><button class="go" onclick="openSaju('today')">Open</button></div>
     <div class="sj-line">${esc(t.line)}</div>
     <div class="sj-lucky"><span><i style="background:${COLOR_CSS[t.lucky.color]}"></i>${t.lucky.color}</span><span>🔢 ${t.lucky.num}</span><span>🧭 ${t.lucky.dir}</span></div>
   </section>`;
@@ -3709,14 +3709,14 @@ function saveBirth(){
   store.set('wx_saju', { d, h: h === '' ? '' : +h }, true); sjTab = 'today'; drawSaju();
 }
 function drawSaju(){
-  const b = sjBirth(), tabs = [['today','Today'],['saju','Saju 사주'],['year','Year'],['gunghap','Gunghap 궁합'],['dreams','Dreams 꿈']];
+  const b = sjBirth(), tabs = [['today','Today'],['saju','Birth chart'],['year','Year'],['gunghap','Compatibility'],['dreams','Dreams']];
   $('sjTabs').innerHTML = tabs.map(([k, l]) => `<button class="${sjTab === k ? 'on' : ''}" onclick="sjTab='${k}';drawSaju()">${l}</button>`).join('');
   const body = $('sjBody'); let h = '';
   if (sjTab === 'dreams') h = dreamsHTML();
-  else if (!b) h = birthForm(null) + `<div class="sj-note">Saju (사주, Four Pillars) reads your year, month, day and hour of birth as pairs of heavenly stems and earthly branches, each with one of the five elements. Your 띠 is your zodiac animal. Just for fun.</div>`;
+  else if (!b) h = birthForm(null) + `<div class="sj-note">Saju (Four Pillars) reads your year, month, day and hour of birth as pairs of heavenly stems and earthly branches, each with one of the five elements. Your animal is your Korean zodiac sign, set by your birth year. Just for fun.</div>`;
   else if (sjTab === 'today'){
     const t = SAJU.today(b), P = t.pillar, a = SAJU.BRANCHES[SAJU.tti(b)];
-    h = `<div class="sj-box"><h4>Today · ${SAJU.STEMS[P.s][1]}${SAJU.BRANCHES[P.b][1]} day (${SAJU.STEMS[P.s][0]}${SAJU.BRANCHES[P.b][0]}일)</h4>
+    h = `<div class="sj-box"><h4>Today</h4>
       <div class="sj-stars" style="font-size:20px">${stars(t.stars)}</div><div class="sj-big">${esc(t.line)}</div>${t.bond ? `<div style="opacity:.85;font-size:14px">${a[5]} ${esc(t.bond)}</div>` : ''}</div>
       <div class="sj-box"><div class="sj-row"><b>Love</b><span>${esc(t.love)}</span></div><div class="sj-row"><b>Money</b><span>${esc(t.money)}</span></div>
       <div class="sj-row"><b>Work</b><span>${esc(t.work)}</span></div><div class="sj-row"><b>Health</b><span>${esc(t.health)}</span></div></div>
@@ -3726,31 +3726,31 @@ function drawSaju(){
   else if (sjTab === 'saju'){
     const c = SAJU.chart(b), a = SAJU.BRANCHES[SAJU.tti(b)], dm = SAJU.STEMS[c.dmStem], E = SAJU.EL[c.dm];
     const max = Math.max(...Object.values(c.count)), strong = SAJU.ORDER.filter(e => c.count[e] === max), miss = SAJU.ORDER.filter(e => c.count[e] === 0);
-    h = `<div class="sj-box"><h4>Your four pillars · 사주팔자</h4><div class="sj-pillars">${pillarHTML(c.hour, 'Hour 시')}${pillarHTML(c.day, 'Day 일')}${pillarHTML(c.month, 'Month 월')}${pillarHTML(c.year, 'Year 년')}</div></div>
-      <div class="sj-box"><h4>Day master · 일간</h4><div class="sj-big">${dm[1]} ${dm[0]} — ${dm[3] ? 'Yang' : 'Yin'} ${E.name} ${E.emoji}</div><div style="font-size:14.5px;line-height:1.45">${esc(SAJU.DM[c.dm][dm[3] ? 0 : 1])}</div></div>
-      <div class="sj-box sj-bars"><h4>Five elements · 오행</h4>${SAJU.ORDER.map(e => `<div class="r"><span>${SAJU.EL[e].emoji} ${SAJU.EL[e].name}</span><i style="width:${Math.max(3, c.count[e] / Math.max(1, max) * 60)}%;background:${SAJU.EL[e].color}"></i><em>${c.count[e]}</em></div>`).join('')}
+    h = `<div class="sj-box"><h4>Your four pillars</h4><div class="sj-pillars">${pillarHTML(c.hour, 'Hour')}${pillarHTML(c.day, 'Day')}${pillarHTML(c.month, 'Month')}${pillarHTML(c.year, 'Year')}</div></div>
+      <div class="sj-box"><h4>Day master</h4><div class="sj-big">${dm[1]} ${dm[0]} — ${dm[3] ? 'Yang' : 'Yin'} ${E.name} ${E.emoji}</div><div style="font-size:14.5px;line-height:1.45">${esc(SAJU.DM[c.dm][dm[3] ? 0 : 1])}</div></div>
+      <div class="sj-box sj-bars"><h4>Five elements</h4>${SAJU.ORDER.map(e => `<div class="r"><span>${SAJU.EL[e].emoji} ${SAJU.EL[e].name}</span><i style="width:${Math.max(3, c.count[e] / Math.max(1, max) * 60)}%;background:${SAJU.EL[e].color}"></i><em>${c.count[e]}</em></div>`).join('')}
         <div style="font-size:14px;line-height:1.45;margin-top:8px">Strongest: <b>${strong.map(e => SAJU.EL[e].name).join(', ')}</b>.${miss.length ? ` Missing: <b>${miss.map(e => SAJU.EL[e].name).join(', ')}</b> — bring it in with its colour, ${miss.map(e => SAJU.EL[e].lucky).join(' / ')}.` : ' Nicely balanced — no element missing.'}</div></div>
-      <div class="sj-box"><h4>Your animal · 띠</h4><div class="sj-big">${a[5]} ${a[4]}띠 · ${a[3]}</div><div style="font-size:14.5px">${esc(SAJU.TTI[a[3]])}</div></div>
+      <div class="sj-box"><h4>Your zodiac animal</h4><div class="sj-big">${a[5]} ${a[3]}</div><div style="font-size:14.5px">${esc(SAJU.TTI[a[3]])}</div></div>
       ${birthForm(b)}`;
   }
   else if (sjTab === 'year'){
     const y = SAJU.year(b, sjYear), P = y.pillar, S = SAJU.STEMS[P.s], B = SAJU.BRANCHES[P.b], a = SAJU.BRANCHES[SAJU.tti(b)];
-    const BD = { trine:'Your animal is in harmony with this year (삼합) — a lucky year to push forward.', six:'Your animal pairs with this year (육합) — helpful people and smooth deals.',
-      clash:'Your animal clashes with this year (충) — expect change; stay flexible.', wonjin:'Some friction between your animal and this year (원진) — keep the peace.', same:'Your own animal’s year (본명년) — a year to protect your energy and health.', neutral:'' };
+    const BD = { trine:'Your animal is in harmony with this year — a lucky year to push forward.', six:'Your animal pairs with this year — helpful people and smooth deals.',
+      clash:'Your animal clashes with this year — expect change; stay flexible.', wonjin:'Some friction between your animal and this year — keep the peace.', same:'Your own animal’s year — a year to protect your energy and health.', neutral:'' };
     const now = new Date().getFullYear();
     h = `<div class="sj-tabs" style="padding:0 4px">${[now, now + 1].map(Y => `<button class="${sjYear === Y ? 'on' : ''}" onclick="sjYear=${Y};drawSaju()">${Y}</button>`).join('')}</div>
-      <div class="sj-box"><h4>${sjYear} · ${S[0]}${B[0]}년 ${S[1]}${B[1]}</h4><div class="sj-big">Year of the ${SAJU.EL[S[2]].name} ${B[3]} ${B[5]}</div>
+      <div class="sj-box"><h4>${sjYear}</h4><div class="sj-big">Year of the ${SAJU.EL[S[2]].name} ${B[3]} ${B[5]}</div>
       <div style="font-size:14.5px;line-height:1.45">${esc(y.text)}${BD[y.bond] ? '<br><br>' + a[5] + ' ' + esc(BD[y.bond]) : ''}${y.samjae ? `<br><br>⚠️ <b>삼재 (Samjae) year ${y.samjae} of 3</b> — a traditionally restless stretch for ${a[3]}s. Go carefully with big moves.` : ''}</div></div>
       <div class="sj-box sj-months"><h4>Month by month (lunar)</h4>${y.months.map(m => `<div class="m"><b>${m.n}</b><i style="background:${m.tone === 'good' ? '#3FD07A' : m.tone === 'care' ? '#FF8A5C' : '#9FB4D0'}"></i><span>${esc(m.text)}</span></div>`).join('')}</div>
-      <div class="sj-note">Inspired by the New Year reading tradition of Tojeong Bigyeol (토정비결) — worked out from your chart and the year’s pillars, not the original text.</div>`;
+      <div class="sj-note">Inspired by the New Year reading tradition of Tojeong Bigyeol — worked out from your chart and the year’s pillars, not the original text.</div>`;
   }
   else if (sjTab === 'gunghap'){
     const pd = store.get('wx_gunghap', '');
-    h = `<div class="sj-box sj-form"><h4>Compatibility · 궁합</h4><label for="ghD">Their date of birth</label><input type="date" id="ghD" value="${esc(pd)}">
+    h = `<div class="sj-box sj-form"><h4>Compatibility</h4><label for="ghD">Their date of birth</label><input type="date" id="ghD" value="${esc(pd)}">
       <button class="sj-btn" onclick="store.set('wx_gunghap', $('ghD').value, true); drawSaju()">Check</button></div>`;
     if (/^\d{4}-\d\d-\d\d$/.test(pd)){
       const o = SAJU.parse({ d: pd, h: '' }), g = SAJU.gunghap(b, o), A = SAJU.BRANCHES[g.ta], Bn = SAJU.BRANCHES[g.tb];
-      h += `<div class="sj-box" style="text-align:center"><div style="font-size:34px">${A[5]} 💞 ${Bn[5]}</div><div style="opacity:.8;margin:4px 0 8px">${A[4]}띠 ${A[3]} + ${Bn[4]}띠 ${Bn[3]}</div>
+      h += `<div class="sj-box" style="text-align:center"><div style="font-size:34px">${A[5]} 💞 ${Bn[5]}</div><div style="opacity:.8;margin:4px 0 8px">${A[3]} + ${Bn[3]}</div>
         <div class="sj-score">${g.score}<small>/100</small></div></div>
         <div class="sj-box">${g.text.map(x => `<div class="sj-row"><span>${esc(x)}</span></div>`).join('')}</div>`;
     }
@@ -3758,7 +3758,7 @@ function drawSaju(){
   body.innerHTML = h + `<div class="sj-note">For fun — a light take on Korean fortune-telling traditions.</div>`;
 }
 function dreamsHTML(){
-  return `<div class="sj-box sj-form" style="padding-bottom:10px"><h4>Dream meanings · 꿈해몽</h4><input id="drQ" placeholder="Search: pig, teeth, flying…" oninput="filterDreams()" autocomplete="off"></div>
+  return `<div class="sj-box sj-form" style="padding-bottom:10px"><h4>Dream meanings</h4><input id="drQ" placeholder="Search: pig, teeth, flying…" oninput="filterDreams()" autocomplete="off"></div>
     <div class="sj-box" id="drList">${dreamRows('')}</div>`;
 }
 function dreamRows(q){
@@ -5204,7 +5204,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.58', APP_BUILT = '2026-11-30T00:56:24Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.59', APP_BUILT = '2026-11-30T00:59:54Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5217,7 +5217,7 @@ function appearanceHTML(){
       <input type="checkbox" id="wearToggle" ${store.get('wx_wear_on', false) ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Show On this day<small>A moment from history on today’s date, in Just for fun.</small></span>
       <input type="checkbox" id="otdToggle" ${store.get('wx_otd_on', false) ? 'checked' : ''}><i class="sw"></i></label>
-    <label class="sw-row"><span>Show Korean fortune<small>Your 띠, today’s 운세, Saju and dream meanings.</small></span>
+    <label class="sw-row"><span>Show Korean fortune<small>Your zodiac animal, today’s fortune, birth chart and dream meanings.</small></span>
       <input type="checkbox" id="sajuToggle" ${store.get('wx_saju_on', true) ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Show movie quote quiz<small>Guess the film from a famous line, in Just for fun.</small></span>
       <input type="checkbox" id="movieToggle" ${store.get('wx_movie_on', false) ? 'checked' : ''}><i class="sw"></i></label>
