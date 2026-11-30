@@ -122,6 +122,7 @@
     body.gold .bg::after{mix-blend-mode:normal;opacity:.18}
     .gmist i{filter:blur(10px)}
   }
+  @media (min-width:900px){ .r3 *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important} .r3 .icon-btn,.r3 .r3-chips span,.r3 .r3-hts,.r3 .r3-mini,.r3 .r3-cmp,.r3 .r3-find,.r3 .r3-storm,.r3 .r3-pop{background-color:rgba(14,20,34,.86)!important} }
   /* cards */
   .card{
     background:var(--glass);border:1px solid var(--line);border-radius:26px;
@@ -4472,8 +4473,8 @@ function stopRadar(){ clearInterval(rTimer); rTimer = null; $('rpPlay').textCont
 // radar for 3D at any place: BoM inside Australia, otherwise a RainViewer square of the same size centred on the place
 async function radar3D(lat, lon){
   const km = store.get('wx_radar_km', 128);
-  if (store.get('wx_radar_src', 'bom') === 'bom') try {
-    const j = await (await fetch(`${SB_URL}/functions/v1/weather-radar?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&km=${km}`)).json();
+  if (store.get('wx_radar_src', 'bom') === 'bom') try {   // fit=1: the server picks the radar and range that keep this town well inside the picture
+    const j = await (await fetch(`${SB_URL}/functions/v1/weather-radar?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&km=${km}&fit=1`)).json();
     if (!j.outside && j.frames && j.frames.length) return { ...j, base: SB_URL };
   } catch {}
   const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(), fr = ((j.radar && j.radar.past) || []).map(f => ({ name: f.path, t: f.time }));
@@ -4491,7 +4492,7 @@ async function go3D(card){
 async function open3D(){
   if (!rBom) return; stopRadar();
   try { if (!window.Rain3D) await loadOnce('script', { src: 'rain3d.js?v=' + APP_VERSION, 'data-lib': 'r3d' }); } catch { toast('3D view couldn’t load'); return; }
-  Rain3D.open({ ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon, name: current.name });
+  let b = null; try { b = await radar3D(current.lat, current.lon); } catch {} Rain3D.open(b || { ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon, name: current.name });
 }
 // 3D rain: jump to a favourite or any searched place; a place outside this radar loads the radar that covers it
 let r3Res = [], r3T, r3Edit = false;
@@ -5203,7 +5204,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.55', APP_BUILT = '30 Nov 2026';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.56', APP_BUILT = '30 Nov 2026';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

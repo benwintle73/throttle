@@ -979,7 +979,7 @@
   // the distance ball is drawn as a page element on top of everything (the 3D sprite only tracks where it is)
   function kmSync(sp, cam, el){
     let d = document.getElementById('r3Km'); if (!d){ d = document.createElement('div'); d.id = 'r3Km'; document.getElementById('r3Page').appendChild(d); }
-    const fp = document.getElementById('r3Find'); if (!sp || !sp.visible || sp.material.opacity < .02 || (fp && fp.style.display !== 'none')){ d.style.opacity = 0; return; }   // hidden while the search panel is open
+    const fp = document.getElementById('r3Find'); if (!sp || !sp.visible || sp.material.opacity < .02 || (fp && fp.style.display !== 'none')){ if (d.style.opacity !== '0') d.style.opacity = 0; return; }   // nothing to do: don't touch the page (avoids forcing a layout every frame)   // hidden while the search panel is open
     const v = sp.position.clone().project(cam), r = el.getBoundingClientRect();
     // keep the bubble on screen: if its spot is above, below or behind the view, pin it to the nearest edge of a safe area
     let px = r.left + (v.x + 1) / 2 * r.width, py = r.top + (1 - v.y) / 2 * r.height;
@@ -1081,7 +1081,7 @@
       tick(0, true); });
     function where(sat, when){ try { const pv = satLib.propagate(sat.rec, when); if (!pv.position) return null; const gd = satLib.eciToGeodetic(pv.position, satLib.gstime(when));
       return V(satLib.degreesLat(gd.latitude), satLib.degreesLong(gd.longitude), gd.height / KU); } catch { return null; } }
-    function tick(dt, force){ if (!pts) return; t0 += dt; if (!force && t0 < .12) return; t0 = 0; const now = new Date();
+    function tick(dt, force){ if (!pts) return; t0 += dt; if (!force && t0 < .25) return; t0 = 0; const now = new Date();
       list.forEach((sat, i) => { const p = where(sat, now); if (p) pos.set([p.x, p.y, p.z], i * 3); else pos.set([0, 0, 0], i * 3); });
       pts.geometry.attributes.position.needsUpdate = true; tagged.forEach(({ i, sp }) => sp.position.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])); }
     return { tick };
