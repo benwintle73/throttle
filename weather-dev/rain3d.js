@@ -277,6 +277,10 @@
     const hAtCell = (gx, gy) => { gx = Math.max(0, Math.min(G - 1, gx)); gy = Math.max(0, Math.min(G - 1, gy)); return toU(elev[gy * G + gx]) * ringFall(gx, gy); };
     const hAt = (x, z) => { const fx = x + half - .5, fz = z + half - .5, ix = Math.floor(fx), iz = Math.floor(fz), ax = fx - ix, az = fz - iz;
       return (hAtCell(ix, iz) * (1 - ax) + hAtCell(ix + 1, iz) * ax) * (1 - az) + (hAtCell(ix, iz + 1) * (1 - ax) + hAtCell(ix + 1, iz + 1) * ax) * az; };
+    const hMesh = (x, z) => {   // height of the ground mesh itself (same triangles), so photo patches sit exactly on it
+      const sp = G / (G - 1), u = (x + half) / sp, v = (z + half) / sp, ix = Math.floor(u), iy = Math.floor(v), fu = u - ix, fv = v - iy;
+      const ha = hAtCell(ix, iy), hb = hAtCell(ix, iy + 1), hc = hAtCell(ix + 1, iy + 1), hd = hAtCell(ix + 1, iy);
+      return fu + fv <= 1 ? ha + fu * (hd - ha) + fv * (hb - ha) : hc + (1 - fu) * (hb - hc) + (1 - fv) * (hd - hc); };
     const gg = new THREE.PlaneGeometry(G, G, G - 1, G - 1), gp = gg.attributes.position;
     for (let i = 0; i < gp.count; i++) gp.setZ(i, hAtCell(i % G, Math.floor(i / G)));
     gg.computeVertexNormals();
@@ -441,8 +445,8 @@
       const a = nh(xi, yi), b = nh(xi + 1, yi), c = nh(xi, yi + 1), d = nh(xi + 1, yi + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
     const seedX = Math.random() * 100, seedY = Math.random() * 100;
     const cover = (x, z) => { let v = 0, amp = .55, f = 1 / 22; for (let o = 0; o < 4; o++){ v += amp * vn(x * f + seedX, z * f + seedY); amp *= .5; f *= 2.1; } return Math.min(1, Math.max(0, (v - .2) / .75)); };
-    const deckPts = [], R = G * 1.45;
-    for (let z = -R; z <= R; z += 1.7) for (let x = -R; x <= R; x += 1.7){ const r = Math.hypot(x, z); if (r > R) continue; if (r > half && (Math.abs(x * 7 + z * 3) % 3.4) < 1.1) continue;   // a little sparser beyond the radar
+    const deckPts = [], R = half * 1.4;
+    for (let z = -R; z <= R; z += 1.7) for (let x = -R; x <= R; x += 1.7){ const r = Math.hypot(x, z); if (r > R) continue; 
       deckPts.push([x + (Math.random() - .5) * 1.4, z + (Math.random() - .5) * 1.4]); }
     const cN = zone.length * 2 + deckPts.length, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN), cDk = new Float32Array(cN), cCov = new Float32Array(cN);
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
@@ -454,13 +458,13 @@
       uniforms: { vis: visU, lit: litU, deck: deckU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
       vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd;
-          float th = deck * 1.12 - .06;   // the cloudier it is, the more of the pattern fills in
-          float D = deck * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(${(G * 1.1).toFixed(1)}, ${(G * 1.45).toFixed(1)}, length(position.xz)));
-          float C = dk > .5 ? D * .42 : I; vC = C;   // deck puffs follow the cloud cover; rain puffs follow the radar (full overcast stays a touch see-through)
+          float th = deck * .55;   // the cloudier it is, the more of the pattern fills in, but always broken up with gaps
+          float D = deck * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(${(half * .85).toFixed(1)}, ${(half * 1.35).toFixed(1)}, length(position.xz)));
+          float C = dk > .5 ? D * .3 : I; vC = C;   // deck puffs follow the cloud cover; rain puffs follow the radar (full overcast stays a touch see-through)
           vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
           vec3 dd = position - flP; vF = flA * exp(-dot(dd.xz, dd.xz) / 40.0);
-          gl_PointSize = C < .03 ? 0.0 : min(900.0, (dk > .5 ? 3.6 + rnd * 1.6 + (1.0 - cov) * 2.6 : 2.2 + C * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
+          gl_PointSize = C < .03 ? 0.0 : min(900.0, (dk > .5 ? 3.0 + rnd * 1.4 + (1.0 - cov) * 1.8 : 2.2 + C * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
       fragmentShader: `uniform float vis; uniform float lit; uniform float deck; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
           float a = texture2D(puff, uv).a * smoothstep(.03, .18, vC); if (a < .01) discard;
@@ -578,7 +582,7 @@
       if (!st) return;
       const x0 = toX(b2[0][1]), x1 = toX(b2[1][1]), z0 = toZ(b2[1][0]), z1 = toZ(b2[0][0]);
       const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 32, 32), pp = pg.attributes.position;
-      for (let i = 0; i < pp.count; i++){ const lx = pp.getX(i) + (x0 + x1) / 2, lz = -pp.getY(i) + (z0 + z1) / 2; pp.setZ(i, hAt(lx, lz) + .0015); }
+      for (let i = 0; i < pp.count; i++){ const lx = pp.getX(i) + (x0 + x1) / 2, lz = -pp.getY(i) + (z0 + z1) / 2; pp.setZ(i, hMesh(lx, lz) + .0015); }
       pg.computeVertexNormals();
       const ptex = new THREE.CanvasTexture(photo); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 8;
       const patch = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: ptex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -748,6 +752,7 @@
       tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);
+      cGeo.setDrawRange(0, deckU.value < .02 ? zone.length * 2 : cN);   // no cloud deck reported: skip its points entirely
       if (mode === 'orbit' && (closeT -= dt) < 0){ closeT = .6;   // zoomed in close: load sharp photos around the spot you're looking at
         const tx = orb.follow ? fc.x : orb.x, tz = orb.follow ? fc.z : orb.z, near = Math.hypot(cam.position.x - tx, cam.position.y - hAt(tx, tz), cam.position.z - tz) * cellKm;
         if (near < 9) loadCloseUp({ lat: n - (tz + half) / G * (n - s), lon: w + (tx + half) / G * (e - w), grid: true }); }   // cloud cover eases in when the place's weather arrives
