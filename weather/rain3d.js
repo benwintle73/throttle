@@ -257,8 +257,13 @@
     // cap the pixels drawn: a big desktop window at full Retina sharpness is 4-8x a phone's work
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2.6e6 / Math.max(1, W * H)))); renderer.setSize(W, H); host.appendChild(renderer.domElement);
     const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#46597A', 60, 170);
-    const skyC = document.createElement('canvas'); skyC.width = 4; skyC.height = 256; const skyT = new THREE.CanvasTexture(skyC); skyT.colorSpace = THREE.SRGBColorSpace; scene.background = skyT;
-    const paintSky = (top, mid, hor) => { const x = skyC.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, top); gr.addColorStop(.55, mid); gr.addColorStop(1, hor); x.fillStyle = gr; x.fillRect(0, 0, 4, 256); skyT.needsUpdate = true; };
+    // sky: a dome around the camera, shaded by how high you look; its horizon is exactly the fog colour so land melts into sky with no seam (wide desktop windows see the horizon)
+    const skyU = { top: { value: new THREE.Color('#0A1428') }, mid: { value: new THREE.Color('#23314E') }, hor: { value: new THREE.Color('#46597A') } };
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), new THREE.ShaderMaterial({ uniforms: skyU, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 top, mid, hor; varying vec3 vD; void main(){ float h = normalize(vD).y; vec3 c = mix(hor, mid, smoothstep(0.0, 0.25, h)); c = mix(c, top, smoothstep(0.25, 0.95, h)); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}' }));
+    skyDome.renderOrder = -100; skyDome.frustumCulled = false; scene.add(skyDome); scene.background = new THREE.Color('#46597A');
+    const paintSky = (top, mid, hor) => { skyU.top.value.set(top); skyU.mid.value.set(mid); skyU.hor.value.set(hor); };
     paintSky('#0A1428', '#23314E', '#46597A');
     const cam = new THREE.PerspectiveCamera(60, W / H, .03, 400);
     const half = G / 2, km = 2 * bom.km / G;     // scene units are grid cells; km per cell (BoM's size is the radius, so the picture is twice that across)
@@ -746,6 +751,7 @@
       mat.uniforms.t.value = now / 1000; dot.position.y = TOP + 2.2 + Math.sin(now / 400) * .2;
       // while the globe flight covers this view, draw it only now and then (enough to have everything loaded onto the graphics chip) so the flight gets the phone's full attention
       const hidden = pageEl.classList.contains('flying'); hidN = hidden ? hidN + 1 : 0;
+      skyDome.position.copy(cam.position);
       if (!hidden || hidN % 20 === 1) renderer.render(scene, cam);
     };
     raf = requestAnimationFrame(loop);
@@ -862,7 +868,7 @@
       const sd = sd0, e = Math.sin(sd.el), day = Math.max(0, Math.min(1, (e + .1) / .35)), tw = Math.exp(-(((sd.el * 180 / Math.PI) / 7) ** 2));
       const col = i => mixC(mixC(SK.night[i], SK.day[i], day), SK.dawn[i], tw * .75);
       const top = col(0), mid = col(1), hor = col(2); paintSky('#' + top.getHexString(), '#' + mid.getHexString(), '#' + hor.getHexString());
-      const fogc = mixC(hor, mid, .35); scene.fog.color.copy(fogc); cloudMat.uniforms.fogC.value.copy(fogc); mat.uniforms.fogC.value.copy(fogc);
+      const fogc = mixC(hor, mid, .35); scene.fog.color.copy(fogc); skyU.hor.value.copy(fogc); scene.background.copy(fogc); cloudMat.uniforms.fogC.value.copy(fogc); mat.uniforms.fogC.value.copy(fogc);
       (sd.v.y > -.05 ? sunL.position.copy(sd.v.clone().multiplyScalar(100).setY(Math.max(8, sd.v.y * 100))) : sunL.position.copy(moonV.clone().multiplyScalar(100).setY(Math.max(30, moonV.y * 100))));   // light from the moon's side at night sunL.intensity = .55 + 1.25 * day; sunL.color.copy(day > .05 ? mixC(C('#ffffff'), C('#FFB27A'), tw) : C('#B8C8F0'));
       ambL.intensity = 1.05 + .55 * day; ambL.color.copy(mixC(C('#9FB2E6'), C('#ffffff'), day)); litU.value = .5 + .5 * Math.max(day, tw * .6);   // at night the land stays softly lit, as if by moonlight
       stars.material.opacity = Math.max(0, .85 - day * 1.6) * .6; realSky.setOpacity(Math.max(0, 1 - day * 1.8)); far.material.color.copy(mixC(C('#0A1220'), C('#2A3850'), day));
