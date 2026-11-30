@@ -564,12 +564,13 @@
       let nm = null, bd = 1.2; labels.forEach(l => { const d = Math.hypot(l.x - x, l.z - z); if (d < bd){ bd = d; nm = l.name; } });
       loadCloseUp({ lat: latOf(z), lon: lonOf(x), name: nm || 'This area', grid: true });
     }
+    let closeT = 0;
     async function loadCloseUp(spot){
       const at = spot || { lat: fc.lat, lon: fc.lon }, nm = (spot && spot.name) || fc.name || townName;
       const key = spot && spot.grid ? (Math.round(at.lat / .04) + ',' + Math.round(at.lon / .05)) : at.lat.toFixed(3) + ',' + at.lon.toFixed(3);
       if (closeUp.done.has(key) || closeUp.busy > 1) return; closeUp.done.add(key); closeUp.started = true; closeUp.busy = (closeUp.busy || 0) + 1;
-      const note = document.getElementById('r3Note'); note.textContent = `Loading ${nm} close-up…`; note.style.display = '';
-      const R = 2600, dLat = R / 111320, dLon = R / (111320 * Math.cos(at.lat * Math.PI / 180));
+      const note = document.getElementById('r3Note'); note.textContent = spot && spot.grid ? 'Loading close-up photos…' : `Loading ${nm} close-up…`; note.style.display = '';
+      const R = spot && spot.grid ? 4000 : 2600, dLat = R / 111320, dLon = R / (111320 * Math.cos(at.lat * Math.PI / 180));
       const b2 = [[at.lat - dLat, at.lon - dLon], [at.lat + dLat, at.lon + dLon]];
       const toX = lon => (lon - w) / (e - w) * G - half, toZ = lat => (n - lat) / (n - s) * G - half;
       try {
@@ -582,7 +583,7 @@
       const ptex = new THREE.CanvasTexture(photo); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 8;
       const patch = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: ptex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       patch.rotation.x = -Math.PI / 2; patch.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); patch.renderOrder = 1; scene.add(patch);
-      note.textContent = `${nm}: close-up photos loaded`;
+      note.textContent = spot && spot.grid ? 'Close-up photos loaded' : `${nm}: close-up photos loaded`;
       } catch (err) { note.textContent = `${nm} close-up didn’t load. Zoom out and back in to try again.`; closeUp.done.delete(key); }
       finally { closeUp.busy--; }
       setTimeout(() => { note.style.display = 'none'; }, 3500);
@@ -746,7 +747,10 @@
         const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
       tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
-      deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);   // cloud cover eases in when the place's weather arrives
+      deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);
+      if (mode === 'orbit' && (closeT -= dt) < 0){ closeT = .6;   // zoomed in close: load sharp photos around the spot you're looking at
+        const tx = orb.follow ? fc.x : orb.x, tz = orb.follow ? fc.z : orb.z, near = Math.hypot(cam.position.x - tx, cam.position.y - hAt(tx, tz), cam.position.z - tz) * cellKm;
+        if (near < 9) loadCloseUp({ lat: n - (tz + half) / G * (n - s), lon: w + (tx + half) / G * (e - w), grid: true }); }   // cloud cover eases in when the place's weather arrives
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
