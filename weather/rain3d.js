@@ -845,7 +845,7 @@
     const cmp = document.getElementById('r3Cmp'), dial = cmp && cmp.querySelector('.r3-dial'), cmpTxt = cmp && cmp.querySelector('b'); let lastHd = 999;
     function tickCompass(){ if (!cmp) return; const f = look.clone().sub(cam.position), hd = (Math.atan2(f.x, -f.z) * 180 / Math.PI + 360) % 360;   // which way the camera faces (0 = north)
       if (Math.abs(hd - lastHd) < .5) return; lastHd = hd; dial.style.transform = `rotate(${-hd}deg)`; dial.style.setProperty('--hd', hd + 'deg'); cmpTxt.textContent = ['N','NE','E','SE','S','SW','W','NW'][Math.round(hd / 45) % 8]; }
-    function placeOrbs(){ tickCompass(); realSky.position.copy(cam.position);
+    function placeOrbs(){ tickCompass(); realSky.position.copy(cam.position); realSky.cycle(performance.now() / 1000);
       // shown in their true compass direction, with height in the sky squeezed down so they sit in view as you circle
       const low = v => { const el = Math.asin(Math.max(-1, Math.min(1, v.y))), e2 = el > 0 && !live.on ? el * .42 : el, h = Math.hypot(v.x, v.z) || 1; return new THREE.Vector3(v.x / h * Math.cos(e2), Math.sin(e2), v.z / h * Math.cos(e2)); };
       sunS.position.copy(cam.position).addScaledVector(low(sunV), 340); moonS.position.copy(cam.position).addScaledVector(low(moonV), 330);
@@ -1032,7 +1032,12 @@
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(ln, 3));
     grp.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x9FB6E8, transparent: true, opacity: .35, depthWrite: false, fog: false })));
     grp.traverse(o => { if (o.material){ o.material.userData.base = o.material.opacity; o.renderOrder = -2; o.frustumCulled = false; } });
-    grp.setOpacity = k => grp.traverse(o => { if (o.material) o.material.opacity = (o.material.userData.base ?? 1) * k; });
+    let lvl = 1, cyc = 1;
+    grp.setOpacity = k => { lvl = k; apply(); };
+    // the stars stay put; the stick-figure lines and names drift in and out every so often
+    grp.cycle = t => { const u = (t % 24) / 24; cyc = u < .42 ? 1 : u < .5 ? 1 - (u - .42) / .08 : u < .92 ? 0 : (u - .92) / .08; apply(); };
+    function apply(){ grp.traverse(o => { if (o.material) o.material.opacity = (o.material.userData.base ?? 1) * lvl * (o.material.userData.cyc ? cyc : 1); }); }
+    grp.children.forEach(o => { if (o.isLineSegments || o.isSprite) o.material.userData.cyc = true; });
     return grp;
   }
   const gmstDeg = ms => { const d = ms / 86400000 + 2440587.5 - 2451545; return ((280.46061837 + 360.98564736629 * d) % 360 + 360) % 360; };
