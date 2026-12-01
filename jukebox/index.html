@@ -181,6 +181,9 @@ body.guest button.row .dur{display:none}
 .now-fav:active{transform:scale(.92)}
 .now-fav.on{background:rgba(255,64,119,.2);border-color:rgba(255,64,119,.6);color:#ff7aa2}
 .addone{border:0;color:#fff;cursor:pointer}
+.badge.unq{cursor:pointer;padding:9px 13px;font-size:12px}
+.badge.confirm,#tab-mine .row .addone.confirm{background:#e5484d!important;color:#fff!important}
+#tab-mine .row.added .addone.playing{background:var(--purple);color:#fff;font-size:18px}
 .unsave{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);font-weight:800;font-size:18px;color:#fff;margin-right:12px;transition:transform .15s}
 .unsave:active{transform:scale(.88)}
 #tab-mine .addone{width:42px;height:42px;font-size:24px}
@@ -335,7 +338,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '4.5';
+const APP_VERSION = '4.6';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -720,12 +723,14 @@ function renderMine() {
   const nextUris = new Set((guestInfo?.next || []).map(s => s.uri));
   saved.forEach(x => trackMap.set(x.uri, toTrack(x)));
   const waitingUris = new Set(mine.filter(r => r.status !== 'played').map(r => r.uri));
+  const heldUris = new Set(mine.filter(r => r.status === 'held').map(r => r.uri));
   const savedRows = saved.map(x => {
     const inQ = waitingUris.has(x.uri) || upNext.has(x.uri) || x.uri === nowUri;
-    return `<div class="row${inQ ? ' added' : ''}" data-uri="${esc(x.uri)}"><img src="${esc(x.art)}" alt="" loading="lazy">
+    const st = x.uri === nowUri ? 'playing' : heldUris.has(x.uri) ? 'held' : inQ ? 'lined' : '';
+    return `<div class="row${inQ ? ' added' : ''}" data-uri="${esc(x.uri)}" data-st="${st}"><img src="${esc(x.art)}" alt="" loading="lazy">
       <span class="rt"><b>${esc(x.name)}</b><small>${x.explicit ? '<em class="e">E</em>' : ''}${esc(x.artist)}</small></span>
       <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove from favourites" title="Remove from favourites">✕</button>
-      <button class="add addone" data-uri="${esc(x.uri)}" aria-label="Add this song">${inQ ? '✓' : '+'}</button></div>`;
+      <button class="add addone${st === 'playing' ? ' playing' : ''}" data-uri="${esc(x.uri)}" aria-label="Add this song">${st === 'playing' ? '▶' : inQ ? '✓' : '+'}</button></div>`;
   }).join('');
   const listBlock = `<div class="mine-head"><span>♥ Favourites · saved for next time</span><span>${saved.length}/10</span></div>` + (saved.length
     ? savedRows + `<button class="btn party" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Queue my favourites</button>
@@ -735,9 +740,9 @@ function renderMine() {
     const playing = r.uri === nowUri;
     const played = !playing && r.status === 'played';
     const [cls, label] = playing ? ['playing', '▶ Playing now'] : played ? ['played', '✓ Played']
-      : ['queued', 'In the queue'];
+      : r.status === 'held' ? ['queued unq', 'In the queue ✕'] : ['queued', 'Up next'];
     return `<div class="row${played ? ' done-song' : ''}${playing ? ' now' : ''}"><img src="${esc(r.art)}" alt="" loading="lazy">
-      <span class="rt"><b>${esc(r.name)}</b><small>${esc(r.artist)}</small></span><span class="badge ${cls}">${label}</span></div>`;
+      <span class="rt"><b>${esc(r.name)}</b><small>${esc(r.artist)}</small></span><span class="badge ${cls}" data-uri="${esc(r.uri)}">${label}</span></div>`;
   }).join('');
   const playedN = mine.filter(r => r.status === 'played' && r.uri !== nowUri).length;
   const todayBlock = `<div class="mine-head" style="margin-top:18px"><span>🎵 Today's picks · ${mine.length} added · ${playedN} played</span><span>${songsLeftN != null ? songsLeftN + ' left' : ''}</span></div>`
@@ -764,10 +769,17 @@ $('#tab-mine').addEventListener('click', async e => {
     }
     return toggleSave(un.dataset.uri);
   }
+  const unq = e.target.closest('.unq');
+  if (unq) return unqueue(unq, unq.dataset.uri);
   const one = e.target.closest('.addone');
   if (one) {
     const row = one.closest('.row');
-    if (row.classList.contains('added')) return toast('Already in the queue');
+    if (row.classList.contains('added')) {
+      const st = row.dataset.st;
+      if (st === 'playing') return toast('Playing right now 🎶');
+      if (st === 'held') return unqueue(one, one.dataset.uri);
+      return toast("It's lined up on the jukebox, so it can't be taken out now");
+    }
     if (row.classList.contains('busy')) return;
     row.classList.add('busy'); one.innerHTML = '<i class="spin"></i>';
     const res = await addTrack(trackMap.get(one.dataset.uri));
@@ -788,6 +800,23 @@ $('#tab-mine').addEventListener('click', async e => {
   } catch (err) { if (err.status !== 401 && err.status !== 403 && err.status !== 428) toast(err.message); }
   all.disabled = false; renderMine();
 });
+// two taps: first asks, second takes the song back out of the queue (and gives it back to your 10)
+async function unqueue(btn, uri) {
+  if (!btn.classList.contains('confirm')) {
+    const was = btn.innerHTML; btn.classList.add('confirm'); btn.dataset.was = was;
+    btn.innerHTML = btn.classList.contains('badge') ? 'Tap to remove' : '−';
+    setTimeout(() => { if (btn.isConnected && btn.classList.contains('confirm')) { btn.classList.remove('confirm'); btn.innerHTML = btn.dataset.was; } }, 3000);
+    toast('Tap again to take it out of the queue');
+    return;
+  }
+  try {
+    const res = await fn('unqueue', { code: PARTY_CODE, uri });
+    if (res.songs_left != null) songsLeftN = res.songs_left;
+    upNext.delete(uri);
+    toast('Taken out of the queue ✓'); navigator.vibrate?.(20);
+    await pollInfo(); renderMine();
+  } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); renderMine(); }
+}
 function renderGuestQueue() {
   const next = guestInfo?.next || [], coming = guestInfo?.upcoming || [];
   upNext = new Set([...next.map(s => s.uri), ...coming.filter(c => !c.gap).map(c => c.uri)]);
