@@ -22,9 +22,9 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 /* no pinch-zoom, double-tap zoom or sideways drifting: the app stays put */
-html,body{touch-action:pan-y;overflow-x:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+html,body{touch-action:pan-y;overflow-x:clip;overscroll-behavior-x:none;-webkit-text-size-adjust:100%}
 body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;-webkit-tap-highlight-color:transparent}
-body::before{content:"";position:fixed;inset:-60px;background:var(--art,none) center/cover;filter:blur(60px) saturate(1.6) brightness(.45);opacity:.9;z-index:-2;transition:background-image .6s}
+body::before{content:"";position:fixed;transform:translateZ(0);will-change:transform;inset:-60px;background:var(--art,none) center/cover;filter:blur(60px) saturate(1.6) brightness(.45);opacity:.9;z-index:-2;transition:background-image .6s}
 body::after{content:"";position:fixed;inset:0;background:radial-gradient(circle at 20% 0%,rgba(255,61,139,.25),transparent 50%),radial-gradient(circle at 100% 100%,rgba(45,226,230,.18),transparent 50%);z-index:-1}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input{font:inherit;color:inherit}
@@ -232,7 +232,11 @@ body.party .arch{width:min(100%,30vh,340px)}
 #ended{font-size:18px;color:var(--dim);line-height:1.5}
 
 @media (max-width:860px){
-  body{overflow:auto}
+  /* smooth native scrolling on phones: the page itself scrolls (with iPhone's bounce), no heavy blur effects while scrolling */
+  html,body{height:auto}
+  body{overflow:visible;overflow-x:clip}
+  .panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(14,8,26,.88)}
+  .search{position:static;margin:0 0 10px;padding:0;background:none;backdrop-filter:none}
   main{grid-template-columns:minmax(0,1fr);height:auto;gap:16px;padding:0 6px 12px}
   /* tighter edges on phones so the lists get the room */
   .panel{border-radius:20px}
@@ -358,7 +362,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.5';
+const APP_VERSION = '6.6';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
