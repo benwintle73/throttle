@@ -4827,6 +4827,7 @@ $('r3List').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b || r3Edit) return; r3Go(r3Pick(b.dataset.k));
 };
 // move SkyView to a place: stay on this map only if the place sits near its middle (or no better-placed radar exists); otherwise fly to the radar that centres it
+window.r3RadarFor = (lat, lon) => radar3D(lat, lon);   // SkyView asks for a better-placed radar when you fly to a town near the edge
 async function r3Move(p){
   if (Rain3D.goTo(p)) return 'here';
   const b = radar3D(p.lat, p.lon);
@@ -5816,7 +5817,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.76', APP_BUILT = '2026-12-01T22:56:07Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.80', APP_BUILT = '2026-12-01T23:44:14Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
