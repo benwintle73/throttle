@@ -138,6 +138,19 @@ button.row:hover{background:var(--card)}
 .big{font-size:18px;padding:16px 34px}
 
 #timeLeft{max-width:none!important}
+.status-strip{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 12px 0;padding:9px 12px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:13px;font-weight:700;text-align:center}
+.status-strip.full{background:rgba(255,176,46,.16);border-color:rgba(255,176,46,.5);color:#ffd28a}
+.status-strip.ok{background:rgba(30,215,96,.12);border-color:rgba(30,215,96,.4)}
+.slots{display:inline-flex;gap:4px}.slots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.25)}.slots i.on{background:var(--orange)}
+.btn.party{background:linear-gradient(90deg,var(--pink),var(--orange));color:#fff}
+.sugg-wrap{text-align:center;padding:26px 10px 10px}
+.sugg-wrap h4{font-size:18px;margin-bottom:6px}.sugg-wrap p{color:var(--dim);font-size:14px;margin-bottom:16px}
+.suggs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.sugg{padding:9px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px}
+.sugg:active{background:var(--pink)}
+.unsave.confirm{width:auto;padding:0 12px;border-radius:99px;background:#e5484d;color:#fff;font-size:13px}
+.rt .yours{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;color:var(--teal);vertical-align:1px}
+@media (prefers-reduced-motion:reduce){.arch,body.playing .arch{animation:none!important}body.playing .eq i{animation:none!important;height:10px}.row.added .add,.row.shake,#refreshBtn svg{animation:none!important}}
 .ver{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--dim);-webkit-text-fill-color:var(--dim);letter-spacing:0;vertical-align:middle}
 #updateBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:99px;background:#fff;color:#0b0614;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.5);white-space:nowrap}
 #updateBar button{padding:8px 16px;border-radius:99px;background:var(--pink);color:#fff;font-weight:800}
@@ -200,7 +213,11 @@ body.party .arch{width:min(100%,32vh,360px)}
   body.guest header .logo{font-size:17px}
   body.guest .ver{font-size:9px}
   body.guest #timeLeft{padding:7px 10px;font-size:12px}
-  body.guest .arch{width:min(55vw,210px)}
+  body.guest .arch{width:min(42vw,170px);padding:9px}
+  body.guest .stage{gap:10px}
+  body.guest #title{font-size:18px}
+  body.guest .controls,body.guest .vol{display:none}
+  .arch{width:min(60vw,240px)}
 }
 </style>
 </head>
@@ -263,6 +280,7 @@ body.party .arch{width:min(100%,32vh,360px)}
   </section>
 
   <section class="panel">
+    <div class="status-strip guest-only hidden" id="statusStrip"></div>
     <nav class="tabs">
       <button data-tab="search" class="on">Search</button>
       <button data-tab="lists">Playlists</button>
@@ -272,7 +290,7 @@ body.party .arch{width:min(100%,32vh,360px)}
     <div class="tab" id="tab-search">
       <div class="search"><input id="q" type="search" placeholder="Search songs or artists…" autocomplete="off" enterkeyhint="search"><button class="clear hidden" id="qClear" aria-label="Clear search">✕</button></div>
       <div class="save-card hidden" id="saveCard"><span style="font-size:26px">📲</span><span><b>Save JUKEBOX247 to your home screen</b><small>One tap to get back in next party</small></span><button class="x" id="saveX" aria-label="Dismiss">×</button></div>
-      <div id="results"><div class="hint">Type a song or artist, then tap it to add it to the queue.</div></div>
+      <div id="results"><div class="sugg-wrap"><h4>Search for a song or artist</h4><p>Try a favourite, a singalong or a party classic.</p><div class="suggs"><button class="sugg">Party classics</button><button class="sugg">Singalongs</button><button class="sugg">80s hits</button><button class="sugg">Aussie anthems</button><button class="sugg">Dance hits</button><button class="sugg">Throwbacks</button></div></div></div>
     </div>
     <div class="tab hidden" id="tab-lists"></div>
     <div class="tab hidden" id="tab-queue"></div>
@@ -295,7 +313,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '2.9';
+const APP_VERSION = '3.0';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -346,6 +364,7 @@ async function fn(action, body = {}) {
   if (!j.ok) { const e = new Error(j.error || 'Something went wrong'); e.status = r?.status; throw e; }
   if (GUEST && 'left' in j) accessEnds = j.left == null ? 0 : Date.now() + j.left;
   if (GUEST && j.songs_left != null) songsLeftN = j.songs_left;
+  if (GUEST && j.waiting != null) { waitingN = j.waiting; maxWaitN = j.max_waiting || 2; renderStatus(); }
   return j;
 }
 let qrLib = null;
@@ -525,6 +544,12 @@ $('#vol').addEventListener('change', e => { volDragging = false;
 
 /* ---------- adding songs ---------- */
 const trackMap = new Map();
+const EMPTY_SEARCH = `<div class="sugg-wrap"><h4>Search for a song or artist</h4><p>Try a favourite, a singalong or a party classic.</p><div class="suggs"><button class="sugg">Party classics</button><button class="sugg">Singalongs</button><button class="sugg">80s hits</button><button class="sugg">Aussie anthems</button><button class="sugg">Dance hits</button><button class="sugg">Throwbacks</button></div></div>`;
+$('#results').addEventListener('click', e => {
+  const sg = e.target.closest('.sugg'); if (!sg) return;
+  e.stopPropagation();
+  $('#q').value = sg.textContent; $('#qClear').classList.remove('hidden'); search(sg.textContent, 0);
+});
 async function addTrack(t, who) {
   if (!t) return false;
   if (clean && t.explicit) { toast('Clean mode is on, explicit songs are off'); return false; }
@@ -547,7 +572,19 @@ async function addTrack(t, who) {
 }
 
 /* ---------- guest side ---------- */
-let guestInfo = null, accessEnds = 0, timeUp = false, songsLeftN = null;
+let guestInfo = null, accessEnds = 0, timeUp = false, songsLeftN = null, waitingN = null, maxWaitN = 2;
+const fmtLeft = ms => { const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m` : `${sec}s`; };
+function renderStatus() {
+  const el = $('#statusStrip'); if (!GUEST || !el) return;
+  if (waitingN == null) { el.classList.add('hidden'); return; }
+  const dots = '<span class="slots">' + Array.from({ length: maxWaitN }, (_, i) => `<i class="${i < waitingN ? 'on' : ''}"></i>`).join('') + '</span>';
+  el.classList.remove('hidden', 'full', 'ok');
+  if (!accessEnds && songsLeftN === 10 && !waitingN) { el.innerHTML = '⏱ Your 2 hours start with your first song'; return; }
+  if (songsLeftN === 0) { el.innerHTML = "🎉 You've used all 10 songs today"; return; }
+  if (waitingN >= maxWaitN) { el.classList.add('full'); el.innerHTML = `${dots} ${maxWaitN} of ${maxWaitN} waiting · Add another when one plays`; return; }
+  el.classList.add('ok'); el.innerHTML = `${dots} ${waitingN} of ${maxWaitN} waiting · You can add a song`;
+}
 function showTimeUp(resetsIn) {
   timeUp = true;
   const when = 'midnight';
@@ -560,14 +597,12 @@ function showTimeUp(resetsIn) {
 setInterval(() => {
   const el = $('#timeLeft'); if (!GUEST || !el) return;
   if (!accessEnds) {
-    if (songsLeftN != null) { el.textContent = '🎵 ' + songsLeftN + ' songs · ⏱ 2 hrs'; el.classList.remove('hidden'); }
+    if (songsLeftN != null) { el.textContent = '⏱ 2h · 🎵 ' + songsLeftN + ' songs'; el.classList.remove('hidden'); }
     return;
   }
   const ms = accessEnds - Date.now();
-  if (ms <= 0) { if (!timeUp) pollInfo(); el.textContent = '⏱ 0:00'; return; }
-  const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
-  const clock = (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
-  el.textContent = '⏱ ' + clock + (songsLeftN != null ? ' · 🎵 ' + songsLeftN + ' left' : ' left');
+  if (ms <= 0) { if (!timeUp) pollInfo(); el.textContent = '⏱ 0m left'; return; }
+  el.textContent = '⏱ ' + fmtLeft(ms) + ' left' + (songsLeftN != null ? ' · 🎵 ' + songsLeftN + ' songs left' : '');
   el.classList.remove('hidden');
 }, 1000);
 async function guestAdd(t) {
@@ -576,8 +611,9 @@ async function guestAdd(t) {
     const res = await fn('add', { code: PARTY_CODE, ...slim(t), loc });
     upNext.add(t.uri);
     setTimeout(pollInfo, 1500); setTimeout(pollInfo, 6000);
-    if (res.started_now) { toast('✓ Added! Your 2 hours start now ⏱'); return 'added'; }
-    toast('✓ Added: ' + t.name + (songsLeftN != null ? ` · ${songsLeftN} song${songsLeftN === 1 ? '' : 's'} left` : ''));
+    const slots = res.waiting != null ? ` · ${res.waiting} of ${res.max_waiting || 2} waiting` : '';
+    if (res.started_now) { toast(`Added to the queue ✓${slots} · your 2 hours start now`); return 'added'; }
+    toast(`Added to the queue ✓${slots}`);
     return 'added';
   } catch (e) { if (e.status !== 401 && e.status !== 403 && e.status !== 428) toast(e.message); return false; }
 }
@@ -659,30 +695,36 @@ function renderMine() {
     const inQ = waitingUris.has(x.uri) || upNext.has(x.uri) || x.uri === nowUri;
     return `<div class="row${inQ ? ' added' : ''}" data-uri="${esc(x.uri)}"><img src="${esc(x.art)}" alt="" loading="lazy">
       <span class="rt"><b>${esc(x.name)}</b><small>${x.explicit ? '<em class="e">E</em>' : ''}${esc(x.artist)}</small></span>
-      <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove from My list">✕</button>
+      <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove from favourites" title="Remove from favourites">✕</button>
       <button class="add addone" data-uri="${esc(x.uri)}" aria-label="Add this song">${inQ ? '✓' : '+'}</button></div>`;
   }).join('');
-  const listBlock = `<div class="mine-head"><span>♥ My list · ${saved.length}/10</span></div>` + (saved.length
-    ? savedRows + `<button class="btn" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Add my whole list</button>
-       <p class="mini">Tap + to add one song, or add the lot. They go in 2 at a time, and the next one is added as each of yours plays.</p>`
-    : '<div class="hint" style="padding:14px 10px">Tap ♡ on any song in Search to save it here for later. Build a list of up to 10 and add them all at once.</div>');
+  const listBlock = `<div class="mine-head"><span>♥ Favourites · saved for next time</span><span>${saved.length}/10</span></div>` + (saved.length
+    ? savedRows + `<button class="btn party" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Queue my favourites</button>
+       <p class="mini">Up to two songs are added now. More go in as yours play. Or tap + on just the ones you want.</p>`
+    : '<div class="hint" style="padding:14px 10px">Tap ♡ on any song in Search to save it as a favourite. Keep up to 10 for next time.</div>');
   const rows = mine.map(r => {
     const playing = r.uri === nowUri;
     const played = !playing && r.status === 'played';
     const [cls, label] = playing ? ['playing', '▶ Playing now'] : played ? ['played', '✓ Played']
-      : r.status === 'held' ? ['', 'Waiting your turn'] : r.status === 'pending' ? ['', 'Sending…']
-      : nextUris.has(r.uri) ? ['queued', 'In the queue'] : ['queued', 'Coming up'];
+      : ['queued', 'In the queue'];
     return `<div class="row${played ? ' done-song' : ''}${playing ? ' now' : ''}"><img src="${esc(r.art)}" alt="" loading="lazy">
       <span class="rt"><b>${esc(r.name)}</b><small>${esc(r.artist)}</small></span><span class="badge ${cls}">${label}</span></div>`;
   }).join('');
   const playedN = mine.filter(r => r.status === 'played' && r.uri !== nowUri).length;
-  const todayBlock = `<div class="mine-head" style="margin-top:18px"><span>Added today · ${mine.length} added · ${playedN} played</span><span>${songsLeftN != null ? songsLeftN + ' left' : ''}</span></div>`
+  const todayBlock = `<div class="mine-head" style="margin-top:18px"><span>🎵 Today's picks · ${mine.length} added · ${playedN} played</span><span>${songsLeftN != null ? songsLeftN + ' left' : ''}</span></div>`
     + (rows || '<div class="hint" style="padding:14px 10px">Songs you add show up here and get ticked off once they play.</div>');
   $('#tab-mine').innerHTML = listBlock + todayBlock;
 }
 $('#tab-mine').addEventListener('click', async e => {
   const un = e.target.closest('.unsave');
-  if (un) return toggleSave(un.dataset.uri);
+  if (un) {
+    if (!un.classList.contains('confirm')) {
+      un.classList.add('confirm'); un.textContent = 'Remove';
+      setTimeout(() => { if (un.isConnected) { un.classList.remove('confirm'); un.textContent = '✕'; } }, 3000);
+      return;
+    }
+    return toggleSave(un.dataset.uri);
+  }
   const one = e.target.closest('.addone');
   if (one) {
     const row = one.closest('.row');
@@ -701,7 +743,7 @@ $('#tab-mine').addEventListener('click', async e => {
   try {
     const loc = await guestLoc(); if (loc === false) throw Object.assign(new Error(''), { status: 428 });
     const res = await fn('addall', { code: PARTY_CODE, loc });
-    toast(`✓ ${res.added} song${res.added === 1 ? '' : 's'} added${res.skipped ? ` (${res.skipped} didn't fit in today's 10)` : ''}${res.started_now ? ' · your 2 hours start now ⏱' : ''}`);
+    toast(`Queued ${res.added} favourite${res.added === 1 ? '' : 's'} ✓ · ${res.waiting ?? ''} of ${res.max_waiting || 2} waiting${res.skipped ? ` (${res.skipped} didn't fit in today's 10)` : ''}${res.started_now ? ' · your 2 hours start now' : ''}`);
     navigator.vibrate?.(30);
     await pollInfo();
   } catch (err) { if (err.status !== 401 && err.status !== 403 && err.status !== 428) toast(err.message); }
@@ -711,8 +753,9 @@ function renderGuestQueue() {
   const next = guestInfo?.next || [];
   upNext = new Set(next.map(s => s.uri));
   const now = guestInfo?.now;
-  $('#tab-queue').innerHTML = (now ? '<div class="label">Now playing</div>' + trackRow(toTrack(now), { static: true, now: true }) : '') +
-    (next.length ? '<div class="label">Up next</div>' + next.map(s => trackRow(toTrack(s), { static: true })).join('') : '') ||
+  const mineUris = new Set((guestInfo?.mine || []).map(r => r.uri));
+  $('#tab-queue').innerHTML = (now ? '<div class="label">Now playing</div>' + trackRow(toTrack(now), { static: true, now: true, yours: mineUris.has(now.uri) }) : '') +
+    (next.length ? '<div class="label">Up next</div>' + next.map(s => trackRow(toTrack(s), { static: true, yours: mineUris.has(s.uri) })).join('') : '') ||
     '<div class="hint">Nothing queued yet. Search for a song to add it.</div>';
 }
 function trackRow(t, opts = {}) {
@@ -723,7 +766,7 @@ function trackRow(t, opts = {}) {
   const queued = !opts.static && (upNext.has(t.uri) || state?.item?.uri === t.uri);
   return `<${tag} class="row${blocked ? ' blocked' : ''}${opts.now ? ' now' : ''}${queued ? ' added' : ''}" data-uri="${esc(t.uri)}">
     <img src="${esc(imgOf(t))}" alt="" loading="lazy">
-    <span class="rt"><b>${esc(t.name)}</b><small>${t.explicit ? '<em class="e">E</em>' : ''}${esc(artists(t))}</small></span>
+    <span class="rt"><b>${esc(t.name)}${opts.yours ? '<span class="yours">YOUR PICK</span>' : ''}</b><small>${t.explicit ? '<em class="e">E</em>' : ''}${esc(artists(t))}</small></span>
     <span class="dur">${fmt(t.duration_ms)}</span>${GUEST && !opts.static ? `<span class="fav${isSaved(t.uri) ? ' on' : ''}" role="button" aria-label="Save to My list">${isSaved(t.uri) ? '♥' : '♡'}</span>` : ''}${opts.static ? '' : `<span class="add">${queued ? '✓' : '+'}</span>`}</${tag}>`;
 }
 document.querySelector('.panel').addEventListener('click', async e => {
@@ -753,7 +796,7 @@ $('#q').addEventListener('input', e => { clearTimeout(searchT); searchT = setTim
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(searchT); search(e.target.value.trim(), 0); e.target.blur(); } });
 async function search(term, off) {
   const box = $('#results');
-  if (term.length < 2) { box.innerHTML = '<div class="hint">Type a song or artist, then tap it to add it to the queue.</div>'; return; }
+  if (term.length < 2) { box.innerHTML = EMPTY_SEARCH; return; }
   q = term; offset = off;
   try {
     let items, hasNext;
