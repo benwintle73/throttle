@@ -570,7 +570,7 @@
       else if (mode === 'orbit') orbA = Math.atan2(cam.position.z - fc.z, cam.position.x - fc.x);   // keep facing along the way
       if (f.t >= R * 2 + f.dur){ flight = null; placeFocus(f.x1, f.z1, 1); orbFromCam(); }
     }
-    const rainC = () => centAt(ft) || cents.find(Boolean) || pin3;
+    const rainC = () => centAt(ft) || cents.find(Boolean) || fc3;   // no rain anywhere: aim at the town you're on
     const kmU = km, mU = 1 / (1000 * kmU);       // scene units per metre across the ground
     const nearTown = p => Math.hypot(p.x - fc.x, p.z - fc.z) < 2.2;
     const minH = p => nearTown(p) || mode === 'map' || orb.R < 4 ? .006 : .3;
