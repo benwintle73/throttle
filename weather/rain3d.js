@@ -30,9 +30,10 @@
     })());
     await Promise.all(jobs);
     const d = x.getImageData(0, 0, S, S).data, g = new Uint8Array(G * G), k = S / G;
-    for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++){ let m = 0;
-      for (let yy = 0; yy < k; yy += 2) for (let xx = 0; xx < k; xx += 2){ const i = ((gy * k + yy) * S + gx * k + xx) * 4; if (d[i + 3] < 200) continue; const l = rvLevel(d[i], d[i + 1], d[i + 2]); if (l > m) m = l; }
-      g[gy * G + gx] = m; }
+    const rowY = gy => (ty(n - (n - s) * gy / G) - y0) / (y1 - y0) * S;   // Mercator tiles → even latitude rows, same as the map
+    for (let gy = 0; gy < G; gy++){ const ya = Math.floor(rowY(gy)), yb = Math.min(S, Math.max(ya + 1, Math.ceil(rowY(gy + 1)))); for (let gx = 0; gx < G; gx++){ let m = 0;
+      for (let yy = ya; yy < yb; yy += 2) for (let xx = 0; xx < k; xx += 2){ const i = (yy * S + gx * k + xx) * 4; if (d[i + 3] < 200) continue; const l = rvLevel(d[i], d[i + 1], d[i + 2]); if (l > m) m = l; }
+      g[gy * G + gx] = m; } }
     return g;
   }
   // map tiles wrap round the world: past 180° east (Fiji, Tonga, NZ's Chathams) the next tile is the far west one
@@ -131,6 +132,12 @@
     // our own road layer, drawn from OpenStreetMap vector data: no numbers, no shields, no labels
     if (roadJobs.length){ const tiles = await Promise.all(roadJobs.map(j => vtile(z, j.X, j.Y))); x.lineCap = x.lineJoin = 'round';
       for (const pass of [0, 1]) roadJobs.forEach((j, i) => { if (tiles[i]) drawRoads(x, tiles[i], j.at, pass, S / (x1 - x0)); }); }
+    { // map tiles are Mercator (stretched toward the poles); the radar, the towns and the ground grid are even steps of latitude,
+      // so re-space the rows to match, or places sit kilometres off (towns in the sea)
+      const c2 = document.createElement('canvas'); c2.width = c2.height = S; const x2 = c2.getContext('2d'), N = 256;
+      for (let i = 0; i < N; i++){ const a = (ty(n - (n - s) * i / N) - y0) / (y1 - y0) * S, b2 = (ty(n - (n - s) * (i + 1) / N) - y0) / (y1 - y0) * S;
+        x2.drawImage(c, 0, a, S, Math.max(.5, b2 - a), 0, i * S / N, S, S / N + .6); }
+      x.clearRect(0, 0, S, S); x.drawImage(c2, 0, 0); }
     if (aerial === 'photo'){
       // close-up photo: soft round edge so it melts into the ground around it
       const g = x.createRadialGradient(S / 2, S / 2, S * .3, S / 2, S / 2, S * .5); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -159,7 +166,8 @@
       await Promise.all(jobs);
       const d = x.getImageData(0, 0, 256, 256).data;
       for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++){
-        const i = ((gy * 2) * 256 + gx * 2) * 4; if (!d[i + 3]) continue;
+        const sy = Math.min(255, Math.max(0, Math.round((ty(n - (n - s) * (gy + .5) / G) - y0) / (y1 - y0) * 256)));   // same latitude spacing as the map
+        const i = (sy * 256 + Math.min(255, Math.round((gx + .5) / G * 256))) * 4; if (!d[i + 3]) continue;
         out[gy * G + gx] = Math.max(0, d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768);
       }
     } catch {}
@@ -197,6 +205,20 @@
     const bar = document.getElementById('r3Bar'), p = document.getElementById('r3Pct'), st2 = document.getElementById('r3Step');
     if (bar) bar.style.width = Math.round(pct) + '%'; if (p) p.textContent = Math.round(pct) + '%'; if (st2 && step) st2.textContent = step;
   }
+  // fetch and prepare everything a radar map needs (radar pictures, aerial photos, hills); kept in a small cache
+  async function loadMap(bom, frames, base, key, bump, fail, gotN){
+    const threeP = THREE ? Promise.resolve() : import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').then(m => { THREE = m; });
+    const [ , grids, tex, outerTex, elev] = await Promise.all([
+      threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
+      Promise.all(frames.map(f => (bom.rv ? rvGrid(bom, f) : frameGrid(base + f.name + '&v=2')).then(g => { const k2 = gotN(); bump(50 / frames.length, k2 === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
+      groundTexture(bom.bounds, bom.km, .5, true).then(t => { bump(14, 'aerial photos'); return t; }),
+      (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6, true, 1024); })().then(t => { bump(6); return t; }),
+      elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
+    ]);
+    const data = { grids, tex, outerTex, elev, places: null };
+    cache.set(key, data); while (cache.size > 1) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
+    return data;
+  }
   async function open(bom, here){
     setTimeout(() => { try { loadSats(); } catch {} }, 4000);   // get satellite data ready for any globe flight
     const page = document.getElementById('r3Page'); page.classList.add('open');
@@ -210,18 +232,7 @@
     let data = cache.get(key);
     if (!data){
       const fail = t => { document.getElementById('r3Err').textContent = t; throw new Error(t); };
-      try {
-        const threeP = THREE ? Promise.resolve() : import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').then(m => { THREE = m; });
-        const [ , grids, tex, outerTex, elev] = await Promise.all([
-          threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
-          Promise.all(frames.map(f => (bom.rv ? rvGrid(bom, f) : frameGrid(base + f.name + '&v=2')).then(g => { got++; bump(50 / frames.length, got === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
-          groundTexture(bom.bounds, bom.km, .5, true).then(t => { bump(14, 'aerial photos'); return t; }),
-          (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6, true, 1024); })().then(t => { bump(6); return t; }),
-          elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
-        ]);
-        data = { grids, tex, outerTex, elev, places: null };
-        cache.set(key, data); while (cache.size > 1) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
-      } catch { return; }
+      try { data = await loadMap(bom, frames, base, key, bump, fail, () => { got++; return got; }); } catch { return; }
     }
     if (!page.classList.contains('open')) return;
     progress(100, 'Ready'); build(bom, here, frames, data.grids, data.tex, data.elev, data.outerTex);
@@ -1113,7 +1124,7 @@
       mr.start(250); recBtn.classList.add('rec'); setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 10000);
     };
     setTimeout(() => { try { updateEta(); } catch {} }, 0);
-    st = { bid: bom && bom.id, addPlaces(pl){ addPlaces(pl); }, liveOff(){ live.on = false; samples = null; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    st = { bid: bom && bom.id, moving: () => !!flight || !!transit, angle: () => orbA, addPlaces(pl){ addPlaces(pl); }, liveOff(){ live.on = false; samples = null; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   // a pink ball with the distance written in it (the pin's head while travelling)
@@ -1440,6 +1451,25 @@
     const ok = f.ang != null && !!st; if (ok) st.arrive(f.ang);
     f.finish(); return ok;
   }
+  // a short hop to a place on this map that a better-placed radar suits: glide there along the ground while the new radar loads
+  // quietly, then swap maps underneath with a quick fade, keeping the same view. No trip up to the globe.
+  async function hopTo(to, bomP){
+    if (!st) return false;
+    if (!st.goTo(to, true)) return flyTo(to, bomP);   // not on this map: the globe flight
+    const note = document.getElementById('r3Note'), say = t => { note.textContent = t; note.style.display = t ? '' : 'none'; };
+    const b = await Promise.resolve(bomP).catch(() => null); if (!st) return false;
+    if (!b || b.id === st.bid) return true;   // no better radar to switch to: stay on this map
+    say(`Moving the radar to ${to.name}…`);
+    const frames = b.frames.slice(-10), base = b.base + '/functions/v1/weather-radar?img=', key = 'v6' + b.id + frames[frames.length - 1].name;
+    let got = 0;
+    try { if (!cache.get(key)) await loadMap(b, frames, base, key, () => {}, t => { throw new Error(t); }, () => ++got); } catch { say(''); return true; }   // couldn't load it: keep the map you're on
+    for (let i = 0; i < 80 && st && st.moving(); i++) await new Promise(r => setTimeout(r, 100));   // let the glide finish
+    if (!st) return false;
+    const ang = st.angle(), page = document.getElementById('r3Page');
+    page.classList.add('r3swap'); await new Promise(r => setTimeout(r, 450));
+    await open(b, { lat: to.lat, lon: to.lon, name: to.name }); if (!st){ page.classList.remove('r3swap'); return false; }
+    st.arrive(ang); requestAnimationFrame(() => page.classList.remove('r3swap')); say(''); return true;
+  }
   function close(keepOpen){ try { const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
-  window.Rain3D = { open, close, flyTo, goTo: (p, force) => !!(st && st.goTo(p, force)), radarId: () => st && st.bid };
+  window.Rain3D = { open, close, flyTo, hopTo, goTo: (p, force) => !!(st && st.goTo(p, force)), radarId: () => st && st.bid };
 })();
