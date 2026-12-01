@@ -282,6 +282,7 @@ body.party .arch{width:min(100%,30vh,340px)}
   </div>
 </div>
 
+<div id="spBar" class="relogin host-only hidden"></div>
 <div id="reloginBar" class="relogin host-only hidden"><span id="reloginTxt"></span><button id="reloginBtn">Log in again</button></div>
 <header>
   <span class="logo">JUKEBOX247 <small class="ver" id="ver"></small></span>
@@ -342,7 +343,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.6';
+const APP_VERSION = '5.7';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -424,7 +425,7 @@ function getLoc(maxAgeMs = 60000) {
   });
 }
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(msg) { if (/^Spotify has paused/.test(msg || '')) return showSpBlocked(); const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 
 /* ---------- auth (PKCE, no server) ---------- */
 function rand(n) { const c = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, b => c[b % c.length]).join(''); }
@@ -524,9 +525,11 @@ let state = null, stateAt = 0, lastItemId = null, volDragging = false, upNext = 
 function targetDevice() { return state?.device?.id || webDeviceId || null; }
 
 function showSpBlocked() {
-  const left = spBlockedUntil - Date.now(); if (left <= 0 || GUEST) return;
-  const when = new Date(spBlockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  toast(`Spotify has paused the jukebox until about ${when}. It comes back by itself.`);
+  // one quiet bar at the top instead of pop-ups (no requests go to Spotify while it shows)
+  const bar = $('#spBar'); if (!bar || GUEST) return;
+  const left = spBlockedUntil - Date.now();
+  bar.classList.toggle('hidden', left <= 0);
+  if (left > 0) bar.textContent = `⏸ Spotify has paused the jukebox until about ${new Date(spBlockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. It starts again by itself.`;
 }
 // Ask Spotify as little as possible (it has a daily limit): work the progress bar out locally and only check
 // when the song should have ended, every 20 seconds otherwise, or straight away when the speaker says something changed.
@@ -1342,6 +1345,7 @@ function showGate() {
   // or the window is in the background, but leave worker timers alone, so the party keeps full speed.
   every(1000, pollIfDue);
   checkLoginAge(); every(3600000, checkLoginAge);
+  showSpBlocked(); every(30000, showSpBlocked);
   $('#reloginBtn').onclick = () => login();
   every(120000, loadQueue); // the queue also reloads whenever the song changes or a guest song is added
   if (party && !store.get('lastParty')) store.set('lastParty', party);
