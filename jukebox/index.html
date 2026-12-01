@@ -233,7 +233,15 @@ body.party .arch{width:min(100%,30vh,340px)}
 
 @media (max-width:860px){
   body{overflow:auto}
-  main{grid-template-columns:minmax(0,1fr);height:auto;gap:16px}
+  main{grid-template-columns:minmax(0,1fr);height:auto;gap:16px;padding:0 6px 12px}
+  /* tighter edges on phones so the lists get the room */
+  .panel{border-radius:20px}
+  .tabs{padding:8px;gap:4px}
+  .tab{padding:6px 4px}
+  .status-strip{margin:8px 8px 0;padding:8px 10px}
+  .row{padding:7px 6px;gap:10px}
+  .name-card{margin:4px 2px 12px}
+  .stage{padding:0 10px}
   main>*,.panel,.tab,.row,.rt{min-width:0;max-width:100%}
   .arch{width:min(70vw,280px)}
   #title{font-size:20px}
@@ -350,7 +358,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.3';
+const APP_VERSION = '6.4';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
