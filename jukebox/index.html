@@ -182,7 +182,7 @@ body.party .arch{width:min(100%,32vh,360px)}
     </div>
     <div id="signin" class="hidden">
       <p style="font-size:18px;margin-bottom:6px;color:#fff"><b>Sign in to pick songs</b></p>
-      <p style="color:var(--dim);margin-bottom:22px;font-size:14px">You get an hour to add songs to the party queue.</p>
+      <p style="color:var(--dim);margin-bottom:22px;font-size:14px">You get 10 songs. Your hour starts when you pick your first one.</p>
       <button class="btn big" id="googleBtn" style="background:#fff;color:#1f1f1f;display:inline-flex;align-items:center;gap:12px">
         <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.2C1 16.4 0 20.1 0 24s.9 7.6 2.6 10.9l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
         Sign in with Google</button>
@@ -296,7 +296,7 @@ async function fn(action, body = {}) {
   if (j.error === 'sign_in') { showSignIn(); const e = new Error('Please sign in'); e.status = 401; throw e; }
   if (j.error === 'time_up') { showTimeUp(j.resets_in); const e = new Error('Your hour is up'); e.status = 403; throw e; }
   if (!j.ok) { const e = new Error(j.error || 'Something went wrong'); e.status = r?.status; throw e; }
-  if (GUEST && j.left != null) accessEnds = Date.now() + j.left;
+  if (GUEST && 'left' in j) accessEnds = j.left == null ? 0 : Date.now() + j.left;
   if (GUEST && j.songs_left != null) songsLeftN = j.songs_left;
   return j;
 }
@@ -496,7 +496,11 @@ function showTimeUp(resetsIn) {
   $('#setup').classList.add('hidden'); $('#login').classList.add('hidden'); $('#signin').classList.add('hidden');
 }
 setInterval(() => {
-  const el = $('#timeLeft'); if (!GUEST || !el || !accessEnds) return;
+  const el = $('#timeLeft'); if (!GUEST || !el) return;
+  if (!accessEnds) {
+    if (songsLeftN != null) { el.textContent = '🎵 ' + songsLeftN + ' songs · ⏱ 1 hr'; el.classList.remove('hidden'); }
+    return;
+  }
   const ms = accessEnds - Date.now();
   if (ms <= 0) { if (!timeUp) pollInfo(); el.textContent = '⏱ 0:00'; return; }
   const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60;
@@ -505,8 +509,9 @@ setInterval(() => {
 }, 1000);
 async function guestAdd(t) {
   try {
-    await fn('add', { code: PARTY_CODE, ...slim(t) });
+    const res = await fn('add', { code: PARTY_CODE, ...slim(t) });
     upNext.add(t.uri);
+    if (res.started_now) { toast('✓ Sent! Your hour starts now ⏱'); setTimeout(pollInfo, 4000); return; }
     toast('✓ Sent: ' + t.name + (songsLeftN != null ? ` (${songsLeftN} song${songsLeftN === 1 ? '' : 's'} left)` : ''));
     setTimeout(pollInfo, 4000);
   } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
@@ -634,7 +639,7 @@ async function loadQueue() {
   try {
     const j = await api('/me/player/queue');
     upNext = new Set((j?.queue || []).map(t => t?.uri));
-    lastNext = (j?.queue || []).slice(0, 10).map(slim).filter(Boolean);
+    lastNext = (j?.queue || []).slice(0, 20).map(slim).filter(Boolean);
     const box = $('#tab-queue');
     const now = j?.currently_playing;
     const list = (j?.queue || []).slice(0, 15);
