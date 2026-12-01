@@ -234,7 +234,10 @@ body.party .arch{width:min(100%,30vh,340px)}
   main{grid-template-columns:1fr;height:auto;gap:16px}
   .arch{width:min(70vw,280px)}
   #title{font-size:20px}
-  .panel{height:70vh}
+  /* on phones only the page scrolls: no box-inside-a-box scrolling; the tab buttons stick to the top */
+  .panel{height:auto;overflow:visible}
+  .tab{flex:none;overflow:visible;min-height:50vh}
+  .tabs{position:sticky;top:env(safe-area-inset-top);z-index:20;background:rgba(14,8,26,.96);border-radius:24px 24px 0 0}
   .pill{max-width:120px}
   header .logo{font-size:20px}
   header{gap:8px;padding-left:16px;padding-right:16px}
@@ -344,7 +347,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.0';
+const APP_VERSION = '6.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
