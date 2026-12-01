@@ -266,7 +266,7 @@ body.party .arch{width:min(100%,30vh,340px)}
     </div>
     <div id="signin" class="hidden">
       <p style="font-size:18px;margin-bottom:6px;color:#fff"><b>Sign in to pick songs</b></p>
-      <p style="color:var(--dim);margin-bottom:22px;font-size:14px">You get 10 songs and 2 hours a day. Your time starts when you pick your first song.</p>
+      <p style="color:var(--dim);margin-bottom:22px;font-size:14px">You get 10 songs a day. They reset at midnight.</p>
       <button class="btn big" id="googleBtn" style="background:#fff;color:#1f1f1f;display:inline-flex;align-items:center;gap:12px">
         <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.2C1 16.4 0 20.1 0 24s.9 7.6 2.6 10.9l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
         Sign in with Google</button>
@@ -339,7 +339,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.1';
+const APP_VERSION = '5.2';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -612,10 +612,10 @@ function renderStatus() {
   if (timeUp) { el.classList.remove('hidden', 'ok'); el.classList.add('full'); el.innerHTML = "⏱ Your 2 hours are up for today. You can add songs again after midnight. Keep browsing and saving favourites ♥"; return; }
   if (queuedN == null) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden', 'full', 'ok');
-  if (!accessEnds && songsLeftN === 10 && !queuedN) { el.innerHTML = '⏱ Your 2 hours start with your first song'; return; }
+  if (songsLeftN === 10 && !queuedN) { el.innerHTML = '🎵 Pick up to 10 songs today · one of yours plays at a time'; return; }
   if (songsLeftN === 0 && !queuedN) { el.innerHTML = "🎉 You've used all 10 songs today"; return; }
   el.classList.add('ok');
-  el.innerHTML = queuedN ? `🎵 ${queuedN} of yours in the queue · max ${inARow} in a row` : `Add as many as you like · max ${inARow} of yours play in a row`;
+  el.innerHTML = queuedN ? `🎵 ${queuedN} of yours in the queue · they play one at a time` : `Add your songs · one of yours plays, then someone else's`;
 }
 // time's up only stops adding songs: they can still watch, browse, save favourites and change their name
 function setTimeUp(on) {
@@ -637,13 +637,10 @@ setInterval(() => {
   const el = $('#timeLeft'); if (!GUEST || !el) return;
   if (timeUp) { el.textContent = "⏱ Time's up · resets at midnight"; el.classList.remove('hidden'); return; }
   if (!accessEnds) {
-    if (songsLeftN != null) { el.textContent = '⏱ 2h · 🎵 ' + songsLeftN + ' songs'; el.classList.remove('hidden'); }
+    if (songsLeftN != null) { el.textContent = '🎵 ' + songsLeftN + ' songs left today'; el.classList.remove('hidden'); }
     return;
   }
-  const ms = accessEnds - Date.now();
-  if (ms <= 0) { if (!timeUp) pollInfo(); el.textContent = '⏱ 0m left'; return; }
-  el.textContent = '⏱ ' + fmtLeft(ms) + ' left' + (songsLeftN != null ? ' · 🎵 ' + songsLeftN + ' songs left' : '');
-  el.classList.remove('hidden');
+  if (songsLeftN != null) { el.textContent = '🎵 ' + songsLeftN + ' songs left today'; el.classList.remove('hidden'); }
 }, 1000);
 async function guestAdd(t) {
   try {
@@ -651,7 +648,6 @@ async function guestAdd(t) {
     const res = await fn('add', { code: PARTY_CODE, ...slim(t), loc });
     upNext.add(t.uri);
     setTimeout(pollInfo, 1500); setTimeout(pollInfo, 6000);
-    if (res.started_now) { toast('Added to the queue ✓ · your 2 hours start now'); return 'added'; }
     toast('Added to the queue ✓');
     return 'added';
   } catch (e) { if (e.status !== 401 && e.status !== 403 && e.status !== 428) toast(e.message); return false; }
@@ -677,7 +673,7 @@ function homeScreenHelp() {
   const android = /Android/.test(navigator.userAgent);
   const iphoneSteps = `<h3>iPhone</h3><ol class="howto"><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button (square with an arrow ⬆︎)</li><li>Scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b></li></ol>`;
   const androidSteps = `<h3>Android</h3><ol class="howto"><li>Open this page in <b>Chrome</b></li><li>Tap the <b>⋮</b> menu (top right)</li><li>Tap <b>Add to Home screen</b>, then <b>Add</b></li></ol>`;
-  const bd = sheet(`<h2>📲 Save to your home screen</h2><p>Next party, just tap the JUKEBOX247 icon. You'll stay signed in, and your 2 hours and 10 songs reset every night at midnight.</p>
+  const bd = sheet(`<h2>📲 Save to your home screen</h2><p>Next party, just tap the JUKEBOX247 icon. You'll stay signed in, and your 10 songs reset every night at midnight.</p>
     ${ios ? iphoneSteps : android ? androidSteps : iphoneSteps + androidSteps}<button class="btn" id="gotIt">Got it</button>`);
   bd.querySelector('#gotIt').onclick = () => { bd.remove(); store.set('saveSeen', true); $('#saveCard').classList.add('hidden'); };
 }
@@ -745,7 +741,7 @@ function renderMine() {
   }).join('');
   const listBlock = `<div class="mine-head"><span>♥ Favourites · saved for next time</span><span>${saved.length}/10</span></div>` + (saved.length
     ? savedRows + `<button class="btn party" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Queue my favourites</button>
-       <p class="mini">They all go in the queue. Max 2 of yours play in a row, then someone else gets a turn. Or tap + on just the ones you want.</p>`
+       <p class="mini">They all go in the queue and play one at a time, with other people's songs in between. Or tap + on just the ones you want.</p>`
     : '<div class="hint" style="padding:14px 10px">Tap ♡ on any song in Search to save it as a favourite. Keep up to 10 for next time.</div>');
   const rows = mine.map(r => {
     const playing = r.uri === nowUri;
@@ -805,7 +801,7 @@ $('#tab-mine').addEventListener('click', async e => {
   try {
     const loc = await guestLoc(); if (loc === false) throw Object.assign(new Error(''), { status: 428 });
     const res = await fn('addall', { code: PARTY_CODE, loc });
-    toast(`Queued ${res.added} favourite${res.added === 1 ? '' : 's'} ✓${res.skipped ? ` (${res.skipped} didn't fit in today's 10)` : ''}${res.started_now ? ' · your 2 hours start now' : ''}`);
+    toast(`Queued ${res.added} favourite${res.added === 1 ? '' : 's'} ✓${res.skipped ? ` (${res.skipped} didn't fit in today's 10)` : ''}`);
     navigator.vibrate?.(30);
     await pollInfo();
   } catch (err) { if (err.status !== 401 && err.status !== 403 && err.status !== 428) toast(err.message); }
@@ -839,7 +835,7 @@ function renderGuestQueue() {
     : trackRow(toTrack(c), { static: true, yours: c.mine, who: c.mine ? '' : c.who })).join('');
   const playlist = next.filter(s => !pickUris.has(s.uri)).slice(0, 5);
   $('#tab-queue').innerHTML = (now ? `<div class="label">${hostStale ? 'Last playing' : 'Now playing'}</div>` + trackRow(toTrack(now), { static: true, now: true, yours: mineUris.has(now.uri) }) : '') +
-    (coming.length ? `<div class="label">Guest picks · max ${inARow} in a row per person</div>` + comingRows : '') +
+    (coming.length ? `<div class="label">Guest picks · one per person at a time</div>` + comingRows : '') +
     (playlist.length ? `<div class="label">${coming.length ? 'Then the playlist' : 'Up next'}</div>` + playlist.map(s => trackRow(toTrack(s), { static: true })).join('') : '') ||
     '<div class="hint">Nothing queued yet. Search for a song to add it.</div>';
 }
@@ -1187,7 +1183,7 @@ async function sharePartyLink() {
 }
 $('#partyBtn').onclick = async () => {
   if (!party) {
-    const bd = sheet(`<h2>Party mode</h2><p>Guests scan a QR code with their phone camera, search for a song and add it to the queue. No Spotify account or app needed. Guests can add up to 10 songs a day, and max 2 of one person's songs play in a row.</p>
+    const bd = sheet(`<h2>Party mode</h2><p>Guests scan a QR code with their phone camera, search for a song and add it to the queue. No Spotify account or app needed. Guests can add up to 10 songs a day, and one person's songs play one at a time, with other picks or the playlist in between.</p>
       <button class="btn" id="startP">Start party</button>`);
     bd.querySelector('#startP').onclick = async e => {
       e.target.textContent = 'Starting…';
