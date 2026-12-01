@@ -344,7 +344,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.9';
+const APP_VERSION = '6.0';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -661,7 +661,7 @@ function renderStatus() {
   const el = $('#statusStrip'); if (!GUEST || !el) return;
   const pu = guestInfo?.paused_until;
   if (pu && pu > Date.now()) { el.classList.remove('hidden', 'ok'); el.classList.add('full');
-    el.innerHTML = `<span>⏸ Spotify has paused the jukebox for a bit. Nothing's broken. Back in <b>${fmtWait(pu - Date.now())}</b> (about ${atTime(pu)}).</span>`; return; }
+    el.innerHTML = `<span>⏸ Spotify has paused the jukebox for a bit. Nothing's broken. Back in <b>${fmtWait(pu - Date.now())}</b> (about ${atTime(pu)}).<br><span style="font-weight:600;opacity:.9">You can still search and ♥ save your 10 favourite songs, ready to queue when it's back or for your next gym session.</span></span>`; return; }
   if (hostStale) { el.classList.remove('hidden', 'ok'); el.classList.add('full'); el.innerHTML = "⚠ The jukebox screen isn't responding. Songs you add will go in once it's back."; return; }
   if (timeUp) { el.classList.remove('hidden', 'ok'); el.classList.add('full'); el.innerHTML = "⏱ Your 2 hours are up for today. You can add songs again after midnight. Keep browsing and saving favourites ♥"; return; }
   if (queuedN == null) { el.classList.add('hidden'); return; }
