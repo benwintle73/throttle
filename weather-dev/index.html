@@ -4815,12 +4815,18 @@ $('r3List').onclick = e => {
     store.set('wx_saved', saved); renderChips(); renderSave(); r3Draw(); return; }
   const b = e.target.closest('[data-k]'); if (!b || r3Edit) return; r3Go(r3Pick(b.dataset.k));
 };
+// move SkyView to a place: stay on this map only if the place sits near its middle (or no better-placed radar exists); otherwise fly to the radar that centres it
+async function r3Move(p){
+  if (Rain3D.goTo(p)) return 'here';
+  const b = radar3D(p.lat, p.lon);
+  try { const bb = await b; if (bb && bb.id && bb.id === Rain3D.radarId() && Rain3D.goTo(p, true)) return 'here'; } catch {}
+  return await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, b) ? 'flew' : 'fail';
+}
 async function r3Go(p){
   if (!p) return; if (tour){ tour.paused = true; tour.n++; tour.flying = false; tourBar(); } r3Remember(p); r3FindClose(); const note = $('r3Note');
-  if (Rain3D.goTo(p)){ note.textContent = `Centred on ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2200); return; }
-  // another radar: fly across the map to it while it loads
-  const ok = await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, radar3D(p.lat, p.lon));
-  if (!ok){ note.textContent = `Couldn’t load the radar for ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 3500); }
+  const res = await r3Move(p);
+  if (res === 'here'){ note.textContent = `Centred on ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2200); return; }
+  if (res === 'fail'){ note.textContent = `Couldn’t load the radar for ${p.name}`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 3500); }
 }
 /* ---------- World Tour: fly between up to 10 places, look around each, move on; touch anything to take over ---------- */
 const TOUR_MAX = 10, TOUR_STAY = 22;   // seconds of orbit at each place once it has finished loading
@@ -4852,7 +4858,7 @@ async function tourGo(i){
   if (!tour) return; const t = tour, run = ++t.n; t.i = ((i % t.list.length) + t.list.length) % t.list.length; t.flying = true; tourBar();
   const p = t.list[t.i], note = $('r3Note');
   try {
-    if (!Rain3D.goTo(p)){ const ok = await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, radar3D(p.lat, p.lon));
+    { const ok = (await r3Move(p)) !== 'fail';
       if (tour !== t || run !== t.n) return;
       if (!ok){ note.textContent = `Couldn’t load ${p.name}, skipping`; note.style.display = ''; setTimeout(() => { note.style.display = 'none'; }, 2500); return setTimeout(() => { if (tour === t && run === t.n) tourGo(t.i + 1); }, 1500); } }
   } catch { if (tour === t && run === t.n) setTimeout(() => tourGo(t.i + 1), 1500); return; }
@@ -5799,7 +5805,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.72-dev', APP_BUILT = '2026-11-30T06:51:45Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.73-dev', APP_BUILT = '2026-12-01T22:21:22Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
