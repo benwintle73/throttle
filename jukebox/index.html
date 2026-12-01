@@ -152,7 +152,7 @@ button.row:hover{background:var(--card)}
 .suggs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .sugg{padding:9px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px}
 .sugg:active{background:var(--pink)}
-.unsave.confirm{width:auto;padding:0 12px;border-radius:99px;background:#e5484d;color:#fff;font-size:13px}
+.unsave.confirm{width:auto;padding:0 16px;border-radius:99px;background:#e5484d;color:#fff;font-size:13px}
 .rt .yours{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;color:var(--teal);vertical-align:1px}
 @media (prefers-reduced-motion:reduce){.arch,body.playing .arch{animation:none!important}body.playing .eq i{animation:none!important;height:10px}.row.added .add,.row.shake,#refreshBtn svg{animation:none!important}}
 .ver{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--dim);-webkit-text-fill-color:var(--dim);letter-spacing:0;vertical-align:middle}
@@ -181,7 +181,9 @@ body.guest button.row .dur{display:none}
 .now-fav:active{transform:scale(.92)}
 .now-fav.on{background:rgba(255,64,119,.2);border-color:rgba(255,64,119,.6);color:#ff7aa2}
 .addone{border:0;color:#fff;cursor:pointer}
-.unsave{flex:none;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);font-weight:800;color:var(--dim)}
+.unsave{flex:none;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);font-weight:800;font-size:18px;color:#fff;margin-right:12px;transition:transform .15s}
+.unsave:active{transform:scale(.88)}
+#tab-mine .addone{width:42px;height:42px;font-size:24px}
 .mini{font-size:12px;color:var(--dim);text-align:center;margin:0 0 6px}
 #tab-mine .row .dur{display:none}.row.done-song b{text-decoration:line-through}
 .search{position:sticky}.search input{padding-right:56px}
@@ -333,7 +335,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '4.4';
+const APP_VERSION = '4.5';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
