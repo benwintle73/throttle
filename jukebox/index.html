@@ -163,6 +163,7 @@ button.row:hover{background:var(--card)}
 .name-card button{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px}
 .name-in{width:100%;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-size:18px;outline:none;margin:6px 0 12px}
 .name-row{display:flex;gap:8px;margin-bottom:10px}.name-row .btn{flex:1}
+.signout{display:block;margin:22px auto 6px;padding:8px 14px;color:var(--dim);font-size:13px;font-weight:600;text-decoration:underline}
 .mine-head{display:flex;justify-content:space-between;align-items:center;margin:4px 8px 10px;color:var(--dim);font-size:13px;font-weight:600}
 .badge{flex:none;font-size:11px;font-weight:800;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,.12);white-space:nowrap}
 .badge.playing{background:var(--pink)}.badge.queued{background:rgba(45,226,230,.25);color:var(--teal)}.badge.played{background:rgba(30,215,96,.2);color:var(--green)}
@@ -322,7 +323,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '4.0';
+const APP_VERSION = '4.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -728,10 +729,18 @@ function renderMine() {
   const todayBlock = `<div class="mine-head" style="margin-top:18px"><span>🎵 Today's picks · ${mine.length} added · ${playedN} played</span><span>${songsLeftN != null ? songsLeftN + ' left' : ''}</span></div>`
     + (rows || '<div class="hint" style="padding:14px 10px">Songs you add show up here and get ticked off once they play.</div>');
   const nameBlock = `<div class="name-card"><span class="nm">You show as<b>${esc(guestInfo?.name || '…')}</b></span><button id="nameBtn">✏️ Change</button></div>`;
-  $('#tab-mine').innerHTML = nameBlock + listBlock + todayBlock;
+  $('#tab-mine').innerHTML = nameBlock + listBlock + todayBlock + '<button class="signout" id="signOutBtn">Sign out</button>';
 }
 $('#tab-mine').addEventListener('click', async e => {
   if (e.target.closest('#nameBtn')) return nameSheet();
+  const so = e.target.closest('#signOutBtn');
+  if (so) { // two taps so it can't happen by accident
+    if (!so.classList.contains('confirm')) { so.classList.add('confirm'); so.textContent = 'Tap again to sign out';
+      setTimeout(() => { if (so.isConnected) { so.classList.remove('confirm'); so.textContent = 'Sign out'; } }, 3000); return; }
+    try { await sb.auth.signOut(); } catch {}
+    guestInfo = null; accessEnds = 0; songsLeftN = null; queuedN = null;
+    return showSignIn();
+  }
   const un = e.target.closest('.unsave');
   if (un) {
     if (!un.classList.contains('confirm')) {
