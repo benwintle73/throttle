@@ -264,9 +264,9 @@
     const cellKm = 2 * bom.km / G, motion = { mx, my, dtF, kmh: Math.hypot(mx, my) * cellKm / (dtF / 3600) };
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let stopped = false; const renderer = new THREE.WebGLRenderer({ antialias: true });
     // if the phone takes the 3D view's memory back (the picture freezes), rebuild this map where you were
-    renderer.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); const me = st; setTimeout(() => { if (st && st === me) open(bom, { lat: fc.lat ?? here.lat, lon: fc.lon ?? here.lon, name: fc.name || here.name }); }, 400); });
+    renderer.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); if (stopped) return; r3Report('3D view was dropped by the phone, rebuilding'); const me = st; setTimeout(() => { if (st && st === me && !stopped) open(bom, { lat: fc.lat ?? here.lat, lon: fc.lon ?? here.lon, name: fc.name || here.name }); }, 400); });
     // cap the pixels drawn: a big desktop window at full Retina sharpness is 4-8x a phone's work
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2.6e6 / Math.max(1, W * H)))); renderer.setSize(W, H); host.appendChild(renderer.domElement);
     const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#46597A', 60, 170);
@@ -857,8 +857,9 @@
     document.getElementById('r3Credit').textContent = `${bom.rv ? 'Radar: RainViewer' : `Radar: ${bom.name} (${bom.km} km) © Bureau of Meteorology`} · Imagery © Esri, Maxar, Earthstar Geographics · Roads and places © OpenStreetMap contributors (OpenFreeMap) · Elevation © Mapzen/AWS Terrain · Heights exaggerated · Flashes mark storm-strength rain, not measured lightning · about ${Math.round(km)} km per square on the radar`;
     show(ft);
     const perf = { n: 0, t: 0, last: performance.now() }; let hidN = 0; const pageEl = document.getElementById('r3Page');
-    const loop = now => {
-      raf = requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const loop = now => { raf = requestAnimationFrame(loop); try { loopBody(now); } catch (err) { r3Report(err); } };   // a fault in one frame is reported on screen, and the view keeps going
+    const loopBody = now => {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
       for (const m3 of edgeTexts){ const dd = cam.position.distanceTo(m3.geometry.boundingSphere ? m3.geometry.boundingSphere.center : (m3.geometry.computeBoundingSphere(), m3.geometry.boundingSphere.center)); const ta = Math.atan2(fc.z, fc.x), da = Math.abs(Math.atan2(Math.sin(m3.userData.mid - ta), Math.cos(m3.userData.mid - ta))), near = Math.hypot(fc.x, fc.z) > half * .6 ? Math.min(1, Math.max(0, (da - .35) / .2)) : 1;
         m3.material.opacity = Math.max(0, Math.min(1, (dd - 6) / 10)) * near;   // fades out when you're right up against it, or when it would sit on top of your town
         const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
@@ -1127,7 +1128,7 @@
       mr.start(250); recBtn.classList.add('rec'); setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 10000);
     };
     setTimeout(() => { try { updateEta(); } catch {} }, 0);
-    st = { bid: bom && bom.id, moving: () => !!flight || !!transit, angle: () => orbA, addPlaces(pl){ addPlaces(pl); }, liveOff(){ live.on = false; samples = null; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    st = { bid: bom && bom.id, moving: () => !!flight || !!transit, angle: () => orbA, addPlaces(pl){ addPlaces(pl); }, liveOff(){ live.on = false; samples = null; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   // a pink ball with the distance written in it (the pin's head while travelling)
@@ -1400,8 +1401,9 @@
     if (blend){ const fd = blend.l.clone().sub(blend.p); fd.sub(a.clone().multiplyScalar(fd.dot(a))); if (fd.lengthSq() > 1e-8) F = fd.normalize(); }
     requestAnimationFrame(() => { ov.style.opacity = 1; });
     travel.lastAng = await new Promise(done => {
-      const step = now => {
-        raf = requestAnimationFrame(step); const raw = Math.min(.1, (now - last) / 1000); sats.tick(raw); last = now; dtS += (raw - dtS) * .15; const dt = dtS; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
+      const step = now => { raf = requestAnimationFrame(step); try { stepBody(now); } catch (err) { r3Report(err); } };
+      const stepBody = now => {
+        const raw = Math.min(.1, (now - last) / 1000); try { sats.tick(raw); } catch {} last = now; dtS += (raw - dtS) * .15; const dt = dtS; hold -= dt; if (hold < 0) t += dt;   // a moment to read the distance first
         upT += raw; if (dirty.size && upT > .35){ upT = 0; const t2 = dirty.values().next().value; dirty.delete(t2); t2.needsUpdate = true; }   // one texture per upload slot
         if (!nearSent && (t / dur > .8 || hold < -dur)){ nearSent = true; onNear && onNear(); }
         const u = Math.min(1, t / dur), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, h = h0 + Math.sin(Math.PI * e) * lift;
@@ -1473,6 +1475,17 @@
     await open(b, { lat: to.lat, lon: to.lon, name: to.name }); if (!st){ page.classList.remove('r3swap'); return false; }
     st.arrive(ang); requestAnimationFrame(() => page.classList.remove('r3swap')); say(''); return true;
   }
+  // problems show briefly on screen (so a screenshot tells us what went wrong) instead of SkyView silently freezing
+  let repAt = 0;
+  function r3Report(err){
+    const t = Date.now(); if (t - repAt < 4000) return; repAt = t;
+    const m = typeof err === 'string' ? err : `${err && err.message || err}${err && err.stack ? ' · ' + String(err.stack).split('\n').slice(0, 2).join(' ').replace(/https?:\/\/\S+\//g, '') : ''}`;
+    try { console.error('SkyView:', err); } catch {}
+    let el = document.getElementById('r3Fault'); if (!el){ el = document.createElement('div'); el.id = 'r3Fault'; el.style.cssText = 'position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 150px);z-index:40;padding:10px 12px;border-radius:14px;background:rgba(180,30,50,.92);color:#fff;font:600 12.5px/1.35 system-ui;word-break:break-word'; document.getElementById('r3Page').appendChild(el); }
+    el.textContent = 'SkyView hit a problem: ' + m.slice(0, 260); el.hidden = false; clearTimeout(el._t); el._t = setTimeout(() => { el.hidden = true; }, 15000);
+  }
+  addEventListener('error', e => { if (document.getElementById('r3Page')?.classList.contains('open') && /rain3d|three/.test(e.filename || '')) r3Report(e.error || e.message); });
+  addEventListener('unhandledrejection', e => { if (document.getElementById('r3Page')?.classList.contains('open')) r3Report(e.reason); });
   function close(keepOpen){ try { const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
   window.Rain3D = { open, close, flyTo, hopTo, goTo: (p, force) => !!(st && st.goTo(p, force)), radarId: () => st && st.bid };
 })();
