@@ -730,11 +730,14 @@
         if (best){ if (isFocus(best)) townInfo(best); else { hideInfo(); townPop(best, x, y); } return true; }
         hidePop(); const gh = ray.intersectObject(ground)[0]; return gh ? stormAt(gh.point) : false; }
       hidePop();
-      const l = labels.find(q => q.sp === hit.object); if (isFocus(l)){ townInfo(l); return true; } hideInfo(); setFocus(l);
+      const l = labels.find(q => q.sp === hit.object); if (isFocus(l)){ townInfo(l); return true; } hideInfo(); setFocus(l); recentre(l);
       const note = document.getElementById('r3Note'); note.textContent = `Centred on ${l.name}`; note.style.display = ''; clearTimeout(tapAt.t); tapAt.t = setTimeout(() => { note.style.display = 'none'; }, 2200);
       return true;
     }
     // a small card for the town nearest your tap: fly there, or open its full forecast
+    // a town you fly to that sits out towards the edge: move the radar to one that centres it (glides there first, then swaps maps)
+    function recentre(l){ if (!l || l.lat == null || !window.r3RadarFor || Math.hypot(l.x, l.z) <= half * .4) return; const me = st;
+      setTimeout(() => { if (st === me && window.Rain3D) window.Rain3D.hopTo({ name: l.name, lat: l.lat, lon: l.lon }, window.r3RadarFor(l.lat, l.lon)); }, 50); }
     function hidePop(){ const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; }
     function townPop(l, x, y){
       let p2 = document.getElementById('r3Pop'); if (!p2){ p2 = document.createElement('div'); p2.id = 'r3Pop'; p2.className = 'r3-pop'; document.getElementById('r3Page').appendChild(p2); }
@@ -745,7 +748,7 @@
       p2.hidden = false;
       if (!l.sp.material.map) drawLabel(l);
       p2.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; hidePop();
-        if (a.dataset.a === 'fly') setFocus(l);
+        if (a.dataset.a === 'fly'){ setFocus(l); recentre(l); }
         if (a.dataset.a === 'wx' && window.r3OpenWeather) window.r3OpenWeather({ name: l.name, lat: l.lat, lon: l.lon }); };
     }
     // tap the town you're orbiting again: a card with what the weather is doing there right now
