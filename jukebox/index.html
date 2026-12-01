@@ -339,7 +339,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.3';
+const APP_VERSION = '5.4';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -367,7 +367,7 @@ const store = {
 };
 let clientId = CLIENT_ID_DEFAULT || store.get('client');
 let tok = store.get('token');
-let clean = store.get('clean', false);
+let clean = store.get('cleanOn', true); // clean mode is on unless the host turns it off
 let pin = store.get('pin');
 
 /* ---------- helpers ---------- */
@@ -1094,7 +1094,7 @@ $('#settingsBtn').onclick = () => {
     catch { toast('Still blocked: on a Mac, turn on System Settings → Privacy & Security → Location Services → Google Chrome'); }
   });
   bd.querySelector('#nearChk').onchange = e => { store.set('near', e.target.checked); toast(e.target.checked ? 'Guests must be at the party' : 'Guests can add from anywhere'); partySync(); };
-  bd.querySelector('#cleanChk').onchange = e => { clean = e.target.checked; store.set('clean', clean); toast(clean ? 'Clean mode on' : 'Clean mode off'); if (q) search(q, 0); };
+  bd.querySelector('#cleanChk').onchange = e => { clean = e.target.checked; store.set('cleanOn', clean); toast(clean ? 'Clean mode on' : 'Clean mode off'); if (q) search(q, 0); };
   bd.querySelector('#setupBtn').onclick = () => { store.del('client'); logout(); };
   bd.querySelector('#logoutBtn').onclick = logout;
 };
