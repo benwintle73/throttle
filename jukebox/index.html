@@ -336,7 +336,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '4.8';
+const APP_VERSION = '4.9';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1014,7 +1014,10 @@ function marquee() {
     while (el.firstChild) inner.appendChild(el.firstChild);
     el.appendChild(inner); el.classList.add('mq-on');
     inner.style.setProperty('--mq-d', over + 'px');
-    inner.style.setProperty('--mq-t', (9 + over / 18).toFixed(1) + 's'); // slow and steady
+    const t = Math.round(9 + over / 18); // seconds per cycle: slow and steady
+    inner.style.setProperty('--mq-t', t + 's');
+    // lists redraw every few seconds; start each name at the same point in its cycle so it never jumps back
+    inner.style.animationDelay = -((Date.now() % (t * 1000)) / 1000).toFixed(2) + 's';
   });
 }
 let mqQueued = false;
