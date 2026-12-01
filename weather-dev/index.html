@@ -1644,6 +1644,8 @@
   .r3-info-grid div{padding:8px 9px;border-radius:12px;background:rgba(255,255,255,.08)}.r3-info-grid small{display:block;font-size:11px;opacity:.65}.r3-info-grid b{display:block;font-size:14px}.r3-info-grid span{font-size:11px;opacity:.7}
   .r3-info-hrs{display:flex;justify-content:space-between;gap:4px;padding:8px 2px;border-top:1px solid rgba(255,255,255,.1)}
   .r3-info-hrs div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}.r3-info-hrs small{opacity:.65}.r3-info-hrs span{font-size:18px}.r3-info-hrs em{font-style:normal;color:#8FCBFF;font-size:11px}
+  .r3swap #r3View canvas{opacity:0!important}#r3View canvas{transition:opacity .45s ease}
+  .r3swap #r3Msg{display:none!important}
   .r3-pop-b{display:flex;gap:6px;margin-top:10px}.r3-pop-b button{flex:1;border:0;border-radius:12px;padding:9px 6px;font:inherit;font-size:13px;font-weight:700;color:#fff;background:rgba(255,255,255,.14)}
   .r3-pop-b button[data-a=fly]{background:#FF2E78}
   #r3Km{position:fixed;left:0;top:0;z-index:50;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;background:#FF2E78;border:3px solid rgba(255,255,255,.92);box-shadow:0 6px 24px rgba(0,0,0,.35),0 0 24px rgba(255,46,120,.5);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;will-change:transform}
@@ -4829,7 +4831,7 @@ async function r3Move(p){
   if (Rain3D.goTo(p)) return 'here';
   const b = radar3D(p.lat, p.lon);
   try { const bb = await b; if (bb && bb.id && bb.id === Rain3D.radarId() && Rain3D.goTo(p, true)) return 'here'; } catch {}
-  return await Rain3D.flyTo({ name: p.name, lat: p.lat, lon: p.lon }, b) ? 'flew' : 'fail';
+  return await Rain3D.hopTo({ name: p.name, lat: p.lat, lon: p.lon }, b) ? 'flew' : 'fail';   // on this map: glide over the land; further away: the globe
 }
 async function r3Go(p){
   if (!p) return; if (tour){ tour.paused = true; tour.n++; tour.flying = false; tourBar(); } r3Remember(p); r3FindClose(); const note = $('r3Note');
@@ -5814,7 +5816,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.74-dev', APP_BUILT = '2026-12-01T22:23:49Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.75-dev', APP_BUILT = '2026-12-01T22:29:07Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
