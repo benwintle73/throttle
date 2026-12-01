@@ -158,6 +158,11 @@ button.row:hover{background:var(--card)}
 .ver{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--dim);-webkit-text-fill-color:var(--dim);letter-spacing:0;vertical-align:middle}
 #updateBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:99px;background:#fff;color:#0b0614;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.5);white-space:nowrap}
 #updateBar button{padding:8px 16px;border-radius:99px;background:var(--pink);color:#fff;font-weight:800}
+.name-card{display:flex;align-items:center;gap:10px;margin:6px 4px 16px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.name-card .nm{flex:1;min-width:0;font-size:14px;color:var(--dim)}.name-card .nm b{display:block;color:#fff;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name-card button{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px}
+.name-in{width:100%;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font-size:18px;outline:none;margin:6px 0 12px}
+.name-row{display:flex;gap:8px;margin-bottom:10px}.name-row .btn{flex:1}
 .mine-head{display:flex;justify-content:space-between;align-items:center;margin:4px 8px 10px;color:var(--dim);font-size:13px;font-weight:600}
 .badge{flex:none;font-size:11px;font-weight:800;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,.12);white-space:nowrap}
 .badge.playing{background:var(--pink)}.badge.queued{background:rgba(45,226,230,.25);color:var(--teal)}.badge.played{background:rgba(30,215,96,.2);color:var(--green)}
@@ -317,7 +322,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '3.9';
+const APP_VERSION = '4.0';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -722,9 +727,11 @@ function renderMine() {
   const playedN = mine.filter(r => r.status === 'played' && r.uri !== nowUri).length;
   const todayBlock = `<div class="mine-head" style="margin-top:18px"><span>🎵 Today's picks · ${mine.length} added · ${playedN} played</span><span>${songsLeftN != null ? songsLeftN + ' left' : ''}</span></div>`
     + (rows || '<div class="hint" style="padding:14px 10px">Songs you add show up here and get ticked off once they play.</div>');
-  $('#tab-mine').innerHTML = listBlock + todayBlock;
+  const nameBlock = `<div class="name-card"><span class="nm">You show as<b>${esc(guestInfo?.name || '…')}</b></span><button id="nameBtn">✏️ Change</button></div>`;
+  $('#tab-mine').innerHTML = nameBlock + listBlock + todayBlock;
 }
 $('#tab-mine').addEventListener('click', async e => {
+  if (e.target.closest('#nameBtn')) return nameSheet();
   const un = e.target.closest('.unsave');
   if (un) {
     if (!un.classList.contains('confirm')) {
@@ -913,6 +920,31 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
 });
 
 /* ---------- sheets ---------- */
+/* ---------- guest name: Google first name by default, or their own / a random gym name ---------- */
+const GYM_A = ['Swole','Shredded','Pumped','Iron','Turbo','Jacked','Ripped','Beefy','Buff','Heavy','Mighty','Sweaty','Stacked','Chalky','Explosive','Cardio','Protein','Gains','Flex','Power','Squat','Bench','Deadlift','Kettlebell','Barbell','Dumbbell','Burpee','Plank','Lunge','Leg Day','Rep','Max','PB','Hench','Tough','Rapid','Savage','Mega','Hyper','Spicy'];
+const GYM_N = ['Legend','Machine','King','Queen','Boss','Beast','Hero','Champ','Ninja','Titan','Rocket','Bear','Bull','Tiger','Shark','Wolf','Viking','Tank','Unit','Pro','Captain','Wizard','Panda','Gorilla','Rhino','Moose','Ox','Lion','Eagle','Gecko'];
+function gymName() { // ~1,100 combos, all 16 characters or less
+  for (;;) { const n = GYM_A[Math.random() * GYM_A.length | 0] + ' ' + GYM_N[Math.random() * GYM_N.length | 0]; if (n.length <= 16) return n; }
+}
+function nameSheet() {
+  const g = guestInfo?.google_name || 'your Google name';
+  const bd = sheet(`<h2>🏷️ Your name</h2><p>This shows on the songs you request ("Requested by …"). Keep it short.</p>
+    <input class="name-in" id="nameIn" maxlength="16" autocomplete="off" value="${esc(guestInfo?.name || '')}">
+    <div class="name-row"><button class="btn ghost" id="nameDice">🎲 Random gym name</button></div>
+    <div class="name-row"><button class="btn" id="nameSave">Save</button></div>
+    ${guestInfo?.custom_name ? `<button class="btn ghost" id="nameReset" style="width:100%">Use my Google name (${esc(g)})</button>` : ''}`);
+  const inp = bd.querySelector('#nameIn');
+  bd.querySelector('#nameDice').onclick = () => { inp.value = gymName(); navigator.vibrate?.(15); };
+  const save = async name => {
+    try {
+      const r = await fn('setname', { code: PARTY_CODE, name });
+      Object.assign(guestInfo, { name: r.name, custom_name: r.custom });
+      bd.remove(); toast('You show as ' + r.name + ' ✓'); renderMine(); pollInfo();
+    } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
+  };
+  bd.querySelector('#nameSave').onclick = () => { const v = inp.value.trim(); if (!v) return toast('Type a name or tap 🎲'); save(v); };
+  bd.querySelector('#nameReset')?.addEventListener('click', () => save(''));
+}
 function sheet(html) {
   const bd = document.createElement('div'); bd.className = 'backdrop';
   bd.innerHTML = `<div class="sheet">${html}</div>`;
