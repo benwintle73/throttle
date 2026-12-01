@@ -713,10 +713,10 @@
         let best = null, bd = 70; const sx = x - r.left, sy = y - r.top;
         for (const l of labels){ const v = new THREE.Vector3(l.x, hAt(l.x, l.z) + .2, l.z).project(cam); if (v.z > 1) continue;
           const d = Math.hypot((v.x + 1) / 2 * r.width - sx, (1 - v.y) / 2 * r.height - sy); if (d < bd){ bd = d; best = l; } }
-        if (best){ townPop(best, x, y); return true; }
+        if (best){ if (isFocus(best)) townInfo(best); else { hideInfo(); townPop(best, x, y); } return true; }
         hidePop(); const gh = ray.intersectObject(ground)[0]; return gh ? stormAt(gh.point) : false; }
       hidePop();
-      const l = labels.find(q => q.sp === hit.object); setFocus(l);
+      const l = labels.find(q => q.sp === hit.object); if (isFocus(l)){ townInfo(l); return true; } hideInfo(); setFocus(l);
       const note = document.getElementById('r3Note'); note.textContent = `Centred on ${l.name}`; note.style.display = ''; clearTimeout(tapAt.t); tapAt.t = setTimeout(() => { note.style.display = 'none'; }, 2200);
       return true;
     }
@@ -727,11 +727,45 @@
       const t = () => l.hi != null ? `<span class="t"><em>${Math.round(l.hi)}°</em> <i>${Math.round(l.lo)}°</i></span>` : '';
       const paint = () => { p2.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button><b>${esc(l.name)}</b>${t()}<div class="r3-pop-b"><button data-a="fly">Fly here</button><button data-a="wx">Full forecast</button></div>`; };
       paint(); if (l.hi == null && !l.req) addTemps([l]).then(() => { if (!p2.hidden) paint(); });
-      const W2 = innerWidth; p2.style.left = Math.max(12, Math.min(W2 - 232, x - 110)) + 'px'; p2.style.top = (y - 175 > 120 ? y - 175 : Math.min(innerHeight - 330, y + 40)) + 'px';   // sits just above your finger, clear of the town p2.hidden = false;
+      const W2 = innerWidth; p2.style.left = Math.max(12, Math.min(W2 - 232, x - 110)) + 'px'; p2.style.top = (y - 175 > 120 ? y - 175 : Math.min(innerHeight - 330, y + 40)) + 'px';   // sits just above your finger, clear of the town
+      p2.hidden = false;
       if (!l.sp.material.map) drawLabel(l);
       p2.onclick = e => { const a = e.target.closest('[data-a]'); if (!a) return; hidePop();
         if (a.dataset.a === 'fly') setFocus(l);
         if (a.dataset.a === 'wx' && window.r3OpenWeather) window.r3OpenWeather({ name: l.name, lat: l.lat, lon: l.lon }); };
+    }
+    // tap the town you're orbiting again: a card with what the weather is doing there right now
+    const WMO = c => c === 0 ? ['☀️', 'Clear'] : c <= 2 ? ['🌤️', 'Partly cloudy'] : c === 3 ? ['☁️', 'Overcast'] : c <= 48 ? ['🌫️', 'Fog'] : c <= 57 ? ['🌦️', 'Drizzle'] : c <= 67 ? ['🌧️', 'Rain'] : c <= 77 ? ['🌨️', 'Snow'] : c <= 82 ? ['🌧️', 'Showers'] : c <= 86 ? ['🌨️', 'Snow showers'] : ['⛈️', 'Thunderstorm'];
+    const compass16 = d => ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(d / 22.5) % 16];
+    const isFocus = l => l && Math.hypot(l.x - fc.x, l.z - fc.z) < .3;
+    function hideInfo(){ const c = document.getElementById('r3Info'); if (c) c.hidden = true; }
+    async function townInfo(l){
+      hidePop(); let c = document.getElementById('r3Info');
+      if (!c){ c = document.createElement('div'); c.id = 'r3Info'; c.className = 'r3-info'; document.getElementById('r3Page').appendChild(c);
+        c.addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'x') hideInfo();
+          if (a.dataset.a === 'wx' && window.r3OpenWeather && c._l) window.r3OpenWeather({ name: c._l.name, lat: c._l.lat, lon: c._l.lon }); }); }
+      c._l = l; c.hidden = false;
+      const head = `<button class="x" data-a="x" aria-label="Close">×</button><h4>${esc(l.name)}</h4>`;
+      if (!l.wx || Date.now() - l.wx.at > 10 * 60e3){
+        c.innerHTML = head + '<div class="r3-info-load">Getting the weather…</div>';
+        try {
+          const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${l.lat.toFixed(3)}&longitude=${l.lon.toFixed(3)}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m,precipitation,cloud_cover,uv_index,is_day&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset&timezone=auto&forecast_days=2`);
+          if (!r.ok) throw 0; l.wx = { at: Date.now(), j: await r.json() };
+        } catch { if (c._l === l) c.innerHTML = head + '<div class="r3-info-load">Couldn’t get the weather here. Try again soon.</div>'; return; }
+      }
+      if (c._l !== l || c.hidden) return;
+      const j = l.wx.j, cu = j.current, d = j.daily, [ic, tx] = WMO(cu.weather_code), hm = s => s ? s.slice(11, 16) : '–';
+      const i0 = Math.max(0, j.hourly.time.findIndex(t => t >= cu.time.slice(0, 13)));
+      const hrs = j.hourly.time.slice(i0 + 1, i0 + 7).map((t, k) => { const i = i0 + 1 + k; return `<div><small>${+t.slice(11, 13) % 12 || 12}${+t.slice(11, 13) < 12 ? 'am' : 'pm'}</small><span>${WMO(j.hourly.weather_code[i])[0]}</span><b>${Math.round(j.hourly.temperature_2m[i])}°</b><em>${j.hourly.precipitation_probability[i] ?? 0}%</em></div>`; }).join('');
+      c.innerHTML = head + `<div class="r3-info-now"><span class="ic">${ic}</span><span class="r3t">${Math.round(cu.temperature_2m)}°</span><span class="tx"><b>${tx}</b>Feels like ${Math.round(cu.apparent_temperature)}° · <em>${Math.round(d.temperature_2m_max[0])}°</em> / <i>${Math.round(d.temperature_2m_min[0])}°</i></span></div>
+        <div class="r3-info-grid">
+          <div><small>Wind</small><b>${Math.round(cu.wind_speed_10m)} km/h ${compass16(cu.wind_direction_10m)}</b><span>gusts ${Math.round(cu.wind_gusts_10m)}</span></div>
+          <div><small>Rain today</small><b>${d.precipitation_probability_max[0] ?? 0}%</b><span>${(d.precipitation_sum[0] || 0).toFixed(1)} mm</span></div>
+          <div><small>Humidity</small><b>${Math.round(cu.relative_humidity_2m)}%</b><span>cloud ${Math.round(cu.cloud_cover)}%</span></div>
+          <div><small>UV now</small><b>${Math.round(cu.uv_index ?? 0)}</b><span>${(cu.uv_index ?? 0) >= 8 ? 'very high' : (cu.uv_index ?? 0) >= 6 ? 'high' : (cu.uv_index ?? 0) >= 3 ? 'moderate' : 'low'}</span></div>
+          <div><small>Sunrise</small><b>${hm(d.sunrise[0])}</b></div><div><small>Sunset</small><b>${hm(d.sunset[0])}</b></div>
+        </div><div class="r3-info-hrs">${hrs}</div>
+        <div class="r3-pop-b"><button data-a="wx">Full forecast</button><button data-a="x">Close</button></div>`;
     }
     let glide = null, lastMove = 0, resumeT = 0;
     const minDist = () => nearTown(tgt) || dist < 3 ? .03 : .3;
