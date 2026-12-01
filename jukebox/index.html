@@ -147,6 +147,7 @@ button.row:hover{background:var(--card)}
 .row.done-song{opacity:.5}
 .fav{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:var(--dim)}
 .fav.on{color:var(--pink)}
+.addone{border:0;color:#fff;cursor:pointer}
 .unsave{flex:none;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);font-weight:800;color:var(--dim)}
 .mini{font-size:12px;color:var(--dim);text-align:center;margin:0 0 6px}
 #tab-mine .row .dur{display:none}.row.done-song b{text-decoration:line-through}
@@ -295,7 +296,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -623,12 +624,17 @@ function renderMine() {
   const mine = guestInfo?.mine || [], saved = guestInfo?.saved || [], nowUri = guestInfo?.now?.uri;
   const nextUris = new Set((guestInfo?.next || []).map(s => s.uri));
   saved.forEach(x => trackMap.set(x.uri, toTrack(x)));
-  const savedRows = saved.map(x => `<div class="row" data-uri="${esc(x.uri)}"><img src="${esc(x.art)}" alt="" loading="lazy">
+  const waitingUris = new Set(mine.filter(r => r.status !== 'played').map(r => r.uri));
+  const savedRows = saved.map(x => {
+    const inQ = waitingUris.has(x.uri) || upNext.has(x.uri) || x.uri === nowUri;
+    return `<div class="row${inQ ? ' added' : ''}" data-uri="${esc(x.uri)}"><img src="${esc(x.art)}" alt="" loading="lazy">
       <span class="rt"><b>${esc(x.name)}</b><small>${x.explicit ? '<em class="e">E</em>' : ''}${esc(x.artist)}</small></span>
-      <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove">✕</button></div>`).join('');
+      <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove from My list">✕</button>
+      <button class="add addone" data-uri="${esc(x.uri)}" aria-label="Add this song">${inQ ? '✓' : '+'}</button></div>`;
+  }).join('');
   const listBlock = `<div class="mine-head"><span>♥ My list · ${saved.length}/10</span></div>` + (saved.length
-    ? savedRows + `<button class="btn" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Add my list to the party</button>
-       <p class="mini">They go in 2 at a time. The next one is added as each of yours plays.</p>`
+    ? savedRows + `<button class="btn" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Add my whole list</button>
+       <p class="mini">Tap + to add one song, or add the lot. They go in 2 at a time, and the next one is added as each of yours plays.</p>`
     : '<div class="hint" style="padding:14px 10px">Tap ♡ on any song in Search to save it here for later. Build a list of up to 10 and add them all at once.</div>');
   const rows = mine.map(r => {
     const playing = r.uri === nowUri;
@@ -647,6 +653,18 @@ function renderMine() {
 $('#tab-mine').addEventListener('click', async e => {
   const un = e.target.closest('.unsave');
   if (un) return toggleSave(un.dataset.uri);
+  const one = e.target.closest('.addone');
+  if (one) {
+    const row = one.closest('.row');
+    if (row.classList.contains('added')) return toast('Already in the queue');
+    if (row.classList.contains('busy')) return;
+    row.classList.add('busy'); one.innerHTML = '<i class="spin"></i>';
+    const res = await addTrack(trackMap.get(one.dataset.uri));
+    row.classList.remove('busy');
+    if (res) { row.classList.add('added'); one.textContent = '✓'; navigator.vibrate?.(30); }
+    else { one.textContent = '+'; row.classList.add('shake'); setTimeout(() => row.classList.remove('shake'), 500); }
+    return;
+  }
   const all = e.target.closest('#addAllBtn');
   if (!all || all.disabled) return;
   all.disabled = true; all.innerHTML = '<i class="spin" style="display:inline-block;vertical-align:middle"></i>';
