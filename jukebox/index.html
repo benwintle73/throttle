@@ -291,7 +291,7 @@ body.party .arch{width:min(100%,30vh,340px)}
     <div class="tab" id="tab-search">
       <div class="search"><input id="q" type="search" placeholder="Search songs or artists…" autocomplete="off" enterkeyhint="search"><button class="clear hidden" id="qClear" aria-label="Clear search">✕</button></div>
       <div class="save-card hidden" id="saveCard"><span style="font-size:26px">📲</span><span><b>Save JUKEBOX247 to your home screen</b><small>One tap to get back in next party</small></span><button class="x" id="saveX" aria-label="Dismiss">×</button></div>
-      <div id="results"><div class="sugg-wrap"><h4>Search for a song or artist</h4><p>Try a favourite, a singalong or a party classic.</p><div class="suggs"><button class="sugg">Party classics</button><button class="sugg">Singalongs</button><button class="sugg">80s hits</button><button class="sugg">Aussie anthems</button><button class="sugg">Dance hits</button><button class="sugg">Throwbacks</button></div></div></div>
+      <div id="results"><div class="sugg-wrap"><h4>Search for a song or artist</h4><p>Find high-energy tracks to keep your workout moving.</p><div class="suggs"><button class="sugg" data-q="year:2025-2026 genre:pop">Top 40</button><button class="sugg" data-q='year:2024-2026 genre:"dance pop"'>High rotation</button><button class="sugg" data-q="genre:metal">Rock &amp; metal</button><button class="sugg" data-q="gym hip hop">Hip-hop &amp; rap</button><button class="sugg" data-q='genre:"dance pop"'>High-energy pop</button><button class="sugg" data-q="year:1980-1989 genre:rock">Classic 80s</button><button class="sugg" data-q="year:1990-1999 genre:dance">Classic 90s</button><button class="sugg" data-q="year:2000-2009">Classic 2000s</button></div></div></div>
     </div>
     <div class="tab hidden" id="tab-lists"></div>
     <div class="tab hidden" id="tab-queue"></div>
@@ -314,7 +314,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.6';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -545,11 +545,11 @@ $('#vol').addEventListener('change', e => { volDragging = false;
 
 /* ---------- adding songs ---------- */
 const trackMap = new Map();
-const EMPTY_SEARCH = `<div class="sugg-wrap"><h4>Search for a song or artist</h4><p>Try a favourite, a singalong or a party classic.</p><div class="suggs"><button class="sugg">Party classics</button><button class="sugg">Singalongs</button><button class="sugg">80s hits</button><button class="sugg">Aussie anthems</button><button class="sugg">Dance hits</button><button class="sugg">Throwbacks</button></div></div>`;
+const EMPTY_SEARCH = `<div class="sugg-wrap"><h4>Search for a song or artist</h4><p>Find high-energy tracks to keep your workout moving.</p><div class="suggs"><button class="sugg" data-q="year:2025-2026 genre:pop">Top 40</button><button class="sugg" data-q='year:2024-2026 genre:"dance pop"'>High rotation</button><button class="sugg" data-q="genre:metal">Rock &amp; metal</button><button class="sugg" data-q="gym hip hop">Hip-hop &amp; rap</button><button class="sugg" data-q='genre:"dance pop"'>High-energy pop</button><button class="sugg" data-q="year:1980-1989 genre:rock">Classic 80s</button><button class="sugg" data-q="year:1990-1999 genre:dance">Classic 90s</button><button class="sugg" data-q="year:2000-2009">Classic 2000s</button></div></div>`;
 $('#results').addEventListener('click', e => {
   const sg = e.target.closest('.sugg'); if (!sg) return;
   e.stopPropagation();
-  $('#q').value = sg.textContent; $('#qClear').classList.remove('hidden'); search(sg.textContent, 0);
+  $('#q').value = sg.textContent; $('#qClear').classList.remove('hidden'); search(sg.dataset.q || sg.textContent, 0);
 });
 async function addTrack(t, who) {
   if (!t) return false;
