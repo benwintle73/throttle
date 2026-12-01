@@ -178,6 +178,8 @@ body.guest button.row .dur{display:none}
 .mq-on.mq-end{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%);mask-image:linear-gradient(90deg,transparent,#000 15%)}
 body.time-up .row .add:not(.addone){opacity:.35}
 body.time-up #addAllBtn{opacity:.45}
+.relogin{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;justify-content:center;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;background:#7a4a00;color:#fff;font-weight:700;font-size:14px;text-align:center}
+.relogin button{padding:7px 14px;border-radius:99px;background:#fff;color:#000;font-weight:800;flex:none}
 .now-fav{margin-top:12px;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:800;font-size:15px;transition:transform .15s,background .2s}
 .now-fav:active{transform:scale(.92)}
 .now-fav.on{background:rgba(255,64,119,.2);border-color:rgba(255,64,119,.6);color:#ff7aa2}
@@ -280,6 +282,7 @@ body.party .arch{width:min(100%,30vh,340px)}
   </div>
 </div>
 
+<div id="reloginBar" class="relogin host-only hidden"><span id="reloginTxt"></span><button id="reloginBtn">Log in again</button></div>
 <header>
   <span class="logo">JUKEBOX247 <small class="ver" id="ver"></small></span>
   <button class="pill host-only" id="deviceBtn" title="Choose speaker"><svg viewBox="0 0 24 24"><path d="M17 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-5 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 16a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span id="deviceName">No speaker</span></button>
@@ -339,7 +342,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.5';
+const APP_VERSION = '5.6';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -457,6 +460,8 @@ async function handleCallback() {
   if (p.get('state') !== store.get('state')) { toast('Login check failed, try again'); return; }
   try {
     await tokenRequest({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: REDIRECT, code_verifier: store.get('verifier') });
+    store.set('loginAt', Date.now()); // Spotify logins last 180 days
+    $('#reloginBar')?.remove();
   } catch (e) { toast(e.message); }
   store.del('verifier'); store.del('state');
 }
@@ -526,6 +531,16 @@ function showSpBlocked() {
 // Ask Spotify as little as possible (it has a daily limit): work the progress bar out locally and only check
 // when the song should have ended, every 20 seconds otherwise, or straight away when the speaker says something changed.
 let lastPollAt = 0;
+// Spotify logins run out after 180 days: warn on the jukebox screen for the last 14 days
+const LOGIN_DAYS = 180;
+function checkLoginAge() {
+  if (GUEST || !tok) return;
+  if (!store.get('loginAt')) store.set('loginAt', Date.now());
+  const left = Math.ceil(LOGIN_DAYS - (Date.now() - store.get('loginAt')) / 86400000);
+  const bar = $('#reloginBar'); if (!bar) return;
+  bar.classList.toggle('hidden', left > 14);
+  $('#reloginTxt').textContent = left > 0 ? `⚠️ The Spotify login runs out in ${left} day${left === 1 ? '' : 's'}. Log in again to keep the music going.` : '⚠️ The Spotify login has run out. Log in again to keep the music going.';
+}
 function pollIfDue() {
   if (!tok) return;
   const sinceLast = Date.now() - lastPollAt;
@@ -1326,6 +1341,8 @@ function showGate() {
   // Timers run in a Web Worker: browsers slow page timers to about once a minute when the screen is off
   // or the window is in the background, but leave worker timers alone, so the party keeps full speed.
   every(1000, pollIfDue);
+  checkLoginAge(); every(3600000, checkLoginAge);
+  $('#reloginBtn').onclick = () => login();
   every(120000, loadQueue); // the queue also reloads whenever the song changes or a guest song is added
   if (party && !store.get('lastParty')) store.set('lastParty', party);
   renderParty(); partySync();
