@@ -134,6 +134,7 @@ button.row:hover{background:var(--card)}
 .steps input{width:100%;margin-top:6px;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);outline:none}
 .big{font-size:18px;padding:16px 34px}
 
+#timeLeft{max-width:none!important}
 /* party mode */
 body.guest .host-only,body.guest #lockBtn,body.guest .tabs [data-tab=lists]{display:none!important}
 body.party .arch{width:min(100%,32vh,360px)}
@@ -296,6 +297,7 @@ async function fn(action, body = {}) {
   if (j.error === 'time_up') { showTimeUp(j.resets_in); const e = new Error('Your hour is up'); e.status = 403; throw e; }
   if (!j.ok) { const e = new Error(j.error || 'Something went wrong'); e.status = r?.status; throw e; }
   if (GUEST && j.left != null) accessEnds = Date.now() + j.left;
+  if (GUEST && j.songs_left != null) songsLeftN = j.songs_left;
   return j;
 }
 let qrLib = null;
@@ -482,7 +484,7 @@ async function addTrack(t, who) {
 }
 
 /* ---------- guest side ---------- */
-let guestInfo = null, accessEnds = 0, timeUp = false;
+let guestInfo = null, accessEnds = 0, timeUp = false, songsLeftN = null;
 function showTimeUp(resetsIn) {
   timeUp = true;
   const back = new Date(Date.now() + (resetsIn || 0));
@@ -498,14 +500,14 @@ setInterval(() => {
   const ms = accessEnds - Date.now();
   if (ms <= 0) { if (!timeUp) pollInfo(); el.textContent = '⏱ 0:00'; return; }
   const m = Math.floor(ms / 60000), sec = Math.floor(ms / 1000) % 60;
-  el.textContent = '⏱ ' + m + ':' + String(sec).padStart(2, '0') + ' left';
+  el.textContent = '⏱ ' + m + ':' + String(sec).padStart(2, '0') + (songsLeftN != null ? ' · 🎵 ' + songsLeftN + ' left' : ' left');
   el.classList.remove('hidden');
 }, 1000);
 async function guestAdd(t) {
   try {
     await fn('add', { code: PARTY_CODE, ...slim(t) });
     upNext.add(t.uri);
-    toast('✓ Sent to the jukebox: ' + t.name);
+    toast('✓ Sent: ' + t.name + (songsLeftN != null ? ` (${songsLeftN} song${songsLeftN === 1 ? '' : 's'} left)` : ''));
     setTimeout(pollInfo, 4000);
   } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
 }
