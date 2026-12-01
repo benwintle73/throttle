@@ -314,7 +314,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '3.6';
+const APP_VERSION = '3.7';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -355,7 +355,7 @@ async function fn(action, body = {}) {
   try {
     const headers = { 'Content-Type': 'application/json' };
     if (GUEST && sb) { const { data } = await sb.auth.getSession(); if (data.session) headers.Authorization = 'Bearer ' + data.session.access_token; }
-    r = await fetch(FN, { method: 'POST', headers, body: JSON.stringify({ action, ...body }) });
+    r = await fetch(FN, { method: 'POST', headers, body: JSON.stringify({ action, ...body }), signal: AbortSignal.timeout?.(20000) });
     j = await r.json();
   } catch { j = { ok: false, error: 'Connection problem, try again' }; }
   if (j.error === 'too_far') { const e = new Error("You need to be at the party to add songs 📍"); e.status = 403.1; throw e; }
@@ -447,7 +447,7 @@ function logout() { tok = null; store.del('token'); try { player?.disconnect(); 
 async function api(path, { method = 'GET', body } = {}, retry = true) {
   const t = await getToken();
   if (!t) throw new Error('Not logged in');
-  const r = await fetch(API + path, { method, body: body ? JSON.stringify(body) : undefined,
+  const r = await fetch(API + path, { method, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout?.(20000),
     headers: { Authorization: 'Bearer ' + t, ...(body ? { 'Content-Type': 'application/json' } : {}) } });
   if (r.status === 401 && retry) { await refresh(); return api(path, { method, body }, false); }
   if (r.status === 429 && retry) { await sleep((+r.headers.get('Retry-After') || 2) * 1000); return api(path, { method, body }, false); }
@@ -969,15 +969,15 @@ $('#lockBtn').onclick = () => {
 };
 
 /* ---------- party mode (host) ---------- */
-let party = store.get('party'), syncing = false, locWarned = false, hostLocTry = 0, hostLocBusy = false;
+let party = store.get('party'), syncing = 0, locWarned = false, hostLocTry = 0, hostLocBusy = false;
 // Host location for the "at the party" check. Asks once; after a failure waits 10 minutes before trying again,
 // and never asks while the browser has location blocked, so the permission popup doesn't keep coming back.
 async function hostLoc() {
   if (lastLoc && Date.now() - lastLocAt < 15 * 60000) return lastLoc;
   if (hostLocBusy || Date.now() - hostLocTry < 10 * 60000) return lastLoc || undefined;
-  try { if ((await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'denied') { hostLocTry = Date.now(); warnLoc(); return undefined; } } catch {}
+  try { if ((await Promise.race([navigator.permissions?.query({ name: 'geolocation' }), sleep(3000)]))?.state === 'denied') { hostLocTry = Date.now(); warnLoc(); return undefined; } } catch {}
   hostLocBusy = true; hostLocTry = Date.now();
-  try { return await getLoc(15 * 60000); }
+  try { return await Promise.race([getLoc(15 * 60000), sleep(20000).then(() => { throw new Error('timeout'); })]); }
   catch { warnLoc(); return undefined; }
   finally { hostLocBusy = false; }
 }
@@ -994,8 +994,9 @@ async function renderParty() {
   try { $('#qrSmall').innerHTML = await qrSvg(partyUrl()); } catch {}
 }
 async function partySync() {
-  if (!party || syncing || !tok) return;
-  syncing = true;
+  if (!party || !tok) return;
+  if (syncing && Date.now() - syncing < 30000) return; // a sync stuck for 30s is abandoned
+  const me = syncing = Date.now();
   try {
     await getToken();
     if (document.hidden || Date.now() - stateAt > 5000) await poll(); // never send guests a stale song
@@ -1003,12 +1004,12 @@ async function partySync() {
     const now = it ? { ...slim(it), progress: Math.min(it.duration_ms, state.progress_ms + (state.is_playing ? Date.now() - stateAt : 0)), playing: !!state.is_playing, at: Date.now() } : null;
     const near = store.get('near', true);
     let loc;
-    if (near) loc = await hostLoc();
+    if (near) { loc = lastLoc || undefined; hostLoc().catch(() => {}); }
     const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc });
     for (const r of j.requests) await addTrack(toTrack(r), r.guest_name || 'A guest');
   } catch (e) {
     if (e.status === 404) { party = null; store.del('party'); renderParty(); toast('Party ended'); }
-  } finally { syncing = false; }
+  } finally { if (syncing === me) syncing = 0; }
 }
 async function startParty() {
   await getToken();
