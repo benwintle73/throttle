@@ -176,6 +176,8 @@ body.guest button.row .dur{display:none}
   -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
 .mq-on::-webkit-scrollbar{display:none}
 .mq-on.mq-end{-webkit-mask-image:linear-gradient(90deg,transparent,#000 15%);mask-image:linear-gradient(90deg,transparent,#000 15%)}
+body.time-up .row .add:not(.addone){opacity:.35}
+body.time-up #addAllBtn{opacity:.45}
 .now-fav{margin-top:12px;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:800;font-size:15px;transition:transform .15s,background .2s}
 .now-fav:active{transform:scale(.92)}
 .now-fav.on{background:rgba(255,64,119,.2);border-color:rgba(255,64,119,.6);color:#ff7aa2}
@@ -337,7 +339,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.0';
+const APP_VERSION = '5.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -387,9 +389,10 @@ async function fn(action, body = {}) {
   if (j.error === 'too_far') { const e = new Error("You need to be at the party to add songs 📍"); e.status = 403.1; throw e; }
   if (j.error === 'need_location') { locationHelp(); const e = new Error('Location needed'); e.status = 428; throw e; }
   if (j.error === 'sign_in') { showSignIn(); const e = new Error('Please sign in'); e.status = 401; throw e; }
-  if (j.error === 'time_up') { showTimeUp(j.resets_in); const e = new Error('Your time is up'); e.status = 403; throw e; }
+  if (j.error === 'time_up') { setTimeUp(true); toast("Your 2 hours are up ⏱ You can add songs again after midnight"); const e = new Error('Your time is up'); e.status = 403; throw e; }
   if (!j.ok) { const e = new Error(j.error || 'Something went wrong'); e.status = r?.status; throw e; }
-  if (GUEST && 'left' in j) accessEnds = j.left == null ? 0 : Date.now() + j.left;
+  if (GUEST && 'time_up' in j) setTimeUp(!!j.time_up);
+  if (GUEST && 'left' in j && !timeUp) accessEnds = j.left == null ? 0 : Date.now() + j.left;
   if (GUEST && j.songs_left != null) songsLeftN = j.songs_left;
   if (GUEST && j.queued != null) { queuedN = j.queued; inARow = j.in_a_row || 2; renderStatus(); }
   return j;
@@ -606,12 +609,20 @@ const fmtLeft = ms => { const h = Math.floor(ms / 3600000), m = Math.floor(ms / 
 function renderStatus() {
   const el = $('#statusStrip'); if (!GUEST || !el) return;
   if (hostStale) { el.classList.remove('hidden', 'ok'); el.classList.add('full'); el.innerHTML = "⚠ The jukebox screen isn't responding. Songs you add will go in once it's back."; return; }
+  if (timeUp) { el.classList.remove('hidden', 'ok'); el.classList.add('full'); el.innerHTML = "⏱ Your 2 hours are up for today. You can add songs again after midnight. Keep browsing and saving favourites ♥"; return; }
   if (queuedN == null) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden', 'full', 'ok');
   if (!accessEnds && songsLeftN === 10 && !queuedN) { el.innerHTML = '⏱ Your 2 hours start with your first song'; return; }
   if (songsLeftN === 0 && !queuedN) { el.innerHTML = "🎉 You've used all 10 songs today"; return; }
   el.classList.add('ok');
   el.innerHTML = queuedN ? `🎵 ${queuedN} of yours in the queue · max ${inARow} in a row` : `Add as many as you like · max ${inARow} of yours play in a row`;
+}
+// time's up only stops adding songs: they can still watch, browse, save favourites and change their name
+function setTimeUp(on) {
+  if (timeUp === on) return;
+  timeUp = on; document.body.classList.toggle('time-up', on);
+  if (on) accessEnds = 0;
+  renderStatus();
 }
 function showTimeUp(resetsIn) {
   timeUp = true;
@@ -624,6 +635,7 @@ function showTimeUp(resetsIn) {
 }
 setInterval(() => {
   const el = $('#timeLeft'); if (!GUEST || !el) return;
+  if (timeUp) { el.textContent = "⏱ Time's up · resets at midnight"; el.classList.remove('hidden'); return; }
   if (!accessEnds) {
     if (songsLeftN != null) { el.textContent = '⏱ 2h · 🎵 ' + songsLeftN + ' songs'; el.classList.remove('hidden'); }
     return;
@@ -681,7 +693,7 @@ $('#googleBtn').onclick = async () => {
   catch (e) { toast('Sign-in failed, try again'); }
 };
 async function pollInfo() {
-  if (document.hidden || timeUp) return;
+  if (document.hidden) return;
   try {
     const j = await fn('info', { code: PARTY_CODE });
     guestInfo = j; clean = !!j.clean;
