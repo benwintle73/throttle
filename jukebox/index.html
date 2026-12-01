@@ -358,7 +358,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.4';
+const APP_VERSION = '6.5';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -366,6 +366,8 @@ const GUEST = !!PARTY_CODE;
 // Guests use the JUKEBOX247 address; the host screen stays where Spotify expects it.
 const GUEST_BASE = 'https://jukebox247.github.io/';
 if (GUEST && location.hostname.endsWith('github.io') && location.origin + '/' !== GUEST_BASE) location.replace(GUEST_BASE + '?party=' + PARTY_CODE);
+// the jukebox screen lives at the JUKEBOX247 address too now: the old address just forwards (only one jukebox screen should run)
+else if (location.hostname === 'benwintle73.github.io') location.replace(GUEST_BASE + location.hash);
 const SB_URL = 'https://nkkhbtrrytctpfwjenrz.supabase.co';
 const SB_KEY = 'sb_publishable_1bZLkfdxFTM4w3SWqPklDw_l3leLxxl';
 let sb = null; // Supabase client, guests only (Google sign-in)
