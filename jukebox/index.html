@@ -313,7 +313,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -572,11 +572,12 @@ async function addTrack(t, who) {
 }
 
 /* ---------- guest side ---------- */
-let guestInfo = null, accessEnds = 0, timeUp = false, songsLeftN = null, waitingN = null, maxWaitN = 2;
+let guestInfo = null, accessEnds = 0, timeUp = false, songsLeftN = null, waitingN = null, maxWaitN = 2, hostStale = false;
 const fmtLeft = ms => { const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, sec = Math.floor(ms / 1000) % 60;
   return h ? `${h}h ${m}m` : m ? `${m}m` : `${sec}s`; };
 function renderStatus() {
   const el = $('#statusStrip'); if (!GUEST || !el) return;
+  if (hostStale) { el.classList.remove('hidden', 'ok'); el.classList.add('full'); el.innerHTML = "⚠ The jukebox screen isn't responding. Songs you add will go in once it's back."; return; }
   if (waitingN == null) { el.classList.add('hidden'); return; }
   const dots = '<span class="slots">' + Array.from({ length: maxWaitN }, (_, i) => `<i class="${i < waitingN ? 'on' : ''}"></i>`).join('') + '</span>';
   el.classList.remove('hidden', 'full', 'ok');
@@ -657,8 +658,10 @@ async function pollInfo() {
   try {
     const j = await fn('info', { code: PARTY_CODE });
     guestInfo = j; clean = !!j.clean;
+    hostStale = (j.host_age || 0) > 60; // the jukebox screen hasn't checked in for a minute: don't trust "now playing"
     const n = j.now;
-    state = n ? { item: toTrack(n), progress_ms: Math.min(n.dur || 0, (n.progress || 0) + (n.playing ? Math.max(0, Date.now() - n.at) : 0)), is_playing: !!n.playing } : null;
+    state = n ? { item: toTrack(n), progress_ms: Math.min(n.dur || 0, (n.progress || 0) + (n.playing && !hostStale ? Math.max(0, Date.now() - n.at) : 0)), is_playing: !!n.playing && !hostStale } : null;
+    renderStatus();
     stateAt = Date.now();
     renderNow();
     renderGuestQueue();
@@ -687,7 +690,7 @@ async function toggleSave(uri) {
   } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
 }
 function renderMine() {
-  const mine = guestInfo?.mine || [], saved = guestInfo?.saved || [], nowUri = guestInfo?.now?.uri;
+  const mine = guestInfo?.mine || [], saved = guestInfo?.saved || [], nowUri = hostStale ? null : guestInfo?.now?.uri;
   const nextUris = new Set((guestInfo?.next || []).map(s => s.uri));
   saved.forEach(x => trackMap.set(x.uri, toTrack(x)));
   const waitingUris = new Set(mine.filter(r => r.status !== 'played').map(r => r.uri));
@@ -754,7 +757,7 @@ function renderGuestQueue() {
   upNext = new Set(next.map(s => s.uri));
   const now = guestInfo?.now;
   const mineUris = new Set((guestInfo?.mine || []).map(r => r.uri));
-  $('#tab-queue').innerHTML = (now ? '<div class="label">Now playing</div>' + trackRow(toTrack(now), { static: true, now: true, yours: mineUris.has(now.uri) }) : '') +
+  $('#tab-queue').innerHTML = (now ? `<div class="label">${hostStale ? 'Last playing' : 'Now playing'}</div>` + trackRow(toTrack(now), { static: true, now: true, yours: mineUris.has(now.uri) }) : '') +
     (next.length ? '<div class="label">Up next</div>' + next.map(s => trackRow(toTrack(s), { static: true, yours: mineUris.has(s.uri) })).join('') : '') ||
     '<div class="hint">Nothing queued yet. Search for a song to add it.</div>';
 }
