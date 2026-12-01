@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0614">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Jukebox</title>
+<meta name="apple-mobile-web-app-title" content="JUKEBOX247">
+<meta name="application-name" content="JUKEBOX247">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<title>JUKEBOX247</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
@@ -124,7 +126,7 @@ button.row:hover{background:var(--card)}
 /* gate */
 #gate{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:20px;background:var(--bg);overflow-y:auto}
 .gate-card{width:min(100%,520px);text-align:center}
-.gate-card .logo{font-size:54px;display:block;margin-bottom:6px}
+.gate-card .logo{font-size:clamp(34px,11vw,54px);display:block;margin-bottom:6px}
 .gate-card > p{color:var(--dim);margin-bottom:24px}
 .steps{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px}
 .steps ol{padding-left:20px;line-height:1.6}
@@ -135,6 +137,13 @@ button.row:hover{background:var(--card)}
 .big{font-size:18px;padding:16px 34px}
 
 #timeLeft{max-width:none!important}
+.save-card{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:12px;border-radius:14px;background:linear-gradient(90deg,rgba(255,61,139,.22),rgba(45,226,230,.18));border:1px solid var(--line)}
+.save-card b{display:block;font-size:14px}.save-card small{color:var(--dim);font-size:12px}
+.save-card .x{margin-left:auto;font-size:20px;color:var(--dim);padding:4px 8px}
+.howto{counter-reset:s;list-style:none;padding:0;margin:0 0 14px}
+.howto li{counter-increment:s;position:relative;padding:10px 10px 10px 44px;margin-bottom:6px;border-radius:12px;background:var(--card);line-height:1.4}
+.howto li::before{content:counter(s);position:absolute;left:10px;top:9px;width:24px;height:24px;border-radius:50%;background:var(--pink);display:grid;place-items:center;font-weight:800;font-size:13px}
+.sheet h3{font-size:15px;margin:14px 0 8px;color:var(--orange)}
 /* party mode */
 body.guest .host-only,body.guest #lockBtn,body.guest .tabs [data-tab=lists]{display:none!important}
 body.party .arch{width:min(100%,32vh,360px)}
@@ -167,7 +176,7 @@ body.party .arch{width:min(100%,32vh,360px)}
 
 <div id="gate">
   <div class="gate-card">
-    <span class="logo">JUKEBOX</span>
+    <span class="logo">JUKEBOX247</span>
     <p>Pick a song. Join the queue. Turn it up.</p>
     <div id="setup" class="hidden">
       <div class="steps">
@@ -182,7 +191,7 @@ body.party .arch{width:min(100%,32vh,360px)}
     </div>
     <div id="signin" class="hidden">
       <p style="font-size:18px;margin-bottom:6px;color:#fff"><b>Sign in to pick songs</b></p>
-      <p style="color:var(--dim);margin-bottom:22px;font-size:14px">You get 10 songs. Your hour starts when you pick your first one.</p>
+      <p style="color:var(--dim);margin-bottom:22px;font-size:14px">You get 10 songs and 1 hour a day. Your hour starts when you pick your first song.</p>
       <button class="btn big" id="googleBtn" style="background:#fff;color:#1f1f1f;display:inline-flex;align-items:center;gap:12px">
         <svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.2C1 16.4 0 20.1 0 24s.9 7.6 2.6 10.9l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>
         Sign in with Google</button>
@@ -197,7 +206,7 @@ body.party .arch{width:min(100%,32vh,360px)}
 </div>
 
 <header>
-  <span class="logo">JUKEBOX</span>
+  <span class="logo">JUKEBOX247</span>
   <button class="pill host-only" id="deviceBtn" title="Choose speaker"><svg viewBox="0 0 24 24"><path d="M17 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-5 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 16a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span id="deviceName">No speaker</span></button>
   <button class="icon-btn host-only" id="partyBtn" title="Party QR code"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-5 0h3v3h-3v-3zm3 3h2v2h-2v-2zm-3 3h3v2h-3v-2zm5 0h3v2h-3v-2zm0-3h3v2h-3v-2z"/></svg></button>
   <button class="icon-btn host-only" id="fsBtn" title="Full screen"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
@@ -229,6 +238,7 @@ body.party .arch{width:min(100%,32vh,360px)}
     </nav>
     <div class="tab" id="tab-search">
       <div class="search"><input id="q" type="search" placeholder="Search songs or artists…" autocomplete="off" enterkeyhint="search"></div>
+      <div class="save-card hidden" id="saveCard"><span style="font-size:26px">📲</span><span><b>Save JUKEBOX247 to your home screen</b><small>One tap to get back in next party</small></span><button class="x" id="saveX" aria-label="Dismiss">×</button></div>
       <div id="results"><div class="hint">Type a song or artist, then tap it to add it to the queue.</div></div>
     </div>
     <div class="tab hidden" id="tab-lists"></div>
@@ -385,7 +395,7 @@ let player = null, webDeviceId = store.get('webdev');
 function initSDK() {
   if (document.getElementById('sdk')) return;
   window.onSpotifyWebPlaybackSDKReady = () => {
-    player = new Spotify.Player({ name: 'Jukebox', getOAuthToken: cb => getToken().then(cb), volume: 0.8 });
+    player = new Spotify.Player({ name: 'JUKEBOX247', getOAuthToken: cb => getToken().then(cb), volume: 0.8 });
     player.addListener('ready', ({ device_id }) => { webDeviceId = device_id; store.set('webdev', device_id); });
     player.addListener('not_ready', () => { webDeviceId = null; });
     player.addListener('player_state_changed', () => poll());
@@ -425,7 +435,7 @@ function renderNow() {
     $('#title').textContent = it.name; $('#artist').textContent = artists(it);
     $('#dur').textContent = fmt(it.duration_ms);
     if (big) document.body.style.setProperty('--art', `url("${big}")`);
-    document.title = it.name + ' · Jukebox';
+    document.title = it.name + ' · JUKEBOX247';
     loadQueue();
   }
 }
@@ -487,11 +497,10 @@ async function addTrack(t, who) {
 let guestInfo = null, accessEnds = 0, timeUp = false, songsLeftN = null;
 function showTimeUp(resetsIn) {
   timeUp = true;
-  const back = new Date(Date.now() + (resetsIn || 0));
-  const sameDay = back.toDateString() === new Date().toDateString();
-  const when = back.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (sameDay ? ' today' : ' tomorrow');
+  const when = 'midnight';
   document.querySelectorAll('.backdrop').forEach(b => b.remove());
-  $('#ended').innerHTML = `<b style="color:#fff;font-size:22px">Your hour's up ⏱</b><br>Thanks for picking songs!<br>You can pick again from <b style="color:var(--orange)">${esc(when)}</b>.`;
+  $('#ended').innerHTML = `<b style="color:#fff;font-size:22px">Your hour's up ⏱</b><br>Thanks for picking songs!<br>Your hour and 10 songs reset at <b style="color:var(--orange)">${esc(when)}</b>.<br><br><span style="font-size:15px">📲 Save JUKEBOX247 to your home screen so it's one tap away next time.</span><br><button class="btn ghost" id="howSave" style="margin-top:12px">Show me how</button>`;
+  $('#howSave').onclick = homeScreenHelp;
   $('#gate').classList.remove('hidden'); $('#ended').classList.remove('hidden');
   $('#setup').classList.add('hidden'); $('#login').classList.add('hidden'); $('#signin').classList.add('hidden');
 }
@@ -516,6 +525,17 @@ async function guestAdd(t) {
     setTimeout(pollInfo, 4000);
   } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
 }
+function homeScreenHelp() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(navigator.userAgent);
+  const iphoneSteps = `<h3>iPhone</h3><ol class="howto"><li>Open this page in <b>Safari</b></li><li>Tap the <b>Share</b> button (square with an arrow ⬆︎)</li><li>Scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b></li></ol>`;
+  const androidSteps = `<h3>Android</h3><ol class="howto"><li>Open this page in <b>Chrome</b></li><li>Tap the <b>⋮</b> menu (top right)</li><li>Tap <b>Add to Home screen</b>, then <b>Add</b></li></ol>`;
+  const bd = sheet(`<h2>📲 Save to your home screen</h2><p>Next party, just tap the JUKEBOX247 icon. You'll stay signed in, and your hour and 10 songs reset every night at midnight.</p>
+    ${ios ? iphoneSteps : android ? androidSteps : iphoneSteps + androidSteps}<button class="btn" id="gotIt">Got it</button>`);
+  bd.querySelector('#gotIt').onclick = () => { bd.remove(); store.set('saveSeen', true); $('#saveCard').classList.add('hidden'); };
+}
+$('#saveCard').addEventListener('click', e => { if (!e.target.closest('#saveX')) homeScreenHelp(); });
+$('#saveX').onclick = () => { store.set('saveSeen', true); $('#saveCard').classList.add('hidden'); };
 function showSignIn() {
   $('#gate').classList.remove('hidden'); $('#signin').classList.remove('hidden');
   ['#setup', '#login', '#ended'].forEach(id => $(id).classList.add('hidden'));
@@ -762,12 +782,12 @@ async function printPoster() {
   const svg = await qrSvg(partyUrl());
   const w = window.open('', '_blank');
   if (!w) { toast('Allow pop-ups to print the poster'); return; }
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jukebox QR · ${esc(party.code)}</title>
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>JUKEBOX247 QR · ${esc(party.code)}</title>
     <style>@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;text-align:center;color:#0b0614;margin:0;padding:30px}
     h1{font-size:54px;margin:0 0 6px;letter-spacing:2px}h2{font-size:26px;font-weight:600;margin:0 0 30px;color:#8a5cff}
     .qr{width:min(78vw,520px);margin:0 auto}.qr svg{width:100%;height:auto;display:block}
     p{font-size:20px;margin:26px 0 6px}.code{font-size:34px;font-weight:800;letter-spacing:8px;color:#ff3d8b}</style></head>
-    <body><h1>🎵 JUKEBOX</h1><h2>Pick the next song!</h2><div class="qr">${svg}</div>
+    <body><h1>🎵 JUKEBOX247</h1><h2>Pick the next song!</h2><div class="qr">${svg}</div>
     <p>Scan with your phone camera and sign in with Google</p><div class="code">${esc(party.code)}</div>
     <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
   w.document.close();
@@ -775,7 +795,7 @@ async function printPoster() {
 async function sharePartyLink() {
   const url = partyUrl();
   try {
-    if (navigator.share) await navigator.share({ title: 'Jukebox', text: 'Pick a song for the party 🎵', url });
+    if (navigator.share) await navigator.share({ title: 'JUKEBOX247', text: 'Pick a song for the party 🎵', url });
     else { await navigator.clipboard.writeText(url); toast('Link copied'); }
   } catch {}
 }
@@ -823,6 +843,8 @@ function showGate() {
 (async function boot() {
   if (GUEST) {
     document.body.classList.add('guest');
+    store.set('guestParty', PARTY_CODE);
+    if (!store.get('saveSeen')) $('#saveCard').classList.remove('hidden');
     $('#gate').classList.add('hidden');
     try { sb = await loadSB(); } catch { toast('Could not load sign-in, check your connection'); return; }
     const { data } = await sb.auth.getSession();
@@ -834,6 +856,9 @@ function showGate() {
     setInterval(pollInfo, 5000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) pollInfo(); });
     return;
+  }
+  if (!tok && store.get('guestParty') && !new URLSearchParams(location.search).has('code')) {
+    location.replace(REDIRECT + '?party=' + store.get('guestParty')); return;
   }
   if (store.get('locked')) setLocked(true);
   if (clientId) await handleCallback();
