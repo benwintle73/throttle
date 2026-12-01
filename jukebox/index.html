@@ -172,6 +172,11 @@ button.row:hover{background:var(--card)}
 .fav:active{transform:scale(.88)}
 .fav.on{color:var(--pink);background:rgba(255,64,119,.18)}
 body.guest button.row .dur{display:none}
+/* long song names: show the start for a few seconds, then slowly scroll to the end and back */
+.mq-on{text-overflow:clip!important}
+.mq{display:inline-block;padding-right:2px;animation:mq var(--mq-t,10s) ease-in-out infinite}
+@keyframes mq{0%,22%{transform:translateX(0)}55%,72%{transform:translateX(calc(-1 * var(--mq-d)))}95%,100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.mq{animation:none}.mq-on{text-overflow:ellipsis!important}}
 .now-fav{margin-top:12px;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:800;font-size:15px;transition:transform .15s,background .2s}
 .now-fav:active{transform:scale(.92)}
 .now-fav.on{background:rgba(255,64,119,.2);border-color:rgba(255,64,119,.6);color:#ff7aa2}
@@ -328,7 +333,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '4.3';
+const APP_VERSION = '4.4';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -942,6 +947,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   ['search', 'lists', 'queue', 'mine'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
   if (b.dataset.tab === 'lists' && !listsLoaded) loadLists();
   if (b.dataset.tab === 'queue') loadQueue();
+  requestAnimationFrame(marquee);
 });
 
 /* ---------- sheets ---------- */
@@ -970,6 +976,21 @@ function nameSheet() {
   bd.querySelector('#nameSave').onclick = () => { const v = inp.value.trim(); if (!v) return toast('Type a name or tap 🎲'); save(v); };
   bd.querySelector('#nameReset')?.addEventListener('click', () => save(''));
 }
+function marquee() {
+  document.querySelectorAll('.rt b, .rt small').forEach(el => {
+    if (el.querySelector('.mq')) return;
+    const over = el.scrollWidth - el.clientWidth;
+    if (over < 6) return;
+    const inner = document.createElement('span'); inner.className = 'mq';
+    while (el.firstChild) inner.appendChild(el.firstChild);
+    el.appendChild(inner); el.classList.add('mq-on');
+    inner.style.setProperty('--mq-d', over + 'px');
+    inner.style.setProperty('--mq-t', (7 + over / 25).toFixed(1) + 's'); // slow and steady
+  });
+}
+let mqQueued = false;
+new MutationObserver(() => { if (mqQueued) return; mqQueued = true; requestAnimationFrame(() => { mqQueued = false; marquee(); }); })
+  .observe(document.body, { childList: true, subtree: true });
 function sheet(html) {
   const bd = document.createElement('div'); bd.className = 'backdrop';
   bd.innerHTML = `<div class="sheet">${html}</div>`;
