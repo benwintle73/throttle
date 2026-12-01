@@ -137,6 +137,7 @@ button.row:hover{background:var(--card)}
 .big{font-size:18px;padding:16px 34px}
 
 #timeLeft{max-width:none!important}
+#refreshBtn.spinning svg{animation:rot .6s linear infinite}
 .ver{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--dim);-webkit-text-fill-color:var(--dim);letter-spacing:0;vertical-align:middle}
 #updateBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:99px;background:#fff;color:#0b0614;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.5);white-space:nowrap}
 #updateBar button{padding:8px 16px;border-radius:99px;background:var(--pink);color:#fff;font-weight:800}
@@ -195,6 +196,9 @@ body.party .arch{width:min(100%,32vh,360px)}
   header .logo{font-size:20px}
   header{gap:8px;padding-left:16px;padding-right:16px}
   #fsBtn{display:none}
+  body.guest header .logo{font-size:17px}
+  body.guest .ver{font-size:9px}
+  body.guest #timeLeft{padding:7px 10px;font-size:12px}
   body.guest .arch{width:min(55vw,210px)}
 }
 </style>
@@ -239,6 +243,7 @@ body.party .arch{width:min(100%,32vh,360px)}
   <button class="icon-btn host-only" id="fsBtn" title="Full screen"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
   <button class="icon-btn host-only" id="settingsBtn" title="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
   <span class="pill hidden" id="timeLeft"></span>
+  <button class="icon-btn" id="refreshBtn" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
   <button class="icon-btn" id="lockBtn" title="Party lock"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg></button>
 </header>
 
@@ -290,7 +295,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -961,6 +966,7 @@ async function checkUpdate() {
   } catch {}
 }
 $('#updateBtn').onclick = updateNow;
+$('#refreshBtn').onclick = () => { $('#refreshBtn').classList.add('spinning'); updateNow(); };
 setInterval(checkUpdate, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 if (/[?&]v=\d+/.test(location.search)) history.replaceState({}, '', location.pathname + location.search.replace(/[?&]v=\d+/, '').replace(/^&/, '?'));
