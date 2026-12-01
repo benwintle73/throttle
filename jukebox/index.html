@@ -331,7 +331,7 @@ body.party .arch{width:min(100%,30vh,340px)}
 (() => {
 'use strict';
 // Optional: hard-code your Client ID here to skip the setup screen on new devices.
-const CLIENT_ID_DEFAULT = '63f7d09a495c47f0a11fbe9b47cbaba5';
+const CLIENT_ID_DEFAULT = '9af19c0a4ad14043ae0d87c1242f8572'; // JUKEBOX247 Spotify app (Dec 2026)
 
 const SCOPES = [
   'user-read-playback-state','user-modify-playback-state','user-read-currently-playing',
@@ -339,7 +339,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.4';
+const APP_VERSION = '5.5';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -367,6 +367,8 @@ const store = {
 };
 let clientId = CLIENT_ID_DEFAULT || store.get('client');
 let tok = store.get('token');
+// a Spotify login belongs to the Spotify app it came from: after switching apps, log in again
+if (tok && store.get('tokenClient') !== clientId) { tok = null; store.del('token'); store.del('spBlocked'); }
 let clean = store.get('cleanOn', true); // clean mode is on unless the host turns it off
 let pin = store.get('pin');
 
@@ -436,7 +438,7 @@ async function login() {
 }
 function saveTok(j) {
   tok = { access: j.access_token, refresh: j.refresh_token || tok?.refresh, exp: Date.now() + j.expires_in * 1000 };
-  store.set('token', tok);
+  store.set('token', tok); store.set('tokenClient', clientId);
 }
 async function tokenRequest(params) {
   const r = await fetch('https://accounts.spotify.com/api/token', {
