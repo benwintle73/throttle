@@ -44,10 +44,10 @@ main{display:grid;grid-template-columns:minmax(340px,44%) 1fr;gap:24px;padding:0
 .panel{background:rgba(10,5,20,.55);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:24px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 
 /* jukebox arch */
-.arch{width:min(100%,42vh,440px);padding:12px;border-radius:999px 999px 30px 30px;background:conic-gradient(from var(--a),var(--pink),var(--orange),var(--teal),var(--purple),var(--pink));animation:spin 6s linear infinite paused;box-shadow:0 0 40px rgba(255,61,139,.35),0 0 90px rgba(45,226,230,.15)}
-body.playing .arch{animation-play-state:running}
+.arch{position:relative;width:min(100%,40vh,420px);padding:3px;border-radius:20px;background:linear-gradient(135deg,var(--pink),var(--orange));box-shadow:0 0 0 1px rgba(255,255,255,.04),0 18px 50px rgba(255,61,139,.28),0 0 70px rgba(255,140,60,.18)}
+body.playing .arch{box-shadow:0 0 0 1px rgba(255,255,255,.04),0 18px 55px rgba(255,61,139,.34),0 0 80px rgba(255,140,60,.22)}
 @keyframes spin{to{--a:360deg}}
-.art-wrap{position:relative;aspect-ratio:1/1.12;border-radius:999px 999px 20px 20px;overflow:hidden;background:#140b24}
+.art-wrap{position:relative;aspect-ratio:1/1;border-radius:17px;overflow:hidden;background:#140b24}
 .art-wrap img{width:100%;height:100%;object-fit:cover;display:block}
 .idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-family:Bungee,sans-serif;font-size:20px;line-height:1.3;color:var(--orange);background:repeating-linear-gradient(90deg,#1a0f2e 0 14px,#140b24 14px 28px)}
 .meta{text-align:center;width:min(100%,480px)}
@@ -188,7 +188,7 @@ body:not(.guest) .guest-only{display:none!important}
 .sheet h3{font-size:15px;margin:14px 0 8px;color:var(--orange)}
 /* party mode */
 body.guest .host-only,body.guest #lockBtn,body.guest .tabs [data-tab=lists]{display:none!important}
-body.party .arch{width:min(100%,32vh,360px)}
+body.party .arch{width:min(100%,30vh,340px)}
 .party-card{display:flex;align-items:center;gap:14px;background:#fff;color:#0b0614;border-radius:18px;padding:8px 18px 8px 8px;box-shadow:0 0 30px rgba(45,226,230,.35)}
 .party-card .qr svg{width:92px;height:92px;display:block}
 .party-card b{font-family:Bungee,Inter,sans-serif;font-size:16px;display:block;line-height:1.2}
@@ -213,7 +213,7 @@ body.party .arch{width:min(100%,32vh,360px)}
   body.guest header .logo{font-size:17px}
   body.guest .ver{font-size:9px}
   body.guest #timeLeft{padding:7px 10px;font-size:12px}
-  body.guest .arch{width:min(42vw,170px);padding:9px}
+  body.guest .arch{width:min(44vw,180px)}
   body.guest .stage{gap:10px}
   body.guest #title{font-size:18px}
   body.guest .controls,body.guest .vol{display:none}
@@ -313,7 +313,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '3.1';
+const APP_VERSION = '3.2';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
