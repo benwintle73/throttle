@@ -339,7 +339,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.2';
+const APP_VERSION = '5.3';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -473,13 +473,20 @@ async function getToken() {
 function logout() { tok = null; store.del('token'); try { player?.disconnect(); } catch {} location.reload(); }
 
 /* ---------- api ---------- */
+let spBlockedUntil = +(store.get('spBlocked') || 0);
 async function api(path, { method = 'GET', body } = {}, retry = true) {
+  if (Date.now() < spBlockedUntil) { const e = new Error('Spotify has paused the jukebox for a while. It will come back by itself.'); e.status = 429; throw e; }
   const t = await getToken();
   if (!t) throw new Error('Not logged in');
   const r = await fetch(API + path, { method, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout?.(20000),
     headers: { Authorization: 'Bearer ' + t, ...(body ? { 'Content-Type': 'application/json' } : {}) } });
   if (r.status === 401 && retry) { await refresh(); return api(path, { method, body }, false); }
-  if (r.status === 429 && retry) { await sleep((+r.headers.get('Retry-After') || 2) * 1000); return api(path, { method, body }, false); }
+  if (r.status === 429) {
+    const wait = +r.headers.get('Retry-After') || 5;
+    if (wait <= 5 && retry) { await sleep(wait * 1000); return api(path, { method, body }, false); }
+    spBlockedUntil = Date.now() + wait * 1000; store.set('spBlocked', spBlockedUntil); showSpBlocked();
+    const e = new Error('Spotify has paused the jukebox for a while. It will come back by itself.'); e.status = 429; throw e;
+  }
   if (r.status === 204 || r.status === 202) return null;
   const txt = await r.text(); let j = null;
   try { j = txt ? JSON.parse(txt) : null; } catch {}
@@ -496,7 +503,7 @@ function initSDK() {
     player = new Spotify.Player({ name: 'JUKEBOX247', getOAuthToken: cb => getToken().then(cb), volume: 0.8 });
     player.addListener('ready', ({ device_id }) => { webDeviceId = device_id; store.set('webdev', device_id); });
     player.addListener('not_ready', () => { webDeviceId = null; });
-    player.addListener('player_state_changed', () => poll());
+    player.addListener('player_state_changed', () => { if (Date.now() - lastPollAt > 2000) poll(); });
     ['initialization_error', 'authentication_error', 'account_error', 'playback_error']
       .forEach(ev => player.addListener(ev, ({ message }) => console.warn(ev, message)));
     player.connect();
@@ -509,7 +516,23 @@ document.addEventListener('click', () => { try { player?.activateElement?.(); } 
 let state = null, stateAt = 0, lastItemId = null, volDragging = false, upNext = new Set();
 function targetDevice() { return state?.device?.id || webDeviceId || null; }
 
+function showSpBlocked() {
+  const left = spBlockedUntil - Date.now(); if (left <= 0 || GUEST) return;
+  const when = new Date(spBlockedUntil).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  toast(`Spotify has paused the jukebox until about ${when}. It comes back by itself.`);
+}
+// Ask Spotify as little as possible (it has a daily limit): work the progress bar out locally and only check
+// when the song should have ended, every 20 seconds otherwise, or straight away when the speaker says something changed.
+let lastPollAt = 0;
+function pollIfDue() {
+  if (!tok) return;
+  const sinceLast = Date.now() - lastPollAt;
+  const it = state?.item;
+  const ending = state?.is_playing && it && (state.progress_ms + (Date.now() - stateAt)) >= it.duration_ms - 800;
+  if (sinceLast > 20000 || (ending && sinceLast > 2500)) poll();
+}
 async function poll() {
+  lastPollAt = Date.now();
   if (!tok || (document.hidden && !party)) return; // a running party keeps updating even in a background tab
   try { state = await api('/me/player?additional_types=episode'); stateAt = Date.now(); renderNow(); }
   catch (e) { if (e.status !== 429) console.warn(e); }
@@ -545,7 +568,6 @@ let lastSec = -1;
     const p = Math.min(state.progress_ms + (state.is_playing ? Date.now() - stateAt : 0), it.duration_ms);
     $('#fill').style.width = (p / it.duration_ms * 100) + '%';
     const s = Math.floor(p / 1000); if (s !== lastSec) { lastSec = s; $('#cur').textContent = fmt(p); }
-    if (state.is_playing && p >= it.duration_ms) { state.progress_ms = 0; stateAt = Date.now(); setTimeout(poll, 800); }
   } else { $('#fill').style.width = '0'; $('#cur').textContent = '0:00'; }
   requestAnimationFrame(tick);
 })();
@@ -1301,8 +1323,8 @@ function showGate() {
   loadQueue();
   // Timers run in a Web Worker: browsers slow page timers to about once a minute when the screen is off
   // or the window is in the background, but leave worker timers alone, so the party keeps full speed.
-  every(3000, poll);
-  every(15000, loadQueue);
+  every(1000, pollIfDue);
+  every(120000, loadQueue); // the queue also reloads whenever the song changes or a guest song is added
   if (party && !store.get('lastParty')) store.set('lastParty', party);
   renderParty(); partySync();
   every(4000, partySync);
