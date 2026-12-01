@@ -41,7 +41,7 @@ header{display:flex;align-items:center;gap:10px;padding:14px 20px;padding-top:ca
 body.locked #lockBtn{background:var(--pink);border-color:var(--pink)}
 
 /* layout */
-main{display:grid;grid-template-columns:minmax(340px,44%) 1fr;gap:24px;padding:0 20px 20px;height:calc(100dvh - 80px - env(safe-area-inset-top))}
+main{display:grid;grid-template-columns:minmax(340px,44%) minmax(0,1fr);gap:24px;padding:0 20px 20px;height:calc(100dvh - 80px - env(safe-area-inset-top))}
 .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:0}
 .panel{background:rgba(10,5,20,.55);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:24px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 
@@ -233,7 +233,8 @@ body.party .arch{width:min(100%,30vh,340px)}
 
 @media (max-width:860px){
   body{overflow:auto}
-  main{grid-template-columns:1fr;height:auto;gap:16px}
+  main{grid-template-columns:minmax(0,1fr);height:auto;gap:16px}
+  main>*,.panel,.tab,.row,.rt{min-width:0;max-width:100%}
   .arch{width:min(70vw,280px)}
   #title{font-size:20px}
   /* on phones only the page scrolls: no box-inside-a-box scrolling; the tab buttons stick to the top */
@@ -349,7 +350,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.2';
+const APP_VERSION = '6.3';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
