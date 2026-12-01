@@ -87,6 +87,9 @@ button.row:hover{background:var(--card)}
 .row img{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#222;flex:none}
 .rt{flex:1;min-width:0}
 .rt b{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rq{display:inline-block;margin-top:5px;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.02em;color:#fff;background:linear-gradient(90deg,var(--pink),var(--orange));max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rq.mine{background:var(--teal);color:#062}
+.rq.big{font-size:14px;padding:5px 14px;margin-top:10px}
 .rt small{display:block;color:var(--dim);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .e{font-style:normal;font-size:10px;font-weight:800;background:rgba(255,255,255,.25);border-radius:3px;padding:1px 4px;margin-right:6px;vertical-align:1px}
 .dur{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
@@ -268,7 +271,7 @@ body.party .arch{width:min(100%,30vh,340px)}
 <main>
   <section class="stage">
     <div class="arch"><div class="art-wrap"><img id="art" alt="" class="hidden"><div class="idle" id="idle">Pick a song to get the party started</div></div></div>
-    <div class="meta"><div id="title">Nothing playing</div><div id="artist">Search for a song to add it</div></div>
+    <div class="meta"><div id="title">Nothing playing</div><div id="artist">Search for a song to add it</div><div id="reqBy" class="rq big hidden"></div></div>
     <div class="progress"><span id="cur">0:00</span><div class="bar"><i id="fill"></i></div><span id="dur">0:00</span></div>
     <div class="controls host-only">
       <button id="prevBtn" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
@@ -314,7 +317,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '3.8';
+const APP_VERSION = '3.9';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -490,13 +493,14 @@ async function poll() {
 }
 function renderNow() {
   const it = state?.item;
+  paintReq();
   document.body.classList.toggle('playing', !!state?.is_playing);
   $('#playIcon').innerHTML = state?.is_playing ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>';
   $('#deviceName').textContent = state?.device?.name || 'Choose speaker';
   if (!volDragging && state?.device?.volume_percent != null) $('#vol').value = state.device.volume_percent;
   if (!it) {
     $('#art').classList.add('hidden'); $('#idle').classList.remove('hidden');
-    $('#title').textContent = 'Nothing playing'; $('#artist').textContent = 'Search for a song to add it';
+    $('#title').textContent = 'Nothing playing'; $('#artist').textContent = 'Search for a song to add it'; paintReq();
     $('#dur').textContent = '0:00'; document.body.style.removeProperty('--art');
     return;
   }
@@ -775,9 +779,10 @@ function trackRow(t, opts = {}) {
   const blocked = clean && t.explicit;
   const tag = opts.static ? 'div' : 'button';
   const queued = !opts.static && (upNext.has(t.uri) || state?.item?.uri === t.uri);
+  const rq = opts.static ? (opts.yours ? { mine: true } : opts.who ? { who: opts.who } : pickOf(t.uri)) : null;
   return `<${tag} class="row${blocked ? ' blocked' : ''}${opts.now ? ' now' : ''}${queued ? ' added' : ''}" data-uri="${esc(t.uri)}">
     <img src="${esc(imgOf(t))}" alt="" loading="lazy">
-    <span class="rt"><b>${esc(t.name)}${opts.yours ? '<span class="yours">YOUR PICK</span>' : opts.who ? `<span class="yours who">${esc(opts.who)}</span>` : ''}</b><small>${t.explicit ? '<em class="e">E</em>' : ''}${esc(artists(t))}</small></span>
+    <span class="rt"><b>${esc(t.name)}</b><small>${t.explicit ? '<em class="e">E</em>' : ''}${esc(artists(t))}</small>${rq ? `<span class="rq${rq.mine ? ' mine' : ''}">${esc(reqLabel(rq))}</span>` : ''}</span>
     <span class="dur">${t.duration_ms ? fmt(t.duration_ms) : ''}</span>${GUEST && !opts.static ? `<span class="fav${isSaved(t.uri) ? ' on' : ''}" role="button" aria-label="Save to My list">${isSaved(t.uri) ? '♥' : '♡'}</span>` : ''}${opts.static ? '' : `<span class="add">${queued ? '✓' : '+'}</span>`}</${tag}>`;
 }
 document.querySelector('.panel').addEventListener('click', async e => {
@@ -873,7 +878,16 @@ async function openList(id, name, uri) {
 }
 
 /* ---------- up next ---------- */
-let lastNext = [];
+let lastNext = [], hostPicks = {};
+const pickOf = uri => { if (!uri) return null;
+  if (GUEST) return guestInfo?.picks?.[uri] || null;
+  return hostPicks[uri] ? { who: hostPicks[uri], mine: false } : null; };
+const reqLabel = p => p ? (p.mine ? 'Requested by you' : 'Requested by ' + p.who) : '';
+function paintReq() {
+  const el = $('#reqBy'); if (!el) return;
+  const p = pickOf(state?.item?.uri);
+  el.textContent = reqLabel(p); el.classList.toggle('mine', !!p?.mine); el.classList.toggle('hidden', !p);
+}
 async function loadQueue() {
   if (GUEST) return renderGuestQueue();
   try {
@@ -1009,6 +1023,7 @@ async function partySync() {
     let loc;
     if (near) { loc = lastLoc || undefined; hostLoc().catch(() => {}); }
     const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc });
+    if (j.picks) { const changed = JSON.stringify(j.picks) !== JSON.stringify(hostPicks); hostPicks = j.picks; if (changed) { paintReq(); loadQueue(); } }
     for (const r of j.requests) await addTrack(toTrack(r), r.guest_name || 'A guest');
   } catch (e) {
     if (e.status === 404) { party = null; store.del('party'); renderParty(); toast('Party ended'); }
