@@ -114,7 +114,7 @@
     const roadJobs = [];
     const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
     if (aerial !== 'photo'){ x.fillStyle = '#1B2430'; x.fillRect(0, 0, S, S); }
-    const [[s, w], [n, e]] = b, z = km >= 2048 ? 6 : km >= 1024 ? 7 : km >= 512 ? 8 : km >= 256 ? 9 : km >= 10 ? 10 : 15;
+    const [[s, w], [n, e]] = b, z = km >= 2048 ? 6 : km >= 1024 ? 7 : km >= 512 ? 8 : km >= 256 ? 9 : km >= 10 ? 10 : km >= 4 ? 14 : 15;
     const tx = lon => (lon + 180) / 360 * 2 ** z, ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * 2 ** z; };
     const x0 = tx(w), x1 = tx(e), y0 = ty(n), y1 = ty(s), jobs = [];
     for (let X = Math.floor(x0); X <= Math.floor(x1); X++) for (let Y = Math.floor(y0); Y <= Math.floor(y1); Y++) jobs.push(new Promise(ok => {
@@ -137,7 +137,7 @@
       const c2 = document.createElement('canvas'); c2.width = c2.height = S; const x2 = c2.getContext('2d'), N = 256;
       for (let i = 0; i < N; i++){ const a = (ty(n - (n - s) * i / N) - y0) / (y1 - y0) * S, b2 = (ty(n - (n - s) * (i + 1) / N) - y0) / (y1 - y0) * S;
         x2.drawImage(c, 0, a, S, Math.max(.5, b2 - a), 0, i * S / N, S, S / N + .6); }
-      x.clearRect(0, 0, S, S); x.drawImage(c2, 0, 0); }
+      x.clearRect(0, 0, S, S); x.drawImage(c2, 0, 0); c2.width = c2.height = 0; }   // free the spare canvas straight away (iPhones count canvas memory tightly)
     if (aerial === 'photo'){
       // close-up photo: soft round edge so it melts into the ground around it
       const g = x.createRadialGradient(S / 2, S / 2, S * .3, S / 2, S / 2, S * .5); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -265,6 +265,8 @@
     const host = document.getElementById('r3View');
     const W = host.clientWidth, H = host.clientHeight;
     const renderer = new THREE.WebGLRenderer({ antialias: true });
+    // if the phone takes the 3D view's memory back (the picture freezes), rebuild this map where you were
+    renderer.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); const me = st; setTimeout(() => { if (st && st === me) open(bom, { lat: fc.lat ?? here.lat, lon: fc.lon ?? here.lon, name: fc.name || here.name }); }, 400); });
     // cap the pixels drawn: a big desktop window at full Retina sharpness is 4-8x a phone's work
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2.6e6 / Math.max(1, W * H)))); renderer.setSize(W, H); host.appendChild(renderer.domElement);
     const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#46597A', 60, 170);
@@ -573,7 +575,7 @@
     const nearTown = p => Math.hypot(p.x - fc.x, p.z - fc.z) < 2.2;
     const minH = p => nearTown(p) || mode === 'map' || orb.R < 4 ? .006 : .3;
     const LIM = half * 1.5, clampPos = p => { p.x = Math.max(-LIM, Math.min(LIM, p.x)); p.z = Math.max(-LIM, Math.min(LIM, p.z)); p.y = Math.max(hAt(p.x, p.z) + minH(p), Math.min(90, p.y)); };
-    const closeUp = { started: false, done: new Set() };
+    const closeUp = { started: false, done: new Set(), list: [] };   // list: the photo patches on the ground, oldest first (only a few kept: phones run out of memory)
     const latOf = z => n - (z + half) / G * (n - s), lonOf = x => w + (x + half) / G * (e - w);
     function loadCloseUpAt(x, z){
       // nearest town name if there is one close by
@@ -590,7 +592,7 @@
       const b2 = [[at.lat - dLat, at.lon - dLon], [at.lat + dLat, at.lon + dLon]];
       const toX = lon => (lon - w) / (e - w) * G - half, toZ = lat => (n - lat) / (n - s) * G - half;
       try {
-      const photo = await groundTexture(b2, 3, 0, 'photo');
+      const photo = await groundTexture(b2, spot && spot.grid ? 5 : 3, 0, 'photo', spot && spot.grid ? 1024 : 2048);
       if (!st) return;
       const x0 = toX(b2[0][1]), x1 = toX(b2[1][1]), z0 = toZ(b2[1][0]), z1 = toZ(b2[0][0]);
       const pg = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 32, 32), pp = pg.attributes.position;
@@ -599,6 +601,7 @@
       const ptex = new THREE.CanvasTexture(photo); ptex.colorSpace = THREE.SRGBColorSpace; ptex.anisotropy = 8;
       const patch = new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ map: ptex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
       patch.rotation.x = -Math.PI / 2; patch.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); patch.renderOrder = 1; scene.add(patch);
+      closeUp.list.push({ patch, key }); while (closeUp.list.length > 3){ const o = closeUp.list.shift(); scene.remove(o.patch); o.patch.geometry.dispose(); o.patch.material.map.dispose(); o.patch.material.dispose(); closeUp.done.delete(o.key); }
       note.textContent = spot && spot.grid ? 'Close-up photos loaded' : `${nm}: close-up photos loaded`;
       } catch (err) { note.textContent = `${nm} close-up didn’t load. Zoom out and back in to try again.`; closeUp.done.delete(key); }
       finally { closeUp.busy--; }
