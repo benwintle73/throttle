@@ -363,7 +363,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.7';
+const APP_VERSION = '6.8';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -584,8 +584,23 @@ function pollIfDue() {
 async function poll() {
   lastPollAt = Date.now();
   if (!tok || (document.hidden && !party)) return; // a running party keeps updating even in a background tab
+  if (Date.now() < spBlockedUntil && await sdkState()) return; // Spotify's paused the controls, but this screen's own speaker still knows what's playing
   try { state = await api('/me/player?additional_types=episode'); stateAt = Date.now(); renderNow(); }
-  catch (e) { if (e.status !== 429) console.warn(e); }
+  catch (e) { if (e.status !== 429) console.warn(e); else await sdkState(); }
+}
+// What's playing, read straight from this screen's built-in Spotify speaker (no Spotify web requests, so it works while they've paused the jukebox)
+async function sdkState() {
+  let s; try { s = await player?.getCurrentState(); } catch {}
+  const t = s?.track_window?.current_track;
+  if (!t) return false;
+  const big = im => [...(im || [])].sort((a, b) => (b.width || 0) - (a.width || 0));
+  const fix = x => ({ ...x, id: x.id || x.uri?.split(':')[2], album: { ...(x.album || {}), images: big(x.album?.images) } });
+  state = { item: fix(t), progress_ms: s.position || 0, is_playing: !s.paused, device: { name: 'JUKEBOX247', volume_percent: state?.device?.volume_percent } };
+  stateAt = Date.now();
+  const nx = (s.track_window.next_tracks || []).map(fix).map(slim).filter(Boolean);
+  if (nx.length) lastNext = nx;
+  renderNow();
+  return true;
 }
 function renderNow() {
   const it = state?.item;
