@@ -154,7 +154,6 @@ button.row:hover{background:var(--card)}
 .sugg:active{background:var(--pink)}
 .unsave.confirm{width:auto;padding:0 16px;border-radius:99px;background:#e5484d;color:#fff;font-size:13px}
 .rt .yours{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;color:var(--teal);vertical-align:1px}
-@media (prefers-reduced-motion:reduce){.arch,body.playing .arch{animation:none!important}body.playing .eq i{animation:none!important;height:10px}.row.added .add,.row.shake,#refreshBtn svg{animation:none!important}}
 .ver{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--dim);-webkit-text-fill-color:var(--dim);letter-spacing:0;vertical-align:middle}
 #updateBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:99px;background:#fff;color:#0b0614;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.5);white-space:nowrap}
 #updateBar button{padding:8px 16px;border-radius:99px;background:var(--pink);color:#fff;font-weight:800}
@@ -176,7 +175,6 @@ body.guest button.row .dur{display:none}
 .mq-on{text-overflow:clip!important}
 .mq{display:inline-block;padding-right:2px;animation:mq var(--mq-t,10s) ease-in-out infinite}
 @keyframes mq{0%,22%{transform:translateX(0)}55%,72%{transform:translateX(calc(-1 * var(--mq-d)))}95%,100%{transform:translateX(0)}}
-@media (prefers-reduced-motion:reduce){.mq{animation:none}.mq-on{text-overflow:ellipsis!important}}
 .now-fav{margin-top:12px;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:800;font-size:15px;transition:transform .15s,background .2s}
 .now-fav:active{transform:scale(.92)}
 .now-fav.on{background:rgba(255,64,119,.2);border-color:rgba(255,64,119,.6);color:#ff7aa2}
@@ -338,7 +336,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '4.6';
+const APP_VERSION = '4.7';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
