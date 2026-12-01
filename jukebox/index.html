@@ -168,8 +168,13 @@ button.row:hover{background:var(--card)}
 .badge{flex:none;font-size:11px;font-weight:800;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,.12);white-space:nowrap}
 .badge.playing{background:var(--pink)}.badge.queued{background:rgba(45,226,230,.25);color:var(--teal)}.badge.played{background:rgba(30,215,96,.2);color:var(--green)}
 .row.done-song{opacity:.5}
-.fav{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:var(--dim)}
-.fav.on{color:var(--pink)}
+.fav{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:26px;line-height:1;color:#fff;background:rgba(255,255,255,.09);margin-right:2px;transition:transform .15s,background .2s}
+.fav:active{transform:scale(.88)}
+.fav.on{color:var(--pink);background:rgba(255,64,119,.18)}
+body.guest button.row .dur{display:none}
+.now-fav{margin-top:12px;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:800;font-size:15px;transition:transform .15s,background .2s}
+.now-fav:active{transform:scale(.92)}
+.now-fav.on{background:rgba(255,64,119,.2);border-color:rgba(255,64,119,.6);color:#ff7aa2}
 .addone{border:0;color:#fff;cursor:pointer}
 .unsave{flex:none;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);font-weight:800;color:var(--dim)}
 .mini{font-size:12px;color:var(--dim);text-align:center;margin:0 0 6px}
@@ -277,7 +282,7 @@ body.party .arch{width:min(100%,30vh,340px)}
 <main>
   <section class="stage">
     <div class="arch"><div class="art-wrap"><img id="art" alt="" class="hidden"><div class="idle" id="idle">Pick a song to get the party started</div></div></div>
-    <div class="meta"><div id="title">Nothing playing</div><div id="artist">Search for a song to add it</div><div id="reqBy" class="rq big hidden"></div></div>
+    <div class="meta"><div id="title">Nothing playing</div><div id="artist">Search for a song to add it</div><div id="reqBy" class="rq big hidden"></div><div><button id="nowFav" class="now-fav guest-only hidden" aria-label="Save to favourites">♡ Favourite</button></div></div>
     <div class="progress"><span id="cur">0:00</span><div class="bar"><i id="fill"></i></div><span id="dur">0:00</span></div>
     <div class="controls host-only">
       <button id="prevBtn" title="Previous"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
@@ -323,7 +328,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '4.1';
+const APP_VERSION = '4.3';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -656,6 +661,7 @@ function homeScreenHelp() {
   bd.querySelector('#gotIt').onclick = () => { bd.remove(); store.set('saveSeen', true); $('#saveCard').classList.add('hidden'); };
 }
 $('#saveCard').addEventListener('click', e => { if (!e.target.closest('#saveX')) homeScreenHelp(); });
+$('#nowFav').onclick = () => { const it = state?.item; if (it) toggleSave(it.uri); };
 $('#saveX').onclick = () => { store.set('saveSeen', true); $('#saveCard').classList.add('hidden'); };
 function showSignIn() {
   $('#gate').classList.remove('hidden'); $('#signin').classList.remove('hidden');
@@ -685,6 +691,7 @@ async function pollInfo() {
 }
 const isSaved = uri => !!guestInfo?.saved?.some(x => x.uri === uri);
 function paintHearts(uri) {
+  paintNowFav();
   document.querySelectorAll(`.row[data-uri="${CSS.escape(uri)}"] .fav`).forEach(f => {
     const on = isSaved(uri); f.classList.toggle('on', on); f.textContent = on ? '♥' : '♡';
   });
@@ -697,7 +704,7 @@ async function toggleSave(uri) {
     guestInfo.saved = res.saved;
     paintHearts(uri);
     if (!$('#tab-mine').classList.contains('hidden')) renderMine();
-    toast(saving ? `♥ Saved to My list (${res.saved.length}/10)` : 'Removed from My list');
+    toast(saving ? `♥ Saved to favourites (${res.saved.length}/10)` : 'Removed from favourites');
     if (saving) navigator.vibrate?.(20);
   } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
 }
@@ -899,7 +906,16 @@ const pickOf = uri => { if (!uri) return null;
   if (GUEST) return guestInfo?.picks?.[uri] || null;
   return hostPicks[uri] ? { who: hostPicks[uri], mine: false } : null; };
 const reqLabel = p => p ? (p.mine ? 'Requested by you' : 'Requested by ' + p.who) : '';
+function paintNowFav() {
+  const b = $('#nowFav'); if (!b || !GUEST) return;
+  const it = state?.item;
+  b.classList.toggle('hidden', !it || !guestInfo);
+  if (!it) return;
+  trackMap.set(it.uri, it);
+  const on = isSaved(it.uri); b.classList.toggle('on', on); b.textContent = on ? '♥ Favourited' : '♡ Favourite';
+}
 function paintReq() {
+  paintNowFav();
   const el = $('#reqBy'); if (!el) return;
   const p = pickOf(state?.item?.uri);
   el.textContent = reqLabel(p); el.classList.toggle('mine', !!p?.mine); el.classList.toggle('hidden', !p);
