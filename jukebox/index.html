@@ -49,7 +49,8 @@ body.playing .arch{box-shadow:0 0 0 1px rgba(255,255,255,.04),0 18px 55px rgba(2
 @keyframes spin{to{--a:360deg}}
 .art-wrap{position:relative;aspect-ratio:1/1;border-radius:17px;overflow:hidden;background:#140b24}
 .art-wrap img{width:100%;height:100%;object-fit:cover;display:block}
-.idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-family:Bungee,sans-serif;font-size:20px;line-height:1.3;color:var(--orange);background:repeating-linear-gradient(90deg,#1a0f2e 0 14px,#140b24 14px 28px)}
+.art-wrap{container-type:inline-size}
+.idle{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12%;font-family:Bungee,sans-serif;font-size:clamp(12px,9.5cqw,24px);line-height:1.25;text-wrap:balance;overflow:hidden;color:var(--orange);background:repeating-linear-gradient(90deg,#1a0f2e 0 14px,#140b24 14px 28px)}
 .meta{text-align:center;width:min(100%,480px)}
 #title{font-size:24px;font-weight:800;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #artist{color:var(--dim);margin-top:4px;font-weight:600}
@@ -343,7 +344,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '5.8';
+const APP_VERSION = '5.9';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1330,7 +1331,7 @@ function showGate() {
     const { data } = await sb.auth.getSession();
     if (location.hash.includes('access_token')) history.replaceState({}, '', REDIRECT + '?party=' + PARTY_CODE);
     if (!data.session) { showSignIn(); return; }
-    $('#idle').textContent = 'Nothing playing yet. Add the first song!';
+    $('#idle').textContent = 'Nothing playing yet';
     $('#artist').textContent = 'Search below to add a song';
     await pollInfo();
     setInterval(pollInfo, 5000);
