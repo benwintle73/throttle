@@ -313,7 +313,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '3.3';
+const APP_VERSION = '3.4';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1093,6 +1093,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 if (/[?&]v=\d+/.test(location.search)) history.replaceState({}, '', location.pathname + location.search.replace(/[?&]v=\d+/, '').replace(/^&/, '?'));
 setTimeout(() => checkUpdate(true), 1500);
 
+/* ---------- background-proof timers ---------- */
+const tickFns = new Map();
+let ticker = null;
+try {
+  ticker = new Worker(URL.createObjectURL(new Blob(
+    ['onmessage = e => setInterval(() => postMessage(e.data.id), e.data.ms);'], { type: 'text/javascript' })));
+  ticker.onmessage = e => tickFns.get(e.data)?.();
+} catch { ticker = null; }
+function every(ms, fn) {
+  if (!ticker) return setInterval(fn, ms);
+  const id = tickFns.size + 1; tickFns.set(id, fn); ticker.postMessage({ id, ms });
+}
+
 /* ---------- setup / boot ---------- */
 $('#redirectUri').textContent = REDIRECT;
 $('#redirectUri').title = 'Click to copy';
@@ -1144,11 +1157,13 @@ function showGate() {
   initSDK();
   await poll();
   loadQueue();
-  setInterval(poll, 3000);
-  setInterval(loadQueue, 15000);
+  // Timers run in a Web Worker: browsers slow page timers to about once a minute when the screen is off
+  // or the window is in the background, but leave worker timers alone, so the party keeps full speed.
+  every(3000, poll);
+  every(15000, loadQueue);
   if (party && !store.get('lastParty')) store.set('lastParty', party);
   renderParty(); partySync();
-  setInterval(partySync, 4000);
+  every(4000, partySync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); loadQueue(); } });
 })();
 })();
