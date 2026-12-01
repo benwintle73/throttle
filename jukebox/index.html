@@ -143,7 +143,12 @@ button.row:hover{background:var(--card)}
 .mine-head{display:flex;justify-content:space-between;align-items:center;margin:4px 8px 10px;color:var(--dim);font-size:13px;font-weight:600}
 .badge{flex:none;font-size:11px;font-weight:800;padding:5px 9px;border-radius:99px;background:rgba(255,255,255,.12);white-space:nowrap}
 .badge.playing{background:var(--pink)}.badge.queued{background:rgba(45,226,230,.25);color:var(--teal)}.badge.played{background:rgba(30,215,96,.2);color:var(--green)}
-.row.done-song{opacity:.5}.row.done-song b{text-decoration:line-through}
+.row.done-song{opacity:.5}
+.fav{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:20px;color:var(--dim)}
+.fav.on{color:var(--pink)}
+.unsave{flex:none;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12);font-weight:800;color:var(--dim)}
+.mini{font-size:12px;color:var(--dim);text-align:center;margin:0 0 6px}
+#tab-mine .row .dur{display:none}.row.done-song b{text-decoration:line-through}
 .search{position:sticky}.search input{padding-right:56px}
 .search input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
 .clear{position:absolute;right:22px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.18);font-size:16px;font-weight:800;display:grid;place-items:center}
@@ -285,7 +290,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -591,22 +596,63 @@ async function pollInfo() {
     if (e.status === 200 || e.status === 404) { $('#gate').classList.remove('hidden'); $('#ended').classList.remove('hidden'); $('#setup').classList.add('hidden'); $('#login').classList.add('hidden'); $('#signin').classList.add('hidden'); }
   }
 }
+const isSaved = uri => !!guestInfo?.saved?.some(x => x.uri === uri);
+function paintHearts(uri) {
+  document.querySelectorAll(`.row[data-uri="${CSS.escape(uri)}"] .fav`).forEach(f => {
+    const on = isSaved(uri); f.classList.toggle('on', on); f.textContent = on ? '♥' : '♡';
+  });
+}
+async function toggleSave(uri) {
+  const t = trackMap.get(uri); if (!t || !guestInfo) return;
+  const saving = !isSaved(uri);
+  try {
+    const res = await fn(saving ? 'save' : 'unsave', { code: PARTY_CODE, ...slim(t) });
+    guestInfo.saved = res.saved;
+    paintHearts(uri);
+    if (!$('#tab-mine').classList.contains('hidden')) renderMine();
+    toast(saving ? `♥ Saved to My list (${res.saved.length}/10)` : 'Removed from My list');
+    if (saving) navigator.vibrate?.(20);
+  } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
+}
 function renderMine() {
-  const mine = guestInfo?.mine || [], nowUri = guestInfo?.now?.uri;
+  const mine = guestInfo?.mine || [], saved = guestInfo?.saved || [], nowUri = guestInfo?.now?.uri;
   const nextUris = new Set((guestInfo?.next || []).map(s => s.uri));
+  saved.forEach(x => trackMap.set(x.uri, toTrack(x)));
+  const savedRows = saved.map(x => `<div class="row" data-uri="${esc(x.uri)}"><img src="${esc(x.art)}" alt="" loading="lazy">
+      <span class="rt"><b>${esc(x.name)}</b><small>${x.explicit ? '<em class="e">E</em>' : ''}${esc(x.artist)}</small></span>
+      <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove">✕</button></div>`).join('');
+  const listBlock = `<div class="mine-head"><span>♥ My list · ${saved.length}/10</span></div>` + (saved.length
+    ? savedRows + `<button class="btn" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Add my list to the party</button>
+       <p class="mini">They go in 2 at a time. The next one is added as each of yours plays.</p>`
+    : '<div class="hint" style="padding:14px 10px">Tap ♡ on any song in Search to save it here for later. Build a list of up to 10 and add them all at once.</div>');
   const rows = mine.map(r => {
     const playing = r.uri === nowUri;
     const played = !playing && r.status === 'played';
     const [cls, label] = playing ? ['playing', '▶ Playing now'] : played ? ['played', '✓ Played']
-      : r.status === 'pending' ? ['', 'Sending…'] : nextUris.has(r.uri) ? ['queued', 'In the queue'] : ['queued', 'Coming up'];
+      : r.status === 'held' ? ['', 'Waiting your turn'] : r.status === 'pending' ? ['', 'Sending…']
+      : nextUris.has(r.uri) ? ['queued', 'In the queue'] : ['queued', 'Coming up'];
     return `<div class="row${played ? ' done-song' : ''}${playing ? ' now' : ''}"><img src="${esc(r.art)}" alt="" loading="lazy">
       <span class="rt"><b>${esc(r.name)}</b><small>${esc(r.artist)}</small></span><span class="badge ${cls}">${label}</span></div>`;
   }).join('');
   const playedN = mine.filter(r => r.status === 'played' && r.uri !== nowUri).length;
-  $('#tab-mine').innerHTML = mine.length
-    ? `<div class="mine-head"><span>${mine.length} added · ${playedN} played</span><span>${songsLeftN ?? ''}${songsLeftN != null ? ' left today' : ''}</span></div>` + rows
-    : '<div class="hint">Songs you add show up here, and get ticked off once they play.</div>';
+  const todayBlock = `<div class="mine-head" style="margin-top:18px"><span>Added today · ${mine.length} added · ${playedN} played</span><span>${songsLeftN != null ? songsLeftN + ' left' : ''}</span></div>`
+    + (rows || '<div class="hint" style="padding:14px 10px">Songs you add show up here and get ticked off once they play.</div>');
+  $('#tab-mine').innerHTML = listBlock + todayBlock;
 }
+$('#tab-mine').addEventListener('click', async e => {
+  const un = e.target.closest('.unsave');
+  if (un) return toggleSave(un.dataset.uri);
+  const all = e.target.closest('#addAllBtn');
+  if (!all || all.disabled) return;
+  all.disabled = true; all.innerHTML = '<i class="spin" style="display:inline-block;vertical-align:middle"></i>';
+  try {
+    const res = await fn('addall', { code: PARTY_CODE });
+    toast(`✓ ${res.added} song${res.added === 1 ? '' : 's'} added${res.skipped ? ` (${res.skipped} didn't fit in today's 10)` : ''}${res.started_now ? ' · your hour starts now ⏱' : ''}`);
+    navigator.vibrate?.(30);
+    await pollInfo();
+  } catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message); }
+  all.disabled = false; renderMine();
+});
 function renderGuestQueue() {
   const next = guestInfo?.next || [];
   upNext = new Set(next.map(s => s.uri));
@@ -624,9 +670,11 @@ function trackRow(t, opts = {}) {
   return `<${tag} class="row${blocked ? ' blocked' : ''}${opts.now ? ' now' : ''}${queued ? ' added' : ''}" data-uri="${esc(t.uri)}">
     <img src="${esc(imgOf(t))}" alt="" loading="lazy">
     <span class="rt"><b>${esc(t.name)}</b><small>${t.explicit ? '<em class="e">E</em>' : ''}${esc(artists(t))}</small></span>
-    <span class="dur">${fmt(t.duration_ms)}</span>${opts.static ? '' : `<span class="add">${queued ? '✓' : '+'}</span>`}</${tag}>`;
+    <span class="dur">${fmt(t.duration_ms)}</span>${GUEST && !opts.static ? `<span class="fav${isSaved(t.uri) ? ' on' : ''}" role="button" aria-label="Save to My list">${isSaved(t.uri) ? '♥' : '♡'}</span>` : ''}${opts.static ? '' : `<span class="add">${queued ? '✓' : '+'}</span>`}</${tag}>`;
 }
 document.querySelector('.panel').addEventListener('click', async e => {
+  const fav = e.target.closest('.fav');
+  if (fav) { e.stopPropagation(); return toggleSave(fav.closest('.row').dataset.uri); }
   const row = e.target.closest('button.row');
   if (!row || row.classList.contains('busy') || row.classList.contains('added')) {
     if (row?.classList.contains('added')) toast('Already in the queue');
