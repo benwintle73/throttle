@@ -219,11 +219,13 @@
     cache.set(key, data); while (cache.size > 1) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
     return data;
   }
-  async function open(bom, here){
+  async function open(bom, here, blend){
     setTimeout(() => { try { loadSats(); } catch {} }, 4000);   // get satellite data ready for any globe flight
     const page = document.getElementById('r3Page'); page.classList.add('open');
-    const msg = document.getElementById('r3Msg'); msg.style.display = ''; document.getElementById('r3Err').textContent = '';
-    close(true);
+    const msg = document.getElementById('r3Msg'); document.getElementById('r3Err').textContent = '';
+    // blend: the new map is built on top of the one you're looking at and faded in over it, same view, no black gap
+    const prev = blend && st ? st : null, prevOrb = prev && prev.orbState ? prev.orbState() : null;
+    if (!prev){ msg.style.display = ''; close(true); } else { const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; }
     const frames = bom.frames.slice(-10), base = bom.base + '/functions/v1/weather-radar?img=', key = 'v6' + bom.id + frames[frames.length - 1].name;
     let done = 0, got = 0; const left = new Set(['3D engine', 'radar', 'aerial photos', 'hills']);
     const label = () => left.size ? 'Loading ' + [...left].map(k => k === 'radar' ? `radar pictures ${got}/${frames.length}` : k).join(', ') : 'Almost there…';
@@ -235,7 +237,14 @@
       try { data = await loadMap(bom, frames, base, key, bump, fail, () => { got++; return got; }); } catch { return; }
     }
     if (!page.classList.contains('open')) return;
-    progress(100, 'Ready'); build(bom, here, frames, data.grids, data.tex, data.elev, data.outerTex);
+    if (prev && st !== prev) return;   // something else replaced the map meanwhile
+    progress(100, 'Ready');
+    if (prev){ try { build(bom, here, frames, data.grids, data.tex, data.elev, data.outerTex); } catch (err){ st = prev; r3Report(err); return; }
+      const cv = st.el; cv.style.position = 'absolute'; cv.style.inset = '0'; cv.style.opacity = '0'; cv.style.transition = 'opacity .9s ease';
+      if (prevOrb) st.setOrb(prevOrb);
+      requestAnimationFrame(() => requestAnimationFrame(() => { cv.style.opacity = '1'; }));
+      setTimeout(() => { try { prev.liveOff && prev.liveOff(); prev.stop(); } catch {} }, 1000);
+    } else build(bom, here, frames, data.grids, data.tex, data.elev, data.outerTex);
     msg.style.display = 'none';
     // towns arrive whenever they're ready, without holding up the view
     if (data.places) st && st.addPlaces(data.places);
@@ -1132,7 +1141,9 @@
       mr.start(250); recBtn.classList.add('rec'); setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 10000);
     };
     setTimeout(() => { try { updateEta(); } catch {} }, 0);
-    st = { bid: bom && bom.id, moving: () => !!flight || !!transit, angle: () => orbA, addPlaces(pl){ addPlaces(pl); }, liveOff(){ live.on = false; samples = null; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
+    st = { el: renderer.domElement, orbState: () => ({ R: orb.R, Y: orb.Y, tR: orb.tR, tY: orb.tY, ang: orbA, spin: orb.spin }),
+      setOrb(o){ orb.follow = true; orb.R = o.R; orb.Y = o.Y; if (o.tR != null) orb.tR = o.tR; if (o.tY != null) orb.tY = o.tY; orbA = o.ang; orb.spin = o.spin || 0; visU.value = 1; fadeSky(1, .1); const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); },
+      bid: bom && bom.id, moving: () => !!flight || !!transit, angle: () => orbA, addPlaces(pl){ addPlaces(pl); }, liveOff(){ live.on = false; samples = null; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
 
   // a pink ball with the distance written in it (the pin's head while travelling)
@@ -1472,12 +1483,10 @@
     const frames = b.frames.slice(-10), base = b.base + '/functions/v1/weather-radar?img=', key = 'v6' + b.id + frames[frames.length - 1].name;
     let got = 0;
     try { if (!cache.get(key)) await loadMap(b, frames, base, key, () => {}, t => { throw new Error(t); }, () => ++got); } catch { say(''); return true; }   // couldn't load it: keep the map you're on
+    { const d = cache.get(key); if (d && !d.places) try { const pl = await towns(b.bounds, b.id, b.km); if (pl.length) d.places = pl; } catch {} }   // towns ready too, so they don't pop in after
     for (let i = 0; i < 80 && st && st.moving(); i++) await new Promise(r => setTimeout(r, 100));   // let the glide finish
     if (!st) return false;
-    const ang = st.angle(), page = document.getElementById('r3Page');
-    page.classList.add('r3swap'); await new Promise(r => setTimeout(r, 450));
-    await open(b, { lat: to.lat, lon: to.lon, name: to.name }); if (!st){ page.classList.remove('r3swap'); return false; }
-    st.arrive(ang); requestAnimationFrame(() => page.classList.remove('r3swap')); say(''); return true;
+    await open(b, { lat: to.lat, lon: to.lon, name: to.name }, true); say(''); return !!st;
   }
   // problems show briefly on screen (so a screenshot tells us what went wrong) instead of SkyView silently freezing
   let repAt = 0;
