@@ -740,14 +740,37 @@ async function partySync() {
 }
 async function startParty() {
   await getToken();
-  const j = await fn('start', { token: tok.access, exp: tok.exp, clean });
+  const last = store.get('lastParty'); // reuse the same code so a printed QR keeps working
+  const j = await fn('start', { token: tok.access, exp: tok.exp, clean, code: last?.code, host_key: last?.key });
+  store.set('lastParty', { code: j.code, key: j.host_key });
   party = { code: j.code, key: j.host_key }; store.set('party', party);
   await renderParty(); partySync();
 }
 async function endParty() {
   if (!party) return;
   try { await fn('end', { code: party.code, host_key: party.key }); } catch {}
-  party = null; store.del('party'); renderParty(); toast('Party ended');
+  store.set('lastParty', party); party = null; store.del('party'); renderParty(); toast('Party ended');
+}
+async function printPoster() {
+  const svg = await qrSvg(partyUrl());
+  const w = window.open('', '_blank');
+  if (!w) { toast('Allow pop-ups to print the poster'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jukebox QR · ${esc(party.code)}</title>
+    <style>@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;text-align:center;color:#0b0614;margin:0;padding:30px}
+    h1{font-size:54px;margin:0 0 6px;letter-spacing:2px}h2{font-size:26px;font-weight:600;margin:0 0 30px;color:#8a5cff}
+    .qr{width:min(78vw,520px);margin:0 auto}.qr svg{width:100%;height:auto;display:block}
+    p{font-size:20px;margin:26px 0 6px}.code{font-size:34px;font-weight:800;letter-spacing:8px;color:#ff3d8b}</style></head>
+    <body><h1>🎵 JUKEBOX</h1><h2>Pick the next song!</h2><div class="qr">${svg}</div>
+    <p>Scan with your phone camera and sign in with Google</p><div class="code">${esc(party.code)}</div>
+    <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+  w.document.close();
+}
+async function sharePartyLink() {
+  const url = partyUrl();
+  try {
+    if (navigator.share) await navigator.share({ title: 'Jukebox', text: 'Pick a song for the party 🎵', url });
+    else { await navigator.clipboard.writeText(url); toast('Link copied'); }
+  } catch {}
 }
 $('#partyBtn').onclick = async () => {
   if (!party) {
@@ -761,8 +784,12 @@ $('#partyBtn').onclick = async () => {
   }
   const bd = sheet(`<h2>Scan to pick a song</h2><div class="qr-big">${await qrSvg(partyUrl()).catch(() => '')}</div>
     <div class="code">${esc(party.code)}</div><div class="url">${esc(partyUrl())}</div>
+    <button class="btn" id="printP" style="width:100%;margin-bottom:8px">🖨 Print poster</button>
+    <button class="btn ghost" id="shareP" style="width:100%;margin-bottom:8px">Share link</button>
     <button class="btn ghost" id="copyP" style="width:100%;margin-bottom:8px">Copy link</button>
     <button class="btn ghost" id="endP" style="width:100%">End party</button>`);
+  bd.querySelector('#printP').onclick = printPoster;
+  bd.querySelector('#shareP').onclick = sharePartyLink;
   bd.querySelector('#copyP').onclick = () => navigator.clipboard?.writeText(partyUrl()).then(() => toast('Link copied'));
   bd.querySelector('#endP').onclick = () => { bd.remove(); endParty(); };
 };
@@ -810,6 +837,7 @@ function showGate() {
   loadQueue();
   setInterval(poll, 3000);
   setInterval(loadQueue, 15000);
+  if (party && !store.get('lastParty')) store.set('lastParty', party);
   renderParty(); partySync();
   setInterval(partySync, 4000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { poll(); loadQueue(); } });
