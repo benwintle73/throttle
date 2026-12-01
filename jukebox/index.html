@@ -294,7 +294,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '2.7';
+const APP_VERSION = '2.8';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -875,9 +875,15 @@ $('#deviceBtn').onclick = openDevices;
 $('#settingsBtn').onclick = () => {
   const bd = sheet(`<h2>Settings</h2>
     <label class="switch"><span>Clean mode<small>Block explicit songs</small></span><input type="checkbox" id="cleanChk" ${clean ? 'checked' : ''}></label>
-    <label class="switch"><span>Guests must be at the party<small>Only phones within 300 m of this screen can add songs</small></span><input type="checkbox" id="nearChk" ${store.get('near', true) ? 'checked' : ''}></label>
+    <label class="switch"><span>Guests must be at the party<small>Only phones within 300 m of this screen can add songs. ${lastLoc ? '✓ Location found' : '⚠ This screen hasn’t shared its location yet'}</small></span><input type="checkbox" id="nearChk" ${store.get('near', true) ? 'checked' : ''}></label>
+    ${lastLoc ? '' : '<button class="opt" id="locRetry">📍 Share this screen’s location</button>'}
     <button class="opt" id="setupBtn">Change Spotify Client ID</button>
     <button class="opt" id="logoutBtn">Log out of Spotify</button>`);
+  bd.querySelector('#locRetry')?.addEventListener('click', async () => {
+    bd.remove(); hostLocTry = 0; locWarned = false;
+    try { await getLoc(0); toast('📍 Location found. Only guests at the party can add songs'); partySync(); }
+    catch { toast('Still blocked: on a Mac, turn on System Settings → Privacy & Security → Location Services → Google Chrome'); }
+  });
   bd.querySelector('#nearChk').onchange = e => { store.set('near', e.target.checked); toast(e.target.checked ? 'Guests must be at the party' : 'Guests can add from anywhere'); partySync(); };
   bd.querySelector('#cleanChk').onchange = e => { clean = e.target.checked; store.set('clean', clean); toast(clean ? 'Clean mode on' : 'Clean mode off'); if (q) search(q, 0); };
   bd.querySelector('#setupBtn').onclick = () => { store.del('client'); logout(); };
@@ -911,7 +917,22 @@ $('#lockBtn').onclick = () => {
 };
 
 /* ---------- party mode (host) ---------- */
-let party = store.get('party'), syncing = false, locWarned = false;
+let party = store.get('party'), syncing = false, locWarned = false, hostLocTry = 0, hostLocBusy = false;
+// Host location for the "at the party" check. Asks once; after a failure waits 10 minutes before trying again,
+// and never asks while the browser has location blocked, so the permission popup doesn't keep coming back.
+async function hostLoc() {
+  if (lastLoc && Date.now() - lastLocAt < 15 * 60000) return lastLoc;
+  if (hostLocBusy || Date.now() - hostLocTry < 10 * 60000) return lastLoc || undefined;
+  try { if ((await navigator.permissions?.query({ name: 'geolocation' }))?.state === 'denied') { hostLocTry = Date.now(); warnLoc(); return undefined; } } catch {}
+  hostLocBusy = true; hostLocTry = Date.now();
+  try { return await getLoc(15 * 60000); }
+  catch { warnLoc(); return undefined; }
+  finally { hostLocBusy = false; }
+}
+function warnLoc() {
+  if (locWarned) return; locWarned = true;
+  toast('Location is off on this screen, so guests can add from anywhere. See Settings.');
+}
 const partyUrl = () => REDIRECT + '?party=' + party.code;
 async function renderParty() {
   document.body.classList.toggle('party', !!party);
@@ -930,7 +951,7 @@ async function partySync() {
     const now = it ? { ...slim(it), progress: Math.min(it.duration_ms, state.progress_ms + (state.is_playing ? Date.now() - stateAt : 0)), playing: !!state.is_playing, at: Date.now() } : null;
     const near = store.get('near', true);
     let loc;
-    if (near) { try { loc = await getLoc(15 * 60000); } catch { if (!locWarned) { locWarned = true; toast('Allow location on this screen so only people at the party can add songs'); } } }
+    if (near) loc = await hostLoc();
     const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc });
     for (const r of j.requests) await addTrack(toTrack(r), r.guest_name || 'A guest');
   } catch (e) {
