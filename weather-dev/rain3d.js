@@ -549,7 +549,8 @@
     // choosing a place flies there: an eased glide that rises a little on long trips, so the ground has time to load on the way
     let flight = null;
     let pinBall = null; const flight0 = { lat: 0, lon: 0 };
-    function setFocus(o){ setTimeout(() => { try { updateEta(); } catch {} }, 0); sv.on = false; flight0.lat = fc.lat; flight0.lon = fc.lon; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
+    function setFocus(o){ if (flight && Math.hypot(flight.x1 - o.x, flight.z1 - o.z) < .05) return;   // already flying there
+      setTimeout(() => { try { updateEta(); } catch {} }, 0); sv.on = false; flight0.lat = fc.lat; flight0.lon = fc.lon; if (!orb.follow){ orb.follow = true; orb.Y = cam ? cam.position.y : 14; orb.R = cam ? Math.max(4, Math.hypot(cam.position.x - fc.x, cam.position.z - fc.z)) : 30; } if (mode !== 'orbit') setMode('orbit');
       fc.lat = o.lat; fc.lon = o.lon; fc.name = o.name || null;
       labels.forEach(l => { const was = l.home; l.home = o.name ? l.name === o.name : l.home0; if (was !== l.home && l.sp.material.map) drawLabel(l); });
       const c = rainC(); dir.set(c.x - o.x, 0, c.z - o.z); if (dir.length() < 1) dir.set(0, 0, -1); dir.normalize();
@@ -737,7 +738,7 @@
     // a small card for the town nearest your tap: fly there, or open its full forecast
     // a town you fly to that sits out towards the edge: move the radar to one that centres it (glides there first, then swaps maps)
     function recentre(l){ if (!l || l.lat == null || !window.r3RadarFor || Math.hypot(l.x, l.z) <= half * .4) return; const me = st;
-      setTimeout(() => { if (st === me && window.Rain3D) window.Rain3D.hopTo({ name: l.name, lat: l.lat, lon: l.lon }, window.r3RadarFor(l.lat, l.lon)); }, 50); }
+      setTimeout(() => { if (st === me && window.Rain3D) window.Rain3D.hopTo({ name: l.name, lat: l.lat, lon: l.lon }, window.r3RadarFor(l.lat, l.lon), true); }, 50); }
     function hidePop(){ const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; }
     function townPop(l, x, y){
       let p2 = document.getElementById('r3Pop'); if (!p2){ p2 = document.createElement('div'); p2.id = 'r3Pop'; p2.className = 'r3-pop'; document.getElementById('r3Page').appendChild(p2); }
@@ -1461,9 +1462,9 @@
   }
   // a short hop to a place on this map that a better-placed radar suits: glide there along the ground while the new radar loads
   // quietly, then swap maps underneath with a quick fade, keeping the same view. No trip up to the globe.
-  async function hopTo(to, bomP){
+  async function hopTo(to, bomP, already){
     if (!st) return false;
-    if (!st.goTo(to, true)) return flyTo(to, bomP);   // not on this map: the globe flight
+    if (!already && !st.goTo(to, true)) return flyTo(to, bomP);   // already: the glide there has started (you tapped the town)   // not on this map: the globe flight
     const note = document.getElementById('r3Note'), say = t => { note.textContent = t; note.style.display = t ? '' : 'none'; };
     const b = await Promise.resolve(bomP).catch(() => null); if (!st) return false;
     if (!b || b.id === st.bid) return true;   // no better radar to switch to: stay on this map
