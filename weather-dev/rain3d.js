@@ -999,11 +999,16 @@
       if (mode === 'orbit'){   // in orbit you steer the orbit itself: drag to spin it (flick to set its speed), up/down to rise or drop, pinch to zoom
         downAt = null; lastMove = performance.now(); pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
         const g = orb.follow ? 0 : hAt(orb.x, orb.z);
+        if (pts.size === 1 && window.r3Hold && !ev.shiftKey){   // paused: drag the ground anywhere (shift-drag or two-finger twist still turns the view)
+          if (orb.follow){ orb.follow = false; orb.x = fc.x; orb.z = fc.z; orb.Y = Math.max(.3, orb.Y - hAt(fc.x, fc.z)); orb.tY = orb.Y; }
+          const fx = -Math.cos(orbA), fz = -Math.sin(orbA), rx = -fz, rz = fx, k = Math.max(orb.R, orb.Y) * 1.6 / el.clientWidth, dx = ev.clientX - ox, dy = ev.clientY - oy, lim = G * 1.4;
+          orb.x = Math.max(-lim, Math.min(lim, orb.x - (rx * dx - fx * dy) * k)); orb.z = Math.max(-lim, Math.min(lim, orb.z - (rz * dx - fz * dy) * k)); return; }
         if (pts.size === 1){ const now2 = performance.now(), da = (ev.clientX - ox) * 1.3 / el.clientWidth;
           orbA += da; const dtm = Math.max(16, now2 - (orbVel.t || now2 - 16)) / 1000; orbVel.v = orbVel.v * .6 + (da / dtm) * .4; orbVel.t = now2;
           const f = Math.exp((ev.clientY - oy) * .004); orb.Y = g + Math.max(.02, Math.min(120, (orb.Y - g) * f)); orb.tY = orb.Y; }
         else if (pts.size === 2){ const [a, b] = [...pts.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
-          if (prev2){ const f = Math.max(.8, Math.min(1.25, prev2.dd / dd)); zoomOrbit(f); } prev2 = { dd, ang: 0, my: 0 }; }
+          const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+          if (prev2){ const f = Math.max(.8, Math.min(1.25, prev2.dd / dd)); zoomOrbit(f); if (prev2.ang != null) orbA += Math.atan2(Math.sin(ang - prev2.ang), Math.cos(ang - prev2.ang)); } prev2 = { dd, ang, my: 0 }; }   // pinch to zoom, twist to turn
         return;
       }
       if (mode === 'stand'){
@@ -1588,6 +1593,84 @@
       pts.geometry.attributes.position.needsUpdate = true; tagged.forEach(({ i, sp }) => sp.position.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2])); }
     return { tick };
   }
+  // ===== Earth from space: look down from the ISS, Tiangong or Hubble as they really move, or see the whole planet from a weather satellite.
+  // The Earth: NASA Blue Marble by day, city lights at night, lit by where the sun really is; live satellite cloud over Asia-Pacific and the Americas.
+  const SPACE = { iss: ['ISS (ZARYA)', 'International Space Station'], tiangong: ['CSS (TIANHE)', 'Tiangong space station'], hubble: ['HST', 'Hubble Space Telescope'],
+    himawari: [null, 'Himawari-9 weather satellite', 140.7], goesw: [null, 'GOES-West weather satellite', -137.2], goese: [null, 'GOES-East weather satellite', -75.2] };
+  let spaceSt = null;
+  async function space(kind){
+    spaceClose(); const page = document.getElementById('r3Page'), view = document.getElementById('r3View'), cfg = SPACE[kind]; if (!cfg) return false;
+    if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+    const ov = document.createElement('div'); ov.className = 'r3-space'; view.after(ov); page.classList.add('spacing');
+    const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight, ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(W, H); ov.appendChild(ren.domElement);
+    const hud = document.createElement('div'); hud.className = 'r3-shud'; hud.innerHTML = `<b>${cfg[1]}</b><span>Loading the Earth…</span>`; ov.appendChild(hud);
+    const back = document.createElement('button'); back.className = 'r3-sback'; back.textContent = '← Back to SkyView'; back.onclick = () => spaceClose(); ov.appendChild(back);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(cfg[0] ? 70 : 20, W / H, .05, 4000); scene.background = new THREE.Color('#02040A');
+    const RE = 100, KU = 6371 / RE, rad = Math.PI / 180;
+    const V = (lat, lon, h = 0) => { const r = RE + h, la = lat * rad, lo = lon * rad; return new THREE.Vector3(r * Math.cos(la) * Math.sin(lo), r * Math.sin(la), r * Math.cos(la) * Math.cos(lo)); };
+    // stars
+    { const n = 4000, p = new Float32Array(n * 3); for (let i = 0; i < n; i++){ const v = new THREE.Vector3().randomDirection().multiplyScalar(1500); p.set([v.x, v.y, v.z], i * 3); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xCFD8FF, size: 1.4, sizeAttenuation: false }))); }
+    // where the sun is right now (good to a fraction of a degree)
+    const sunDir = () => { const d = (Date.now() / 864e5) - 10957.5, g = (357.529 + .98560028 * d) * rad, q = 280.459 + .98564736 * d, L = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * rad, e = (23.439 - 3.6e-7 * d) * rad;
+      const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L)), gmst = ((18.697374558 + 24.06570982441908 * d) % 24) * 15 * rad;
+      const lon = (ra - gmst) / rad; return V(dec / rad, ((lon + 540) % 360) - 180).normalize(); };
+    const sunU = { value: sunDir() };
+    const wms = (layers, w, h, fmt = 'image/jpeg') => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layers}&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${w}&HEIGHT=${h}&FORMAT=${fmt}&STYLES=`;
+    const canvasTex = async (u, mod) => { const bmp = await createImageBitmap(await (await fetch(u)).blob()), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const x = c.getContext('2d', { willReadFrequently: !!mod }); x.drawImage(bmp, 0, 0); if (mod) mod(x, c.width, c.height);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+    const blank = new THREE.DataTexture(new Uint8Array([10, 30, 60, 255]), 1, 1); blank.needsUpdate = true;
+    const dayU = { value: blank }, nightU = { value: blank }, cloudU = { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1) }; cloudU.value.needsUpdate = true;
+    const geo = new THREE.SphereGeometry(RE, 128, 64); geo.rotateY(-Math.PI / 2);   // texture's 0° longitude lines up with our map maths
+    const earth = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { day: dayU, night: nightU, sun: sunU },
+      vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D day; uniform sampler2D night; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ float d = dot(vN, sun); vec3 dc = texture2D(day, vUv).rgb * (0.08 + 1.05 * smoothstep(-0.05, 0.35, d)); vec3 nc = texture2D(night, vUv).rgb * vec3(1.0, 0.85, 0.6) * 1.6 * (1.0 - smoothstep(-0.12, 0.05, d)); gl_FragColor = vec4(dc + nc, 1.0); }' }));
+    scene.add(earth);
+    const cgeo = new THREE.SphereGeometry(RE * 1.004, 128, 64); cgeo.rotateY(-Math.PI / 2);
+    scene.add(new THREE.Mesh(cgeo, new THREE.ShaderMaterial({ uniforms: { cl: cloudU, sun: sunU }, transparent: true, depthWrite: false,
+      vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D cl; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ float a = texture2D(cl, vUv).a; float d = dot(vN, sun); gl_FragColor = vec4(vec3(1.0) * (0.06 + 0.98 * smoothstep(-0.08, 0.3, d)), a * 0.92); }' })));
+    // thin blue atmosphere on the edge of the planet
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(RE * 1.025, 96, 48), new THREE.ShaderMaterial({ uniforms: { sun: sunU }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(0.35, 0.6, 1.0, 1.0) * f * 1.4; }' })));
+    canvasTex(wms('BlueMarble_NextGeneration', 4096, 2048)).then(t => { dayU.value = t; }).catch(() => {});
+    canvasTex(wms('VIIRS_Black_Marble', 2048, 1024)).then(t => { nightU.value = t; }).catch(() => {});
+    const loadClouds = () => canvasTex(wms('Himawari_AHI_Band13_Clean_Infrared,GOES-West_ABI_Band13_Clean_Infrared,GOES-East_ABI_Band13_Clean_Infrared', 4096, 2048, 'image/png'), (x, w, h) => {
+      const im = x.getImageData(0, 0, w, h), d = im.data;   // infrared: colder (brighter) = cloud; the coloured storm tops = thick cloud
+      for (let i = 0; i < d.length; i += 4){ if (d[i + 3] < 128){ d[i + 3] = 0; continue; } const col = Math.abs(d[i] - d[i + 1]) + Math.abs(d[i] - d[i + 2]) > 7, v = d[i];
+        const a = col ? 1 : Math.max(0, Math.min(1, (v - 112) / 70)); d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(Math.pow(a, .85) * 255); }
+      x.putImageData(im, 0, 0); }).then(t => { cloudU.value = t; }).catch(() => {});
+    loadClouds(); const cloudTimer = setInterval(loadClouds, 10 * 60e3);
+    // the spacecraft: real orbit from its published orbital elements
+    let sat = null; if (cfg[0]){ const all = await loadSats().catch(() => []); sat = (all || []).find(s2 => s2.name === cfg[0]) || null; if (!sat){ hud.querySelector('span').textContent = 'Couldn’t get its position right now'; } }
+    const posAt = when => { if (!sat) return null; const pv = satLib.propagate(sat.rec, when); if (!pv.position) return null; const gd = satLib.eciToGeodetic(pv.position, satLib.gstime(when));
+      return { lat: satLib.degreesLat(gd.latitude), lon: satLib.degreesLong(gd.longitude), h: gd.height, v: pv.velocity ? Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z) * 3600 : 0 }; };
+    // look around: drag to turn, pinch or scroll to zoom
+    let yaw = 0, pitch = cfg[0] ? -.32 : 0, zoom = 1, drag = null;
+    ren.domElement.style.touchAction = 'none';
+    ren.domElement.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; ren.domElement.setPointerCapture(e.pointerId); });
+    ren.domElement.addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * .004; pitch = Math.max(-1.45, Math.min(.6, pitch - (e.clientY - drag[1]) * .004)); drag = [e.clientX, e.clientY]; });
+    ren.domElement.addEventListener('pointerup', () => { drag = null; });
+    ren.domElement.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(.35, Math.min(2.5, zoom * Math.exp(e.deltaY * .001))); }, { passive: false });
+    const place = (lat, lon) => { const ns = lat >= 0 ? 'N' : 'S', ew = lon >= 0 ? 'E' : 'W'; return `${Math.abs(lat).toFixed(1)}°${ns} ${Math.abs(lon).toFixed(1)}°${ew}`; };
+    let raf = 0, hudT = 0, last = performance.now();
+    const loop = () => { raf = requestAnimationFrame(loop); const now = performance.now(), dt = (now - last) / 1000; last = now; sunU.value.copy(sunDir());
+      if (cfg[0]){ const p = posAt(new Date()), p2 = posAt(new Date(Date.now() + 120e3)); if (p && p2){
+          const P = V(p.lat, p.lon, p.h / KU), up = P.clone().normalize(), ahead = V(p2.lat, p2.lon, p.h / KU), fwd = ahead.sub(P).projectOnPlane(up).normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
+          const dir = fwd.clone().applyAxisAngle(up, yaw); const r2 = new THREE.Vector3().crossVectors(dir, up).normalize(); dir.applyAxisAngle(r2, pitch);
+          cam.position.copy(P); cam.up.copy(up); cam.lookAt(P.clone().add(dir)); cam.fov = 70 * zoom; cam.updateProjectionMatrix();
+          if ((hudT -= dt) <= 0){ hudT = 1; hud.innerHTML = `<b>${cfg[1]}</b><span>${Math.round(p.h).toLocaleString('en-AU')} km up · ${Math.round(p.v).toLocaleString('en-AU')} km/h · over ${place(p.lat, p.lon)} · drag to look around</span>`; } } }
+      else { const lon = cfg[2] + yaw * 30, P = V(0, lon, 35786 / KU); cam.position.copy(P); cam.up.set(0, 1, 0); cam.lookAt(0, pitch * 40, 0); cam.fov = 20 * zoom; cam.updateProjectionMatrix();
+        if ((hudT -= dt) <= 0){ hudT = 2; hud.innerHTML = `<b>${cfg[1]}</b><span>35,786 km up, over the equator at ${Math.abs(cfg[2]).toFixed(1)}°${cfg[2] >= 0 ? 'E' : 'W'} · live clouds every 10 minutes · drag to look around</span>`; } }
+      ren.render(scene, cam); };
+    loop();
+    const onRes = () => { const w = ov.clientWidth, h = ov.clientHeight; ren.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }; addEventListener('resize', onRes);
+    spaceSt = { stop(){ cancelAnimationFrame(raf); clearInterval(cloudTimer); removeEventListener('resize', onRes); ren.dispose(); ren.forceContextLoss(); ov.remove(); page.classList.remove('spacing'); } };
+    if (st && st.still) st.still(true);
+    return true;
+  }
+  function spaceClose(){ if (spaceSt){ spaceSt.stop(); spaceSt = null; if (st && st.still) st.still(false); } }
   // ---- flying across the country to a place on another radar: a big map view, banking toward the town, while the new radar loads ----
   const mX = lon => (lon + 180) / 360, mY = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
   async function travel(from, to, bomP, pose, onNear){
@@ -1753,6 +1836,6 @@
   }
   addEventListener('error', e => { if (document.getElementById('r3Page')?.classList.contains('open') && /rain3d|three/.test(e.filename || '')) r3Report(e.error || e.message); });
   addEventListener('unhandledrejection', e => { if (document.getElementById('r3Page')?.classList.contains('open')) r3Report(e.reason); });
-  function close(keepOpen){ try { const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
-  window.Rain3D = { follow: (hex, name) => st && st.follow(hex, name), open, close, flyTo, hopTo, goTo: (p, force) => !!(st && st.goTo(p, force)), radarId: () => st && st.bid };
+  function close(keepOpen){ if (!keepOpen) spaceClose(); try { const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
+  window.Rain3D = { space, spaceClose, follow: (hex, name) => st && st.follow(hex, name), open, close, flyTo, hopTo, goTo: (p, force) => !!(st && st.goTo(p, force)), radarId: () => st && st.bid };
 })();
