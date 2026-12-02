@@ -365,7 +365,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '7.9';
+const APP_VERSION = '8.0';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -398,6 +398,7 @@ let tok = store.get('token');
 // a Spotify login belongs to the Spotify app it came from: after switching apps, log in again
 if (tok && store.get('tokenClient') !== clientId) { tok = null; store.del('token'); store.del('spBlocked'); }
 let clean = store.get('cleanOn', true); // clean mode is on unless the host turns it off
+let plClean = store.get('plClean', false); // separate switch: skip explicit songs from the host's own playlist (off = they play)
 let pin = store.get('pin');
 
 /* ---------- helpers ---------- */
@@ -588,8 +589,16 @@ async function poll() {
   lastPollAt = Date.now();
   if (!tok || (document.hidden && !party)) return; // a running party keeps updating even in a background tab
   if (Date.now() < spBlockedUntil && await sdkState()) return; // Spotify's paused the controls, but this screen's own speaker still knows what's playing
-  try { state = await api('/me/player?additional_types=episode'); stateAt = Date.now(); renderNow(); }
+  try { state = await api('/me/player?additional_types=episode'); stateAt = Date.now(); renderNow(); skipExplicit(); }
   catch (e) { if (e.status !== 429) console.warn(e); else await sdkState(); }
+}
+// "Skip explicit playlist songs": an explicit song from the host's playlist is skipped as it comes on (guest picks are left alone; clean mode handles those)
+let explicitSkipped = null;
+async function skipExplicit() {
+  const it = state?.item;
+  if (GUEST || !plClean || !it?.explicit || !state.is_playing || state.peek || hostPicks[it.uri] || explicitSkipped === it.uri || Date.now() < spBlockedUntil) return;
+  explicitSkipped = it.uri;
+  try { await api('/me/player/next' + devQ(), { method: 'POST' }); toast('Skipped an explicit playlist song'); setTimeout(poll, 700); } catch { explicitSkipped = null; }
 }
 // What's playing, read straight from this screen's built-in Spotify speaker (no Spotify web requests, so it works while they've paused the jukebox)
 async function sdkState() {
@@ -1162,7 +1171,8 @@ $('#deviceBtn').onclick = openDevices;
 
 $('#settingsBtn').onclick = () => {
   const bd = sheet(`<h2>Settings</h2>
-    <label class="switch"><span>Clean mode<small>Block explicit songs</small></span><input type="checkbox" id="cleanChk" ${clean ? 'checked' : ''}></label>
+    <label class="switch"><span>Clean mode for guests<small>Guests can't pick explicit songs</small></span><input type="checkbox" id="cleanChk" ${clean ? 'checked' : ''}></label>
+    <label class="switch"><span>Skip explicit playlist songs<small>Explicit songs on your own playlist get skipped</small></span><input type="checkbox" id="plCleanChk" ${plClean ? 'checked' : ''}></label>
     <label class="switch"><span>Guests must be at the party<small>Only phones within 300 m of this screen can add songs. ${lastLoc ? '✓ Location found' : '⚠ This screen hasn’t shared its location yet'}</small></span><input type="checkbox" id="nearChk" ${store.get('near', true) ? 'checked' : ''}></label>
     ${lastLoc ? '' : '<button class="opt" id="locRetry">📍 Share this screen’s location</button>'}
     <button class="opt" id="setupBtn">Change Spotify Client ID</button>
@@ -1174,6 +1184,7 @@ $('#settingsBtn').onclick = () => {
   });
   bd.querySelector('#nearChk').onchange = e => { store.set('near', e.target.checked); toast(e.target.checked ? 'Guests must be at the party' : 'Guests can add from anywhere'); partySync(); };
   bd.querySelector('#cleanChk').onchange = e => { clean = e.target.checked; store.set('cleanOn', clean); toast(clean ? 'Clean mode on' : 'Clean mode off'); if (q) search(q, 0); };
+  bd.querySelector('#plCleanChk').onchange = e => { plClean = e.target.checked; store.set('plClean', plClean); toast(plClean ? 'Explicit playlist songs will be skipped' : 'Explicit playlist songs will play'); skipExplicit(); };
   bd.querySelector('#setupBtn').onclick = () => { store.del('client'); logout(); };
   bd.querySelector('#logoutBtn').onclick = logout;
 };
