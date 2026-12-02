@@ -31,8 +31,8 @@
   .scn-x svg{width:16px;height:16px}
   body.scn-idle .scn-x{opacity:0;pointer-events:none}
   @media (max-width:599px){ .scn-info{top:calc(max(16px,env(safe-area-inset-top)) + 60px)} .scn-t{font-size:min(11vh,19vw)} }
-  .scenicbtn{display:none}
-  @media (min-width:700px){ .scenicbtn{display:grid} }
+  .top .icon-btn.scenicbtn{display:none}
+  @media (min-width:700px){ .top .icon-btn.scenicbtn{display:grid} }
 </style>
 <script>/* wide screens: switch to the dashboard before anything is drawn, so the header doesn't jump */try{var ns=/\/weather-dev\//.test(location.pathname)?'dev:':'',lay=localStorage.getItem(ns+'wx_layout')||localStorage.getItem('wx_layout');if(lay!=='"compact"'&&innerWidth>=720&&!(innerWidth>innerHeight&&innerHeight<=520))document.documentElement.classList.add('dashv')}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -5636,7 +5636,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T05:03:55Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T05:06:02Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5895,7 +5895,8 @@ async function applyUpdate(){
   try{ sessionStorage.setItem('wx_updated', '1'); }catch(e){}
   try { if (swReg) await swReg.update(); } catch {}
   try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
-  setTimeout(() => location.replace(location.pathname + '?u=' + Date.now()), 300);
+  const q = new URLSearchParams(location.search); q.delete('v'); q.set('u', Date.now());   // keep ?scenery, ?wall, a linked place…
+  setTimeout(() => location.replace(location.pathname + '?' + q), 300);
 }
 function agoText(t){ if (!t) return 'not yet'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; }
 function builtText(){ const d = new Date(APP_BUILT); return isNaN(d) ? APP_BUILT : d.toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/\s?(am|pm)$/i, m => m.toLowerCase()); }
