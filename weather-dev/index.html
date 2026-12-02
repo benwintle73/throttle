@@ -1766,6 +1766,10 @@
   .btp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
   .btp-grid label{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.07);cursor:pointer;font-size:14px;min-height:44px}
   .btp-grid input{width:18px;height:18px;accent-color:#4FC3F7}
+
+  .rp-ring{color:#fff;font:600 11px/16px 'Outfit',system-ui,sans-serif;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none}
+  .rp-pop .leaflet-popup-content{font:500 13.5px/1.4 'Outfit',system-ui,sans-serif;margin:10px 14px}
+  .rp-go{margin-top:8px;min-height:36px;padding:0 12px;border-radius:10px;border:0;background:#1E88E5;color:#fff;font:600 13px/1 'Outfit',system-ui,sans-serif;cursor:pointer}
   .hour[data-hi]{cursor:pointer}
   .hour[data-hi]:focus-visible{outline:2px solid #fff;outline-offset:-2px}
   .hrpop .hp-top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
@@ -2826,6 +2830,10 @@ function saveBestPick(){
     toast(saved[i].name); load(saved[i]);
   }, { passive: true });
 })();
+
+document.addEventListener('click', async e => { const b = e.target.closest && e.target.closest('.rp-go'); if (!b) return;
+  const la = +b.dataset.la, lo = +b.dataset.lo; let nm = { name: 'Selected place', sub: '' }; try { nm = await placeName(la, lo); } catch {}
+  $('rpClose').click(); load({ name: nm.name || 'Selected place', sub: nm.sub || '', lat: la, lon: lo }); scrollTo(0, 0); });
 /* tap an hour for its details */
 function openHour(i){
   const d = lastData; if (!d || !d.hourly || d.hourly.time[i] == null) return;
@@ -5080,6 +5088,18 @@ async function openRadar(){
   RMAP.setView([current.lat, current.lon], rSrc === 'bom' ? (R_ZOOM[bom.km] || 9) : 7);
   if (RMAP._here) RMAP.removeLayer(RMAP._here);
   RMAP._here = L.circleMarker([current.lat, current.lon], { radius: 7, color: '#fff', weight: 3, fillColor: '#FF2E78', fillOpacity: 1 }).addTo(RMAP);
+  // distance rings around your place (10, 25, 50 km), and tap anywhere for distance/direction and a forecast there
+  if (RMAP._rings) RMAP.removeLayer(RMAP._rings);
+  if (store.get('wx_rrings', true)){
+    RMAP._rings = L.layerGroup([10, 25, 50].flatMap(km => [L.circle([current.lat, current.lon], { radius: km * 1000, color: '#fff', weight: 1.2, opacity: .55, fill: false, dashArray: '4 6', interactive: false }),
+      L.marker([current.lat + km / 111.2, current.lon], { interactive: false, icon: L.divIcon({ className: 'rp-ring', html: `${km} km`, iconSize: [44, 16], iconAnchor: [22, 8] }) })])).addTo(RMAP);
+  }
+  RMAP.off('click').on('click', ev => {
+    const la = ev.latlng.lat, lo = ((ev.latlng.lng + 540) % 360) - 180, R = Math.PI / 180, dLat = (la - current.lat) * R, dLon = (lo - current.lon) * R;
+    const a2 = Math.sin(dLat / 2) ** 2 + Math.cos(current.lat * R) * Math.cos(la * R) * Math.sin(dLon / 2) ** 2, km = 2 * 6371 * Math.asin(Math.sqrt(a2));
+    const brg = (Math.atan2(Math.sin(dLon) * Math.cos(la * R), Math.cos(current.lat * R) * Math.sin(la * R) - Math.sin(current.lat * R) * Math.cos(la * R) * Math.cos(dLon)) / R + 360) % 360;
+    L.popup({ className: 'rp-pop' }).setLatLng(ev.latlng).setContent(`<b>${km < 1 ? 'Here' : `${km < 10 ? km.toFixed(1) : Math.round(km)} km ${compassDir(brg)}`}</b> of ${esc(current.name || 'your place')}<br><button class="rp-go" data-la="${la.toFixed(4)}" data-lo="${lo.toFixed(4)}">Forecast here</button>`).openOn(RMAP);
+  });
   rLayers.forEach(l => RMAP.removeLayer(l));
   rLayers = rSrc === 'bom'
     ? rFrames.map(f => L.imageOverlay(`${SB_URL}/functions/v1/weather-radar?img=${f.name}&v=2`, bom.bounds, { opacity: 0, zIndex: 5, className: 'rp-bom' }).addTo(RMAP))
@@ -5105,7 +5125,7 @@ function showFrame(i){
   $('rpSlider').value = i;
   const t = new Date(rFrames[i].t * 1000), ago = Math.round((Date.now() - t) / 60000);
   const pt = new Date(t.getTime() + ((lastData && lastData.utc_offset_seconds) || 0) * 1000);
-  $('rpTime').textContent = `${pt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
+  $('rpTime').textContent = `Observed ${pt.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })} · ${ago < 8 ? 'latest' : ago + ' min ago'}`;
 }
 function playRadar(from = 0){ stopRadar(); $('rpPlay').textContent = '❚❚'; let i = from; rTimer = setInterval(() => { showFrame(i); i = (i + 1) % rFrames.length; if (i === 0) { clearInterval(rTimer); setTimeout(() => { if ($('rpPlay').textContent === '❚❚') playRadar(); }, 1200 / rSpeed); } }, 500 / rSpeed); }
 function stopRadar(){ clearInterval(rTimer); rTimer = null; $('rpPlay').textContent = '▶'; }
@@ -6106,7 +6126,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:15:32Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:23:30Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
