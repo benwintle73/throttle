@@ -4,8 +4,9 @@ Tracks `docs/BRIEF.md` (Ben's master brief). Update this file as work lands: tic
 Rule for the brief: build on previews (`weather-dev/`, `skyview360.github.io/preview/`), ask Ben before making any of it live.
 Ordinary bug fixes can still go straight to live after testing (see AGENTS.md).
 
-Status at 2 Dec 2026 (6:40 pm): **live Weather 4.18 and SkyView engine 1.1.0** (both apps), approved by Ben. SkyView360 shell 1.1.0.
-Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.sh 1.0.2` in skyview360.
+Status at 2 Dec 2026 (6:40 pm): **live Weather 4.18 and SkyView engine 1.1.1** (both apps), approved by Ben. SkyView360 shell 1.1.0.
+Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.sh 1.1.0` in skyview360.
+- 1.1.1 (Ben's requests): Settings panel behind the gear (Planes/Clouds/Temps/Towns/Rain/Wind switches, modes, record, sound, graphics, how-to, sources); Towns off keeps your own town; satellites/Earth-from-space removed; pills: time + rain, wind below; Low/Medium/High.
 
 ## Stage 1 — Audit
 - [x] Architecture documented (AGENTS.md, skyview360 README)
