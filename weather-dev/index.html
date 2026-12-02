@@ -2538,7 +2538,7 @@ async function loadBomW(force){
   const st = stateCode(); if (!st){ if (bomW.st){ bomW = { st: null, items: null, at: 0, err: false }; drawBomW(); } return; }
   if (!force && bomW.st === st && Date.now() - bomW.at < 10 * 60e3) return;
   try {
-    const r = await fetch(`${SB_URL}/functions/v1/weather-warnings?state=${st}`); const j = await r.json();
+    const r = await fetch(`${SB_URL}/functions/v1/weather-warnings?state=${st}`, { cache: "no-cache" }); const j = await r.json();
     if (!r.ok || !Array.isArray(j.items)) throw 0;
     bomW = { st, at: Date.now(), err: false, items: j.items.map(i => ({ t: i.title.replace(/^\d\d\/\d\d:\d\d\s+[A-Z]{3,4}\s+/, '').replace(/\s+/g, ' ').trim(), link: (i.link || '').replace(/^http:\/\/reg\.bom\.gov\.au/, 'https://www.bom.gov.au').replace(/^http:/, 'https:'), at: Date.parse(i.issued) || 0 }))
       .filter(i => !/marine|coastal waters|ocean wind|surf|tsunami.*no threat/i.test(i.t)) };
@@ -5988,7 +5988,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:59:47Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T06:03:31Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
