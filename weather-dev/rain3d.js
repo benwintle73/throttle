@@ -215,6 +215,9 @@
       (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6, true, 1024); })().then(t => { bump(6); return t; }),
       elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
     ]);
+    // BoM pictures: the radar only sees inside its range circle. Anything outside it is the picture's caption and edge marks,
+    // which otherwise show as a straight bar of cloud and rain along the edge
+    if (!bom.rv){ const h = G / 2, r2 = (h * .985) ** 2; for (const g of grids) for (let y = 0; y < G; y++) for (let x = 0; x < G; x++){ const dx = x + .5 - h, dy = y + .5 - h; if (dx * dx + dy * dy > r2 || y < 2 || y >= G - 2) g[y * G + x] = 0; } }
     const data = { grids, tex, outerTex, elev, places: null };
     cache.set(key, data); while (cache.size > 1) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
     return data;
