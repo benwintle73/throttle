@@ -2248,7 +2248,7 @@ function render(d){
     <p class="foot"><span id="updAgo">${updAgo()}</span> · Data by ${d.__src === 'met-norway' ? '<a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (backup source, CC BY 4.0)' : '<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>'}</p>
   `;
   // refreshes only swap what actually changed, so scroll, open cards, half-scrolled hour strips and animations carry on undisturbed
-  const sig = [cols, navOn(), editLayout, layoutOrder().join(), JSON.stringify(store.get('wx_hidden', [])), theme, !!store.get('wx_daily_open', false), navView === 'forecast', !!alertsHTML(d, start), store.get('wx_arrange', false), JSON.stringify(store.get('wx_cols', {}))].join('|');
+  const sig = [cols, immOn(), navOn(), editLayout, layoutOrder().join(), JSON.stringify(store.get('wx_hidden', [])), theme, !!store.get('wx_daily_open', false), navView === 'forecast', !!alertsHTML(d, start), store.get('wx_arrange', false), JSON.stringify(store.get('wx_cols', {}))].join('|');
   if (!(sig === renderSig && patchPage(pageHTML, SECTIONS))){
     $('content').innerHTML = pageHTML;
     if (cols > 1) arrangeDash(SECTIONS);
@@ -4907,6 +4907,7 @@ function patchPage(html, S){
   }
   const u = $('updAgo'); if (u) u.textContent = updAgo();
   const tm = C.querySelector('.dg-tmrw'); if (tm && lastData) tm.innerHTML = tomorrowHTML(lastData);
+  const isd = C.querySelector('.imm-side'); if (isd && lastData) isd.outerHTML = immSideHTML(lastData);
   renderTop = top; return true;
 }
 /* ---------- layout: dashboard columns on wide screens, bottom navigation on phones ---------- */
@@ -5713,7 +5714,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.16-dev', APP_BUILT = '2026-12-02T05:34:50Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.16-dev', APP_BUILT = '2026-12-02T05:37:27Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5739,6 +5740,8 @@ function appearanceHTML(){
   <details class="appear xtras" ${layoutOpen ? 'open' : ''} ontoggle="layoutOpen=this.open"><summary><h4>Layout</h4><span class="xn">${store.get('wx_layout', 'dash') === 'compact' ? 'Compact' : 'Dashboard'}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
     <label class="sw-row"><span>Dashboard on big screens<small>Two or three columns on tablets and computers. Off keeps the single compact column.</small></span>
       <input type="checkbox" id="dashToggle" ${store.get('wx_layout', 'dash') !== 'compact' ? 'checked' : ''}><i class="sw"></i></label>
+    <label class="sw-row"><span>Open-sky layout on computers<small>Temperature top left, today's essentials top right, the next hours above the scenery. Off brings back the big Now and SkyView cards.</small></span>
+      <input type="checkbox" id="immToggle" ${store.get('wx_dlook', 'imm') === 'imm' ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Scenery break on big screens<small>Scrolling first moves the top cards aside to show your theme's scene, then the rest scrolls up.</small></span>
       <input type="checkbox" id="revealToggle" ${store.get('wx_reveal', true) ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Bottom navigation on phones<small>Today, Forecast, Radar, SkyView and More along the bottom. Games and fun live under More.</small></span>
@@ -5765,6 +5768,7 @@ function appearanceHTML(){
 }
 let layoutOpen = false;
 function bindAppearance(){
+  const it = $('immToggle'); if (it) it.onchange = () => { store.set('wx_dlook', it.checked ? 'imm' : 'cards', true); renderSig = ''; if (lastData) render(lastData); };
   const dt = $('dashToggle'); if (dt) dt.onchange = () => { store.set('wx_layout', dt.checked ? 'dash' : 'compact', true); relayout(); if (lastData) render(lastData); };
   const rt = $('revealToggle'); if (rt) rt.onchange = () => { store.set('wx_reveal', rt.checked, true); renderSig = null; if (lastData) render(lastData); };
   const nt = $('navToggle'); if (nt) nt.onchange = () => { store.set('wx_nav', nt.checked, true); relayout(); if (lastData) render(lastData); };
