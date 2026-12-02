@@ -365,7 +365,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '7.7';
+const APP_VERSION = '7.8';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -588,8 +588,16 @@ async function poll() {
   lastPollAt = Date.now();
   if (!tok || (document.hidden && !party)) return; // a running party keeps updating even in a background tab
   if (Date.now() < spBlockedUntil && await sdkState()) return; // Spotify's paused the controls, but this screen's own speaker still knows what's playing
-  try { state = await api('/me/player?additional_types=episode'); stateAt = Date.now(); renderNow(); }
+  try { state = await api('/me/player?additional_types=episode'); stateAt = Date.now(); renderNow(); skipExplicit(); }
   catch (e) { if (e.status !== 429) console.warn(e); else await sdkState(); }
+}
+// clean mode: an explicit song from the playlist gets skipped as soon as it comes on (once per song)
+let explicitSkipped = null;
+async function skipExplicit() {
+  const it = state?.item;
+  if (GUEST || !clean || !it?.explicit || !state.is_playing || state.peek || explicitSkipped === it.uri || Date.now() < spBlockedUntil) return;
+  explicitSkipped = it.uri;
+  try { await api('/me/player/next' + devQ(), { method: 'POST' }); toast('Skipped an explicit song (clean mode)'); setTimeout(poll, 700); } catch { explicitSkipped = null; }
 }
 // What's playing, read straight from this screen's built-in Spotify speaker (no Spotify web requests, so it works while they've paused the jukebox)
 async function sdkState() {
@@ -942,7 +950,7 @@ function renderGuestQueue() {
 function trackRow(t, opts = {}) {
   if (!t || !t.uri) return '';
   trackMap.set(t.uri, t);
-  const blocked = clean && t.explicit;
+  const blocked = clean && t.explicit && !opts.now;
   const tag = opts.static ? 'div' : 'button';
   const queued = !opts.static && (upNext.has(t.uri) || state?.item?.uri === t.uri);
   const rq = opts.static ? (opts.yours ? { mine: true } : opts.who ? { who: opts.who } : pickOf(t.uri)) : null;
