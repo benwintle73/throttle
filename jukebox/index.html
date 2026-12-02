@@ -368,7 +368,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '8.3';
+const APP_VERSION = '8.4';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -535,11 +535,21 @@ const devQ = (pre = '?') => { const d = targetDevice(); return d ? pre + 'device
 
 /* ---------- web playback sdk (this screen as a speaker) ---------- */
 let player = null, webDeviceId = store.get('webdev');
+// after the jukebox screen reloads itself for an update, carry on playing on its (new) built-in speaker
+async function resumeAfterUpdate(id) {
+  const at = +(store.get('resumeAt') || 0);
+  if (!at || Date.now() - at > 180000) return;
+  store.del('resumeAt');
+  for (let i = 0; i < 3; i++) {
+    try { await api('/me/player', { method: 'PUT', body: { device_ids: [id], play: true } }); setTimeout(poll, 800); return; }
+    catch { await sleep(1500); }
+  }
+}
 function initSDK() {
   if (document.getElementById('sdk')) return;
   window.onSpotifyWebPlaybackSDKReady = () => {
     player = new Spotify.Player({ name: 'JUKEBOX247', getOAuthToken: cb => getToken().then(cb), volume: 0.8 });
-    player.addListener('ready', ({ device_id }) => { webDeviceId = device_id; store.set('webdev', device_id); });
+    player.addListener('ready', ({ device_id }) => { webDeviceId = device_id; store.set('webdev', device_id); resumeAfterUpdate(device_id); });
     player.addListener('not_ready', () => { webDeviceId = null; });
     player.addListener('player_state_changed', () => { if (Date.now() - lastPollAt > 2000) poll(); });
     ['initialization_error', 'authentication_error', 'account_error', 'playback_error']
@@ -631,7 +641,8 @@ function renderNow() {
     return;
   }
   if (it.id !== lastItemId) {
-    lastItemId = it.id;
+    const changed = lastItemId != null; lastItemId = it.id;
+    if (changed && updateWaiting && !document.querySelector('.backdrop') && document.activeElement?.id !== 'q') { updateWaiting = false; updateNow(); return; }
     const big = imgOf(it, true);
     $('#art').src = big; $('#art').classList.toggle('hidden', !big); $('#idle').classList.toggle('hidden', !!big);
     $('#title').textContent = it.name; $('#artist').textContent = artists(it);
@@ -1375,15 +1386,17 @@ $('#partyCard').onclick = () => { if (!document.body.classList.contains('locked'
 $('#ver').textContent = 'v' + APP_VERSION;
 const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
   for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
-const updateNow = () => location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'v=' + Date.now());
+const playingHere = () => !GUEST && state?.is_playing && (state.device?.id === webDeviceId || state.device?.name === 'JUKEBOX247');
+let updateWaiting = false; // a new version is ready but music is playing here: update at the next song change
+const updateNow = () => (playingHere() && store.set('resumeAt', Date.now()), location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'v=' + Date.now()));
 async function checkUpdate(opening = false) {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
     const { version } = await r.json();
     if (!newer(version, APP_VERSION)) return;
-    // the host screen updates itself only when no music is playing (reloading the page stops its built-in speaker); guests get a button
-    const playingHere = !GUEST && state?.is_playing;
-    if ((opening || !GUEST) && !playingHere && !document.querySelector('.backdrop') && document.activeElement?.id !== 'q') return updateNow();
+    // the host screen updates itself; if music is playing on its own speaker it waits for the next song change and then carries on playing
+    if (!GUEST && playingHere()) { updateWaiting = true; return; }
+    if ((opening || !GUEST) && !document.querySelector('.backdrop') && document.activeElement?.id !== 'q') return updateNow();
     $('#updateBar').classList.remove('hidden');
   } catch {}
 }
