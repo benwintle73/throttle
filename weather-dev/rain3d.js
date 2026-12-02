@@ -538,7 +538,7 @@
     // ---- real 3D cloud: light is traced through a block of sky, so clouds have solid sunlit tops, flat grey bases,
     // soft wispy edges and shade themselves. The forecast/satellite cover decides where (and how high) cloud forms;
     // a tiling 3D noise gives it its billowing shape; rain cells grow tall, dark storm cloud.
-    const volOn = !!(renderer.capabilities.isWebGL2 && localStorage.getItem('wx_vol') !== '0');
+    const volOn = false;   // 3D ray-marched cloud: switched off (the puff clouds look better)
     const VS = 128, VE = G * 1.45, vD = new Uint8Array(VS * VS * 4), vAcc = new Float32Array(VS * VS * 3);
     const volT = new THREE.DataTexture(vD, VS, VS, THREE.RGBAFormat); volT.magFilter = volT.minFilter = THREE.LinearFilter; volT.needsUpdate = true;
     const volU = { vol: { value: volT }, nz: { value: null }, VE: { value: VE }, yR: { value: new THREE.Vector2(TOP - 1, TOP + 8) }, steps: { value: /Mobi|iPhone|iPad|Android/.test(navigator.userAgent) ? 30 : 44 },
