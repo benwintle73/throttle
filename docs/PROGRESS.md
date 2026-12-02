@@ -4,7 +4,9 @@ Tracks `docs/BRIEF.md` (Ben's master brief). Update this file as work lands: tic
 Rule for the brief: build on previews (`weather-dev/`, `skyview360.github.io/preview/`), ask Ben before making any of it live.
 Ordinary bug fixes can still go straight to live after testing (see AGENTS.md).
 
-Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. Preview: Weather 4.16-dev, engine next.
+Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. Preview: Weather 4.18-dev, engine next (not released).
+
+**Waiting for Ben's OK to go live:** `tools/weather-release.sh 4.18 "…"` (Weather) and, for SkyView, `tools/release.sh 1.1.0` then `tools/approve.sh 1.1.0` in skyview360 (both apps switch together).
 
 ## Stage 1 — Audit
 - [x] Architecture documented (AGENTS.md, skyview360 README)
@@ -28,15 +30,16 @@ Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. P
   Clock + temp in the sky (tap or C to hide the clock), forecast warnings stay up, keeps the screen awake, full screen on computers, Esc exits.
   Older `?wall` clock mode left as is.
 - [x] Tap any hour for details (feels like, rain, wind, gusts, humidity, cloud, UV); swipe the big temperature to change saved place (haptic tick)
-- [ ] Mobile/tablet visual pass at 320–1024 (no horizontal scroll confirmed at 320/375)
+- [x] Mobile/tablet pass: all 14 themes at 320 and 1440 with no horizontal scroll and no script errors; tablet 768×1024 and 1024×700 checked
 - [ ] Navigation review; Extras/Fun Zone grouping
-- [ ] Accessibility pass (contrast, focus, labels, reduced motion)
+- [x] Accessibility: keyboard focus ring everywhere, labels on the last unlabelled inputs, hour tiles keyboard-operable, summary in a contrast pill (K-Street fix)
 
 ## Stage 4 — Graphics and Living Worlds
 - [ ] Audit every existing theme individually (keep all characters and jokes)
 - [ ] Central Goldfields, Murray River, Alien/UFO upgrades
 - [x] Living Worlds visitors (4.18-dev): one scheduler for all themes, weather/time aware. Goldfields: grey kangaroo (tap to speed up), cockatoos, steam train past the station (rare). Murray: ducks, houseboat (rare), pelican. UFO: triangle lights, waving alien (tap). Seasonal: Halloween bats, Easter bunny, Santa's sleigh (24 Dec), NYE fireworks. "Spotted!" note on first sight; Settings › Appearance switch + list. Test with `lwTest('train')` in the console.
-- [ ] More per-theme visitors (beach, island, drop, wild, xmas, seoul, kstreet, retro, neon, pro)
+- [x] More visitors: hot-air balloon (classic, Goldfields, Murray, wild), dolphins (beach, island), seagulls (beach, island, drop)
+- [ ] Visitors for seoul, kstreet, retro, neon, pro, xmas
 - [ ] Lighting, clouds, rain, wind, fog, frost, night sky improvements
 
 ## Stage 5 — Weather intelligence
@@ -51,7 +54,7 @@ Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. P
 - [x] Forecast-made alerts now say "From the forecast" on the banner (details already linked to BoM)
 
 ## Stage 6 — Radar and SkyView
-- [ ] Radar upgrade (rings, playback speed, legends, tap for weather, full screen)
+- [x] Radar (4.18-dev): 10/25/50 km rings, tap anywhere for distance + direction and "Forecast here", frames labelled Observed (speed control and legend already existed)
 - [x] SkyView viewing modes (engine next): Explore, Weather, Aviation, Storm Watch, Cinematic (controls hidden, Esc/"Show controls"), Earth from space; presets of the same engine, both apps
 - [x] Layers panel: Rain (radar), Clouds, Town names, Wind; remembered (`wx_r3_layers`); flights stay on the ✈ button
 - [ ] Weather timeline (past / now / forecast)
