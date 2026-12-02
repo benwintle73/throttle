@@ -365,7 +365,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '7.6';
+const APP_VERSION = '7.7';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -923,13 +923,20 @@ function renderGuestQueue() {
   const now = guestInfo?.now;
   const mineUris = new Set((guestInfo?.mine || []).map(r => r.uri));
   const pickUris = new Set(coming.map(c => c.uri));
-  const comingRows = coming.map(c => c.gap
-    ? '<div class="row gap-row"><span class="gap-ic">🎵</span><span class="rt"><b>A song from the playlist</b><small>Gives everyone else a turn</small></span></div>'
-    : trackRow(toTrack(c), { static: true, yours: c.mine, who: c.mine ? '' : c.who })).join('');
-  const playlist = next.filter(s => !pickUris.has(s.uri)).slice(0, 5);
+  // one list in the real play order: guest picks, with the actual playlist song filling each "someone else's turn" gap
+  const cleanOn = guestInfo?.clean;
+  const pl = next.filter(s => !pickUris.has(s.uri) && !(cleanOn && s.explicit)); // explicit ones get skipped in clean mode
+  const order = [];
+  for (const c of coming) {
+    if (c.gap) { const s = pl.shift(); if (s) order.push({ t: s }); }
+    else order.push({ t: c, pick: true });
+  }
+  while (order.length < 12 && pl.length) order.push({ t: pl.shift() });
+  const rows = order.slice(0, 12).map(o => o.pick
+    ? trackRow(toTrack(o.t), { static: true, yours: o.t.mine, who: o.t.mine ? '' : o.t.who })
+    : trackRow(toTrack(o.t), { static: true })).join('');
   $('#tab-queue').innerHTML = (now ? `<div class="label">${hostStale ? 'Last playing' : 'Now playing'}</div>` + trackRow(toTrack(now), { static: true, now: true, yours: mineUris.has(now.uri) }) : '') +
-    (coming.length ? `<div class="label">Guest picks · one per person at a time</div>` + comingRows : '') +
-    (playlist.length ? `<div class="label">${coming.length ? 'Then the playlist' : 'Up next'}</div>` + playlist.map(s => trackRow(toTrack(s), { static: true })).join('') : '') ||
+    (rows ? '<div class="label">Up next</div>' + rows : '') ||
     '<div class="hint">Nothing queued yet. Search for a song to add it.</div>';
 }
 function trackRow(t, opts = {}) {
