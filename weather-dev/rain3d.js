@@ -499,7 +499,8 @@
       fragmentShader: `uniform float vis; uniform float lit; uniform float deck; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
           float a = texture2D(puff, uv).a * smoothstep(.03, .18, vC); if (a < .01) discard;
-          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)); col = mix(col, vec3(.70,.73,.79), deck * deck * .5 * (1.0 - smoothstep(.1, .75, vI))); col *= (.85 + .15 * (1.0 - gl_PointCoord.y));   // overcast reads grey col *= .3 + .7 * lit; col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
+          vec3 col = mix(vec3(.93,.95,.98), vec3(.30,.33,.40), smoothstep(.1, .75, vI)); col = mix(col, vec3(.70,.73,.79), deck * deck * .5 * (1.0 - smoothstep(.1, .75, vI))); col *= (.74 + .26 * (1.0 - gl_PointCoord.y));   // lit from above, shaded flat bases; overcast reads grey
+          col *= vec3(1.0, .99, .97) * (.3 + .7 * lit); col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
           float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0); gl_FragColor = vec4(mix(col, fogC, f), a * 1.25 * (1.0 - f) * vis); }` });
     const clouds = new THREE.Points(cGeo, cloudMat); clouds.frustumCulled = false; clouds.renderOrder = 2; scene.add(clouds);
 
@@ -1073,6 +1074,7 @@
       tickFlight(dt); tickPlanes(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);
+      if (sheet) sheet.material.opacity = .62 * visU.value * Math.min(1, deckU.value * 1.5);
       cGeo.setDrawRange(0, deckU.value < .02 ? zone.length * 2 : cN);   // no cloud deck reported: skip its points entirely
       if (mode === 'orbit' && (closeT -= dt) < 0){ closeT = .6;   // zoomed in close: load sharp photos around the spot you're looking at
         const tx = orb.follow ? fc.x : orb.x, tz = orb.follow ? fc.z : orb.z, near = Math.hypot(cam.position.x - tx, cam.position.y - hAt(tx, tz), cam.position.z - tz) * cellKm;
@@ -1268,6 +1270,23 @@
         return (q[0] * (1 - a) + q[1] * a) * (1 - c2) + (q[2] * (1 - a) + q[3] * a) * c2; };
       return { cov, h: satH };
     }
+    // a thin sheet of cloud drawn straight from the satellite picture, so from up high the cloud has the real shapes (bands, streaks, gaps);
+    // the 3D puffs give it body up close
+    let sheet = null;
+    function buildSheet(satF){
+      const [[s0, w0], [n0, e0]] = bom.bounds, S2 = 384, ext = G * 1.45, c = document.createElement('canvas'); c.width = c.height = S2; const x = c.getContext('2d'), img = x.createImageData(S2, S2);
+      const hs = [];
+      for (let j = 0; j < S2; j++) for (let i = 0; i < S2; i++){ const X = -ext + (i + .5) / S2 * 2 * ext, Z = -ext + (j + .5) / S2 * 2 * ext, la = n0 - (Z + half) / G * (n0 - s0), lo = w0 + (X + half) / G * (e0 - w0);
+        const v = satF.cov(la, lo), r = Math.hypot(X, Z) / ext; let a = v < 0 ? 0 : Math.min(1, Math.max(0, (v - .12) / .7)); a *= 1 - Math.min(1, Math.max(0, (r - .82) / .18)); a *= .78 + .22 * vn(X * .35 + 9, Z * .35 + 3);
+        const k = (j * S2 + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = Math.round(a * 255); if (a > .4 && (i + j) % 7 === 0){ const h = satF.h(la, lo); if (h > 0) hs.push(h); } }
+      x.putImageData(img, 0, 0); const c2 = document.createElement('canvas'); c2.width = c2.height = S2; const x2 = c2.getContext('2d'); x2.filter = 'blur(2.5px)'; x2.drawImage(c, 0, 0);
+      hs.sort((a, b) => a - b); const hk = hs.length ? hs[Math.floor(hs.length * .5)] : 2.5, y = Math.max(TOP + .6, hk * 1000 / (2000 / TOP));
+      if (!sheet){ const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace;
+        sheet = new THREE.Mesh(new THREE.PlaneGeometry(2 * ext, 2 * ext).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tx, color: 0xF1F4F8, transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+        sheet.renderOrder = 1; scene.add(sheet); }
+      else { sheet.material.map.image = c2; sheet.material.map.needsUpdate = true; }
+      sheet.position.y = y;
+    }
     const getCloudField = async () => { const [[s0, w0], [n0, e0]] = bom.bounds, N = 5, la = [], lo = [];
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ la.push((n0 - (n0 - s0) * j / (N - 1)).toFixed(3)); lo.push((w0 + (e0 - w0) * i / (N - 1)).toFixed(3)); }
       const [om, sf] = await Promise.allSettled([
@@ -1287,6 +1306,7 @@
         const hkm = satF && sv > .05 ? satF.h(n0 - v * (n0 - s0), w0 + u * (e0 - w0)) : 0, x0 = cPos[k * 3], z0 = cPos[k * 3 + 2];
         cPos[k * 3 + 1] = hkm > 0 ? Math.max(hAt(x0, z0) + 1.2, hAt(x0, z0) + (hkm * 1000 - 250 * (1 + cRnd[k])) / (2000 / TOP)) + cRnd[k] * .6 : cY0[k]; }
       cGeo.attributes.position.needsUpdate = true; cGeo.computeBoundingSphere();   // satellite where we have it (low warm cloud it can miss comes from the forecast, inside the radar)
+      if (satF) try { buildSheet(satF); } catch (err){ r3Report(err); }
       satU.value = satAt ? 1 : 0; fadeRU.value.set(satAt ? G * 1.25 : half * .85, satAt ? G * 1.45 : half * 1.35); locAttr.needsUpdate = true; deckGo.to = 1;   // with a satellite picture the cloud carries on past the radar
       try { const cr = document.getElementById('r3Credit'); if (cr && satAt && !cr.textContent.includes('Clouds:')) cr.textContent += ` · Clouds: ${satName} via NASA GIBS`; } catch {}
     };
