@@ -1721,6 +1721,19 @@
 
 
 
+
+  .bomw{margin:12px 0 0;border-radius:18px;background:rgba(150,105,10,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;text-shadow:none;overflow:hidden}
+  .bomw.sev{background:rgba(175,45,30,.7)}
+  .bw-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:0;color:inherit;text-align:left;cursor:pointer;font:inherit;min-height:48px}
+  .bw-ic{font-size:20px} .bw-t{flex:1;min-width:0;display:flex;flex-direction:column} .bw-t b{font-size:14.5px;line-height:1.25} .bw-t small{font-size:11.5px;opacity:.85}
+  .bw-head em{font-style:normal;font-weight:600;font-size:12.5px;opacity:.9}
+  .bomw ul{display:none;margin:0;padding:0 14px 6px 44px;list-style:none}
+  .bomw.open ul{display:block}
+  .bomw li{padding:6px 0;border-top:1px solid rgba(255,255,255,.15)} .bomw li a{color:#fff;font-weight:600;font-size:13.5px} .bomw li small{display:block;font-size:11.5px;opacity:.75}
+  .bw-all{display:none;padding:0 14px 12px 44px;color:#fff;font-size:12.5px;font-weight:600;opacity:.9}
+  .bomw.open .bw-all{display:block}
+  .imm-now .bomw{max-width:480px}
+  .bomw:focus-within{outline:2px solid #fff;outline-offset:2px}
   .wsum{margin:12px auto 0;max-width:440px;font-size:15px;line-height:1.4;font-weight:500;opacity:.95;text-wrap:pretty}
   .wsum:empty{display:none}
   .imm-now .wsum{margin:14px 0 0;max-width:480px;font-size:16px}
@@ -2284,6 +2297,7 @@ function render(d){
       
     </section>
     ${alertsHTML(d, start)}
+    ${bomWarnHTML()}
     <button class="svpill" onclick="go3D(this)" aria-label="Open SkyView"><span class="svp-ic">${svgSky()}</span><span class="svp-t"><b>SkyView</b><small>Live 3D radar</small></span><span class="svp-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span><span class="svp-busy"><i></i>Opening SkyView…</span></button>
 
     ${cardsHTML}
@@ -2306,6 +2320,7 @@ function render(d){
   buildClouds(kind(c.weather_code));
   updateSky();
   if (extrasState !== 'ready') loadExtras().then(refreshExtras);
+  loadBomW();
 }
 
 /* ---------- living sky ---------- */
@@ -2516,6 +2531,33 @@ setInterval(drawLand, 5000); setTimeout(drawLand, 0);
 
 
 
+
+/* ---------- official warnings: the Bureau of Meteorology's current warnings for the state (via the weather-warnings function) ---------- */
+let bomW = { st: null, items: null, at: 0, err: false }, bomOpen = false;
+async function loadBomW(force){
+  const st = stateCode(); if (!st){ if (bomW.st){ bomW = { st: null, items: null, at: 0, err: false }; drawBomW(); } return; }
+  if (!force && bomW.st === st && Date.now() - bomW.at < 10 * 60e3) return;
+  try {
+    const r = await fetch(`${SB_URL}/functions/v1/weather-warnings?state=${st}`); const j = await r.json();
+    if (!r.ok || !Array.isArray(j.items)) throw 0;
+    bomW = { st, at: Date.now(), err: false, items: j.items.map(i => ({ t: i.title.replace(/^\d\d\/\d\d:\d\d\s+[A-Z]{3,4}\s+/, '').replace(/\s+/g, ' ').trim(), link: (i.link || '').replace(/^http:\/\/reg\.bom\.gov\.au/, 'https://www.bom.gov.au').replace(/^http:/, 'https:'), at: Date.parse(i.issued) || 0 }))
+      .filter(i => !/marine|coastal waters|ocean wind|surf|tsunami.*no threat/i.test(i.t)) };
+  } catch { bomW = { st, items: bomW.st === st ? bomW.items : null, at: Date.now() - 8 * 60e3, err: true }; }
+  drawBomW();
+}
+function bomWarnHTML(){
+  const it = bomW.items; if (!it || !it.length) return '<i id="bomWarn" hidden></i>';
+  const STATE = { nsw: 'NSW', vic: 'Victoria', qld: 'Queensland', sa: 'SA', wa: 'WA', tas: 'Tasmania', nt: 'NT', act: 'ACT' }[bomW.st] || '';
+  const sev = it.some(x => /severe|emergency|extreme|catastrophic|tsunami|cyclone|major flood/i.test(x.t));
+  const head = it.length === 1 ? it[0].t : `${it.length} official warnings in ${STATE}`;
+  return `<section class="bomw ${sev ? 'sev' : ''} ${bomOpen ? 'open' : ''}" id="bomWarn" role="region" aria-label="Official warnings from the Bureau of Meteorology">
+    <button class="bw-head" onclick="bomOpen=!bomOpen;drawBomW()" aria-expanded="${bomOpen}"><span class="bw-ic">⚠️</span><span class="bw-t"><b>${esc(head)}</b><small>Bureau of Meteorology · ${STATE}${bomW.err ? ' · couldn’t refresh, showing the last list' : ''}</small></span><em>${bomOpen ? 'Hide' : 'Show'}</em></button>
+    <ul>${it.map(x => `<li><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.t)}</a><small>${x.at ? 'Issued ' + new Date(x.at).toLocaleString('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : ''}</small></li>`).join('')}</ul>
+    <a class="bw-all" href="https://www.bom.gov.au/${bomW.st === 'act' ? 'nsw' : bomW.st}/warnings/" target="_blank" rel="noopener">All ${STATE} warnings on the BoM site ↗</a>
+  </section>`;
+}
+function drawBomW(){ const el = $('bomWarn'); if (el) el.outerHTML = bomWarnHTML(); if (typeof drawScenic === 'function') drawScenic(); }
+setInterval(() => { if (!document.hidden) loadBomW(); }, 5 * 60e3);
 /* ---------- the day in a sentence or three: built only from the forecast numbers, never invented ---------- */
 function daySummary(d, start){
   try{
@@ -2726,6 +2768,9 @@ function drawScenic(){
   if (a.length){
     al.className = 'scn-al' + (a.some(x => x.lvl >= 2) ? '' : ' amber'); al.style.display = 'block';
     al.innerHTML = `${a[0].icon} ${esc(a[0].t)}${a.length > 1 ? ` + ${a.length - 1} more` : ''}<small>From the forecast · tap “Show the weather” for details</small>`;
+  } else if (bomW.items && bomW.items.length){
+    al.className = 'scn-al amber'; al.style.display = 'block';
+    al.innerHTML = `⚠️ ${bomW.items.length === 1 ? esc(bomW.items[0].t) : bomW.items.length + ' official warnings in your state'}<small>Bureau of Meteorology · tap “Show the weather” for details</small>`;
   } else al.style.display = 'none';
 }
 setInterval(drawScenic, 5000);
@@ -5197,12 +5242,14 @@ function arrangeDash(S){
   const g = document.createElement('div'); g.className = 'dgrid';
   const add = (cls, html, k) => { const el = document.createElement('div'); el.className = 'dg ' + cls; if (html != null) el.innerHTML = html; g.appendChild(el); return el; };
   if (alerts) add('dg-alerts').appendChild(alerts);
+  if (!immOn()){ const bw = C.querySelector(':scope > #bomWarn'); if (bw) (g.querySelector('.dg-alerts') || add('dg-alerts')).appendChild(bw); }
   const sky = show('rain3d'), week = show('daily'), cond = show('details'), imm = immOn() && lastData;
   if (imm){
     const top = add('imm'), left = document.createElement('div'); left.className = 'imm-now'; top.appendChild(left);
     left.appendChild(hero); if (week){ const t = document.createElement('div'); t.className = 'dg-tmrw imm-tm'; t.innerHTML = tomorrowHTML(lastData); left.appendChild(t); }
     if (pill) left.appendChild(pill);
     if (alerts) left.appendChild(alerts);
+    const bw = C.querySelector('#bomWarn'); if (bw) left.appendChild(bw);
     top.insertAdjacentHTML('beforeend', immSideHTML(lastData));
     if (show('hourly')){ const hr = document.createElement('div'); hr.className = 'imm-hours'; hr.innerHTML = cardHTML(S, 'hourly'); top.appendChild(hr); }
     const a0 = g.querySelector('.dg-alerts'); if (a0 && !a0.children.length) a0.remove();
@@ -5941,7 +5988,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:56:47Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:59:47Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
