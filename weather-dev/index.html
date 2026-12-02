@@ -30,6 +30,7 @@
   .scn-x{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.28);color:#fff;font:600 14px/1 'Outfit',system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;transition:opacity .6s}
   .scn-x svg{width:16px;height:16px}
   body.scn-idle .scn-x{opacity:0;pointer-events:none}
+  @media (max-width:599px){ .scn-info{top:calc(max(16px,env(safe-area-inset-top)) + 60px)} .scn-t{font-size:min(11vh,19vw)} }
   .scenicbtn{display:none}
   @media (min-width:700px){ .scenicbtn{display:grid} }
 </style>
@@ -2428,13 +2429,15 @@ function drawLand(){
 setInterval(drawLand, 5000); setTimeout(drawLand, 0);
 
 /* ---------- scenery mode ---------- */
-let scnOn = false, scnLock = null, scnIdleT = 0;
+var scnOn = false, scnLock = null, scnIdleT = 0, scnH = 360;
 const scnFS = () => !phoneSize() && document.documentElement.requestFullscreen;
 async function scnWake(){ try{ if (scnOn && 'wakeLock' in navigator && !scnLock && !document.hidden){ scnLock = await navigator.wakeLock.request('screen'); scnLock.addEventListener('release', () => { scnLock = null; }); } }catch(e){} }
 function scnPoke(){ document.body.classList.remove('scn-idle'); clearTimeout(scnIdleT); if (scnOn) scnIdleT = setTimeout(() => document.body.classList.add('scn-idle'), 3500); }
 function scenic(on, fromLink){
   on = !!on; if (on === scnOn) return; scnOn = on;
+  if (on) scnH = Math.max(320, phoneSize() ? Math.round(innerHeight * .5) : ($('scene').clientHeight || 360));
   document.body.classList.toggle('scenic', on);
+  if (lastData) updateSky();
   if (on){
     $('scn').classList.toggle('min', !store.get('wx_scn_clock', true));
     scrollTo(0, 0); drawScenic(); scnPoke(); scnWake();
@@ -3357,7 +3360,7 @@ function updateSky(){
   const scene = $('scene');
   let H, W;
   if (neon && hero){
-    const LS = LANDSCAPE(), rc = LS ? { top: -scrollY, left: 0, width: innerWidth, height: innerHeight } : hero.getBoundingClientRect();
+    const LS = LANDSCAPE() || scnOn, rc = LS ? { top: -scrollY, left: 0, width: innerWidth, height: innerHeight } : hero.getBoundingClientRect();
     Object.assign(scene.style, {top:(rc.top+scrollY)+'px', left:(rc.left - document.body.getBoundingClientRect().left)+'px', right:'auto', width:rc.width+'px', height:rc.height+'px'});
     W = rc.width; H = rc.height*(LS ? .72 : 0.8);                       // horizon line where sky meets sea
     const sea = $('sea'); sea.style.top = H+'px';
@@ -3367,7 +3370,7 @@ function updateSky(){
     sea.style.background = `linear-gradient(180deg, ${seaTop} 0%, ${seaBot} 100%)`;
   } else {
     Object.assign(scene.style, {left:'0', right:'0', width:'', top:'0'});
-    H = LANDSCAPE() ? innerHeight : hero ? hero.getBoundingClientRect().bottom + Math.max(0, window.scrollY) : 360;
+    H = LANDSCAPE() ? innerHeight : scnOn ? scnH : hero ? hero.getBoundingClientRect().bottom + Math.max(0, window.scrollY) : 360;
     scene.style.height = H + 'px';
     W = scene.clientWidth;
   }
@@ -5633,7 +5636,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T05:00:31Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T05:03:55Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
