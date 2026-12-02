@@ -1720,6 +1720,10 @@
 
 
 
+
+  .wsum{margin:12px auto 0;max-width:440px;font-size:15px;line-height:1.4;font-weight:500;opacity:.95;text-wrap:pretty}
+  .wsum:empty{display:none}
+  .imm-now .wsum{margin:14px 0 0;max-width:480px;font-size:16px}
   .dg-best{grid-column:span 12}
   .best h2{display:flex;align-items:center;gap:8px}
   .bt-edit{margin-left:auto;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:inherit;border-radius:999px;padding:5px 12px;font:600 12px/1 'Outfit',system-ui,sans-serif;cursor:pointer;letter-spacing:0;text-transform:none}
@@ -2274,6 +2278,7 @@ function render(d){
       <div class="cond">${theme === 'pro' ? `<span class="proicon">${icon(c.weather_code, c.is_day)}</span>` : ''}${LABELS[c.weather_code] || '—'}</div>
       <div class="hilo">H ${r0(dy.temperature_2m_max[0])}°  ·  L ${r0(dy.temperature_2m_min[0])}°  ·  Feels like ${r0(c.apparent_temperature)}°</div>
       <div class="ptime" id="ptime">${placeTimeText(d)}</div>
+      ${store.get('wx_sum_on', true) ? `<p class="wsum">${esc(daySummary(d, start))}</p>` : ''}
       ${theme === 'retro' ? dashHTML(d) : ''}
       ${store.get('wx_wear_on', false) ? `<div class="wear">${wearTips(d, start).map(t=>`<span>${t}</span>`).join('')}</div>` : ''}
       
@@ -2510,6 +2515,53 @@ setInterval(drawLand, 5000); setTimeout(drawLand, 0);
 
 
 
+
+/* ---------- the day in a sentence or three: built only from the forecast numbers, never invented ---------- */
+function daySummary(d, start){
+  try{
+    const h = d.hourly, dy = d.daily, c = d.current, today = c.time.slice(0, 10), H = k => h[k] || [];
+    const idx = []; for (let i = start; i < h.time.length && h.time[i].slice(0, 10) === today; i++) idx.push(i);
+    const hr = +c.time.slice(11, 13), part = hr < 12 ? 'morning' : hr < 17 ? 'afternoon' : hr < 21 ? 'evening' : 'night';
+    const when = i => fmtHour(h.time[i]).replace(/(am|pm)$/, ' $1');
+    const hi = dy.temperature_2m_max[0], hiT = dy.temperature_2m_max[1], loT = dy.temperature_2m_min[1];
+    const ref = part === 'night' || part === 'evening' ? c.temperature_2m : hi;
+    const feel = ref < 10 ? 'cold' : ref < 16 ? 'cool' : ref < 23 ? 'mild' : ref < 29 ? 'warm' : ref < 35 ? 'hot' : 'very hot';
+    const day = idx.filter(i => H('is_day')[i]), cl = (day.length ? day : idx).map(i => H('cloud_cover')[i]).filter(x => x != null);
+    const cc = cl.length ? cl.reduce((a, b) => a + b, 0) / cl.length : null, night = !c.is_day;
+    const sky = cc == null ? '' : cc < 20 ? (night ? 'clear' : 'sunny') : cc < 45 ? (night ? 'mostly clear' : 'mostly sunny') : cc < 75 ? 'partly cloudy' : 'cloudy';
+    const out = [`${feel === 'very hot' ? 'A very hot' : /^[aeiou]/.test(feel) ? 'An ' + feel : 'A ' + feel}${sky ? ' and ' + sky : ''} ${part}.`];
+    const extra = [];
+    // rain or storms later today
+    const storm = idx.find(i => H('weather_code')[i] >= 95), wet = idx.find(i => (H('precipitation_probability')[i] ?? 0) >= 50 || (H('precipitation')[i] ?? 0) >= .5);
+    if (storm != null) extra.push([9, storm === start ? 'Storms are possible now.' : `Storms possible from about ${when(storm)}.`]);
+    else if (wet != null) extra.push([8, wet === start ? 'Rain is likely right now.' : `Showers likely from about ${when(wet)}.`]);
+    // wind picking up
+    const g0 = c.wind_gusts_10m ?? 0, gi = idx.find(i => (H('wind_gusts_10m')[i] ?? 0) >= 50 && (H('wind_gusts_10m')[i] ?? 0) >= g0 + 15);
+    if (gi != null) extra.push([7, `Winds strengthen around ${when(gi)}, gusting to ${r0(H('wind_gusts_10m')[gi])} km/h.`]);
+    else if (g0 >= 55) extra.push([6, `Gusty, with gusts around ${r0(g0)} km/h.`]);
+    // strong sun
+    const uvH = idx.filter(i => (H('uv_index')[i] ?? 0) >= 8);
+    if (uvH.length && !night) extra.push([5, `UV is very high until about ${when(uvH[uvH.length - 1] + 1 < h.time.length ? uvH[uvH.length - 1] + 1 : uvH[uvH.length - 1])}.`]);
+    // the night ahead
+    if (loT != null && loT <= 2) extra.push([8, `Frost possible early tomorrow, down to ${r0(loT)}°.`]);
+    else if (loT != null && loT <= 5 && hr >= 12) extra.push([4, `A cold night ahead, down to ${r0(loT)}°.`]);
+    // tomorrow
+    if (hiT != null && hi != null){
+      const dT = hiT - hi, ppT = dy.precipitation_probability_max[1] ?? 0, wetT = ppT >= 60 && (dy.precipitation_sum[1] ?? 0) >= 2;
+      if (wetT) extra.push([6, `Rain likely tomorrow (${ppT}%).`]);
+      else if (dT >= 5) extra.push([5, `Much warmer tomorrow, ${r0(hiT)}°.`]);
+      else if (dT <= -5) extra.push([5, `A cooler change tomorrow, ${r0(hiT)}°.`]);
+    }
+    // the week's standout
+    const wk = dy.temperature_2m_max.map((t, i) => [t, i]).slice(2);
+    const hot = wk.find(([t]) => t >= 35), wett = dy.precipitation_sum.map((m, i) => [m, i]).slice(2).find(([m]) => m >= 10);
+    const dname = i => new Date(dy.time[i] + 'T12:00').toLocaleDateString('en-AU', { weekday: 'long' });
+    if (hot) extra.push([3, `Heat building: ${r0(hot[0])}° on ${dname(hot[1])}.`]);
+    else if (wett) extra.push([3, `The wettest day this week looks like ${dname(wett[1])}, around ${r0(wett[0])} mm.`]);
+    extra.sort((a, b) => b[0] - a[0]);
+    return out.concat(extra.slice(0, 2).map(x => x[1])).join(' ');
+  }catch(e){ return ''; }
+}
 /* ---------- Best Time To: forecast windows for everyday things. Practical estimates from the hourly forecast, not safety advice. ---------- */
 const BT_ACTS = {
   walk:   { n: 'Walk',            e: '🚶', day: 1, t: [12, 25], wind: [20, 40], uv: 1 },
@@ -5887,7 +5939,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:51:59Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:54:31Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
