@@ -480,6 +480,7 @@
     const cN = zone.length * 2 + deckPts.length, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN), cDk = new Float32Array(cN), cCov = new Float32Array(cN);
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
     deckPts.forEach(([x, z], k) => { const n2 = zone.length * 2 + k, cv = cover(x, z); cPos.set([x, TOP + .2 + (1 - cv) * 1.3 + Math.random() * .6, z], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = k >= farFrom ? 2 : 1; cCov[n2] = cv; });
+    const cY0 = new Float32Array(cN); for (let k = 0; k < cN; k++) cY0[k] = cPos[k * 3 + 1];   // the default heights, for when there's no satellite picture
     const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1)); cGeo.setAttribute('cov', new THREE.BufferAttribute(cCov, 1)); const cLoc = new Float32Array(cN).fill(1), locAttr = new THREE.BufferAttribute(cLoc, 1); cGeo.setAttribute('loc', locAttr);
     const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };
     const deckU = { value: 0 }, satU = { value: 0 }, fadeRU = { value: new THREE.Vector2(half * .85, half * 1.35) }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
@@ -774,10 +775,11 @@
         const j = await r.json(); if (!st) return; planesSrc = j.src || ''; const now = performance.now(), seen = new Set();
         for (const [hex, cs, lat, lon, alt, gs, trk, type, reg, gnd] of j.ac || []){
           if (gnd || alt == null || alt < 300) continue; const [x, z] = toXZ(lat, lon); if (Math.abs(x) > G * 1.45 || Math.abs(z) > G * 1.45) continue;
-          const p = { hex, cs, type, reg, alt, gs: gs || 0, trk: trk ?? 0, rx: x, rz: z, ry: alt * .3048 / mPerUnit, t: now }; seen.add(hex);
-          const o = planes.get(hex); if (o) Object.assign(o, p, { seen: now }); else planes.set(hex, makePlane(p));
+          const p = { hex, cs, type, reg, alt, gs: gs || 0, trk: trk ?? 0, rx: x, rz: z, ry: alt * .3048 / mPerUnit, t: now, lat, lon }; seen.add(hex);
+          const o = planes.get(hex); if (o){ (o.trail = o.trail || []).push([o.x, o.z, o.y]); if (o.trail.length > 360) o.trail.shift(); Object.assign(o, p, { seen: now }); } else planes.set(hex, makePlane(p));
           const o2 = planes.get(hex); if (o2.type !== o2.builtType || o2.cs !== o2.builtCs){ if (o2.builtType != null){ scene.remove(o2.g); o2.g = buildPlaneMesh(o2); scene.add(o2.g); } o2.builtType = o2.type; o2.builtCs = o2.cs; } }
-        for (const [id, o] of planes) if (now - o.seen > 45000) dropPlane(id, o);
+        for (const [id, o] of planes) if (now - o.seen > 45000){ if (selP === o) clearSel(); dropPlane(id, o); }
+        if (selP){ selDraw(); const c = document.getElementById('r3Info'); if (c && !c.hidden && c._plane === selP) planeCard(selP, true); }
       } catch {} finally { planesBusy = false; }
     }
     function tickPlanes(dt){
@@ -785,6 +787,7 @@
       if (!on){ if (planes.size) for (const [id, o] of planes) dropPlane(id, o); return; }
       if ((planesAt -= dt) <= 0){ planesAt = 10; getPlanes(); }
       const now = performance.now();
+      if (selP){ const c = document.getElementById('r3Info'); if (!c || c.hidden || c._plane !== selP) clearSel(); }
       for (const o of planes.values()){
         const v = o.gs * 1.852 / 3600 / cellKmP, a = o.trk * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a), age = (now - o.t) / 1000;
         const tx = o.rx + dx * v * age, tz = o.rz + dz * v * age;   // where the last report says it is by now
@@ -798,20 +801,49 @@
     function planeAt(x, y){ if (!planes.size) return null; const r = renderer.domElement.getBoundingClientRect(); let best = null, bd = 34;
       for (const o of planes.values()){ const v = o.g.position.clone().project(cam); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width - (x - r.left), (1 - v.y) / 2 * r.height - (y - r.top)); if (d < bd){ bd = d; best = o; } }
       return best; }
-    function planeCard(o){
+    // the plane you tapped: its card, the path it has flown while you've been watching, and its route from where it left to where it's going
+    let selP = null, selLines = [];
+    const kmGC = (a1, o1, a2, o2) => { const r = Math.PI / 180, x = Math.sin((a2 - a1) * r / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin((o2 - o1) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+    function clearSel(){ selLines.forEach(l => { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }); selLines = []; selP = null; }
+    function selDraw(){
+      selLines.forEach(l => { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }); selLines = []; const o = selP; if (!o) return;
+      const line = (pts, col, op, dash) => { const g = new THREE.BufferGeometry().setFromPoints(pts), m = dash ? new THREE.LineDashedMaterial({ color: col, transparent: true, opacity: op, dashSize: .8, gapSize: .6, depthWrite: false }) : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false });
+        const l = new THREE.Line(g, m); if (dash) l.computeLineDistances(); l.frustumCulled = false; l.renderOrder = 4; scene.add(l); selLines.push(l); };
+      if (o.trail && o.trail.length > 1) line([...o.trail.map(q => new THREE.Vector3(q[0], q[2], q[1])), o.g.position.clone()], 0x6FE0FF, .9);   // where it has flown while you've watched
+      const r = o.route; if (r && r.airports && r.airports.length >= 2){
+        const gc = (a, b, n2 = 40) => { const out = []; for (let i = 0; i <= n2; i++){ const t = i / n2, la = a.lat + (b.lat - a.lat) * t, lo = a.lon + (b.lon - a.lon) * t, [x, z] = toXZ(la, lo); out.push(new THREE.Vector3(x, .4, z)); } return out; };
+        const from = r.airports[0], to = r.airports[r.airports.length - 1], here = { lat: o.lat, lon: o.lon };
+        line(gc(from, here), 0xFFFFFF, .35, true); line(gc(here, to), 0xFFD166, .85, true);   // dashed: the way it came (faint) and the way it's going (gold)
+      }
+    }
+    async function planeRoute(o){
+      if (o.route !== undefined || o.routeLoading || !o.cs) return; o.routeLoading = true;
+      try { const r = await fetch(`https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/weather-flights?route=${encodeURIComponent(o.cs)}&lat=${(o.lat || 0).toFixed(3)}&lon=${(o.lon || 0).toFixed(3)}`); const j = await r.json(); o.route = j.route || null; } catch { o.route = null; } o.routeLoading = false;
+      if (selP === o){ selDraw(); planeCard(o, true); }
+    }
+    function planeCard(o, again){
       hidePop(); let c = document.getElementById('r3Info');
       if (!c){ c = document.createElement('div'); c.id = 'r3Info'; c.className = 'r3-info'; document.getElementById('r3Page').appendChild(c);
         c.addEventListener('click', ev => { const a = ev.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'x') c.hidden = true;
           if (a.dataset.a === 'wx' && window.r3OpenWeather && c._l) window.r3OpenWeather({ name: c._l.name, lat: c._l.lat, lon: c._l.lon }); }); }
-      c._l = null; c.hidden = false; const ft = Math.round(o.alt / 100) * 100, m = Math.round(o.alt * .3048 / 10) * 10;
+      if (!again){ clearSel(); selP = o; selDraw(); planeRoute(o); }
+      c._l = null; c._plane = o; c.hidden = false; const ft = Math.round(o.alt / 100) * 100, m = Math.round(o.alt * .3048 / 10) * 10;
       const cmp = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(o.trk / 45) % 8];
-      c.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button><h4>✈️ ${esc(o.cs || o.reg || o.hex.toUpperCase())}</h4>
+      let route = '';
+      if (o.route && o.route.airports && o.route.airports.length >= 2){
+        const A = o.route.airports, from = A[0], to = A[A.length - 1], nm = a => esc(a.city || a.name || a.iata), code = a => esc(a.iata || a.icao || '');
+        const flown = kmGC(from.lat, from.lon, o.lat, o.lon), left = kmGC(o.lat, o.lon, to.lat, to.lon), tot = flown + left, pct = tot ? Math.round(flown / tot * 100) : 0;
+        const eta = o.gs > 60 ? new Date(Date.now() + left / (o.gs * 1.852) * 3600e3).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : null;
+        route = `<div class="r3-route"><div><b>${code(from)}</b><small>${nm(from)}</small></div><div class="r3-rbar"><i style="width:${pct}%"></i><span style="left:${pct}%">✈</span></div><div><b>${code(to)}</b><small>${nm(to)}</small></div></div>
+          <div class="r3-rline">${Math.round(flown).toLocaleString('en-AU')} km flown · ${Math.round(left).toLocaleString('en-AU')} km to go${eta ? ` · lands about ${eta} your time` : ''}</div>`;
+      } else route = `<div class="r3-rline">${o.routeLoading ? 'Looking up its route…' : 'Route not known for this flight'}</div>`;
+      c.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button><h4>✈️ ${esc(o.cs || o.reg || o.hex.toUpperCase())}</h4>${route}
         <div class="r3-info-grid">
           <div><small>Altitude</small><b>${ft.toLocaleString('en-AU')} ft</b><span>${m.toLocaleString('en-AU')} m</span></div>
           <div><small>Speed</small><b>${Math.round(o.gs * 1.852)} km/h</b><span>${o.gs} knots</span></div>
           <div><small>Heading</small><b>${cmp}</b><span>${o.trk}°</span></div>
           <div><small>Aircraft</small><b>${esc(o.type || '–')}</b></div><div><small>Registration</small><b>${esc(o.reg || '–')}</b></div><div><small>Code</small><b>${esc(o.hex.toUpperCase())}</b></div>
-        </div><div class="r3-info-load" style="padding:2px 0 8px;font-size:12px">Live position from ${esc(planesSrc || 'ADS-B')} receivers</div>
+        </div><div class="r3-info-load" style="padding:2px 0 8px;font-size:12px">Blue line: where it's flown while you've watched · gold dashes: where it's heading. Live from ${esc(planesSrc || 'ADS-B')}; routes from the adsb.lol route list</div>
         <div class="r3-pop-b"><button data-a="x">Close</button></div>`;
     }
     const MODES = {
@@ -904,7 +936,7 @@
       if (!c){ c = document.createElement('div'); c.id = 'r3Info'; c.className = 'r3-info'; document.getElementById('r3Page').appendChild(c);
         c.addEventListener('click', e => { const a = e.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'x') hideInfo();
           if (a.dataset.a === 'wx' && window.r3OpenWeather && c._l) window.r3OpenWeather({ name: c._l.name, lat: c._l.lat, lon: c._l.lon }); }); }
-      c._l = l; c.hidden = false;
+      c._l = l; c._plane = null; c.hidden = false;
       const head = `<button class="x" data-a="x" aria-label="Close">×</button><h4>${esc(l.name)}</h4>`;
       if (!l.wx || Date.now() - l.wx.at > 10 * 60e3){
         c.innerHTML = head + '<div class="r3-info-load">Getting the weather…</div>';
@@ -1191,15 +1223,21 @@
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); const d = x.getImageData(0, 0, N, N).data;
       const vals = []; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && Math.abs(d[i] - d[i + 1]) + Math.abs(d[i] - d[i + 2]) < 7) vals.push(d[i]);
       if (vals.length < N * N * .3) return null;   // mostly missing: don't trust it
-      vals.sort((a, b2) => a - b2); const lo = Math.max(85, Math.min(130, vals[Math.floor(vals.length * .15)] + 16)), hi = lo + 50;   // clear-ground brightness from the scene itself (warm by day, cooler at night)
-      const f = new Float32Array(N * N).fill(-1);
+      vals.sort((a, b2) => a - b2); const base = vals[Math.floor(vals.length * .15)], lo = Math.max(85, Math.min(130, base + 16)), hi = lo + 50;   // clear-ground brightness from the scene itself (warm by day, cooler at night)
+      // brightness → temperature (the standard infrared scale: brighter is colder), then cloud-top height from how much colder than the ground it is (about 6.5 °C per km)
+      const tempK = v => v > 176 ? 418 - v : 330 - v / 2, tGround = tempK(base);
+      const f = new Float32Array(N * N).fill(-1), hk = new Float32Array(N * N);
       for (let i = 0, k = 0; i < d.length; i += 4, k++){ if (d[i + 3] <= 128) continue; const col = Math.abs(d[i] - d[i + 1]) + Math.abs(d[i] - d[i + 2]) >= 7;
-        f[k] = col ? 1 : Math.max(0, Math.min(1, (d[i] - lo) / (hi - lo))); }
+        f[k] = col ? 1 : Math.max(0, Math.min(1, (d[i] - lo) / (hi - lo))); hk[k] = Math.max(.6, Math.min(13, (tGround - (col ? 212 : tempK(d[i]))) / 6.5)); }
       satName = sat[1];
-      return (lat, lon) => { const u = (lon - b[1]) / (b[3] - b[1]) * (N - 1), v = (b[2] - lat) / (b[2] - b[0]) * (N - 1); if (u < 0 || v < 0 || u > N - 1 || v > N - 1) return -1;
+      const satH = (lat, lon) => { const u = Math.round((lon - b[1]) / (b[3] - b[1]) * (N - 1)), v = Math.round((b[2] - lat) / (b[2] - b[0]) * (N - 1)); if (u < 0 || v < 0 || u > N - 1 || v > N - 1) return 0;
+        let sw = 0, sh = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++){ const xx = Math.min(N - 1, Math.max(0, u + dx)), yy = Math.min(N - 1, Math.max(0, v + dy)), q = f[yy * N + xx]; if (q > .05){ sw += q; sh += q * hk[yy * N + xx]; } }
+        return sw ? sh / sw : 0; };   // km above the ground, from the cloudiest pixels nearby
+      const cov = (lat, lon) => { const u = (lon - b[1]) / (b[3] - b[1]) * (N - 1), v = (b[2] - lat) / (b[2] - b[0]) * (N - 1); if (u < 0 || v < 0 || u > N - 1 || v > N - 1) return -1;
         const i = Math.min(N - 2, Math.floor(u)), j = Math.min(N - 2, Math.floor(v)), a = u - i, c2 = v - j, g = (xx, yy) => f[yy * N + xx];
         const q = [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)]; if (q.some(z => z < 0)) return Math.max(...q);
         return (q[0] * (1 - a) + q[1] * a) * (1 - c2) + (q[2] * (1 - a) + q[3] * a) * c2; };
+      return { cov, h: satH };
     }
     const getCloudField = async () => { const [[s0, w0], [n0, e0]] = bom.bounds, N = 5, la = [], lo = [];
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ la.push((n0 - (n0 - s0) * j / (N - 1)).toFixed(3)); lo.push((w0 + (e0 - w0) * i / (N - 1)).toFixed(3)); }
@@ -1209,13 +1247,17 @@
       if (!st) return;
       let f = null; const arr = om.status === 'fulfilled' ? om.value : null;
       if (Array.isArray(arr) && arr.length === N * N){ f = arr.map(o => o.current && o.current.cloud_cover != null ? cc01(o.current.cloud_cover) : null); if (f.some(v => v == null)) f = null; }
-      const satAt = sf.status === 'fulfilled' ? sf.value : null;
+      const satF = sf.status === 'fulfilled' ? sf.value : null, satAt = satF && satF.cov;
       if (!f && !satAt) return; if (f) cloudField = f;
       const at = (u, v) => { if (!f) return 0; u = Math.max(0, Math.min(N - 1.0001, u * (N - 1))); v = Math.max(0, Math.min(N - 1.0001, v * (N - 1))); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (x, y) => f[y * N + x];
         return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
       for (let k = zone.length * 2; k < cN; k++){ const u = (cPos[k * 3] + half) / G, v = (cPos[k * 3 + 2] + half) / G, fc0 = at(u, v);
         const sv = satAt ? satAt(n0 - v * (n0 - s0), w0 + u * (e0 - w0)) : -1;
-        const far = cDk[k] > 1.5; cLoc[k] = sv >= 0 ? (far ? sv : Math.max(sv, fc0 * .6)) : far ? 0 : fc0; }   // satellite where we have it (low warm cloud it can miss comes from the forecast, inside the radar)
+        const far = cDk[k] > 1.5; cLoc[k] = sv >= 0 ? (far ? sv : Math.max(sv, fc0 * .6)) : far ? 0 : fc0;
+        // cloud height: from the satellite's cloud-top temperature where it sees cloud; otherwise the usual low cloud base (about 2 km)
+        const hkm = satF && sv > .05 ? satF.h(n0 - v * (n0 - s0), w0 + u * (e0 - w0)) : 0, x0 = cPos[k * 3], z0 = cPos[k * 3 + 2];
+        cPos[k * 3 + 1] = hkm > 0 ? Math.max(hAt(x0, z0) + 1.2, hAt(x0, z0) + (hkm * 1000 - 250 * (1 + cRnd[k])) / (2000 / TOP)) + cRnd[k] * .6 : cY0[k]; }
+      cGeo.attributes.position.needsUpdate = true; cGeo.computeBoundingSphere();   // satellite where we have it (low warm cloud it can miss comes from the forecast, inside the radar)
       satU.value = satAt ? 1 : 0; fadeRU.value.set(satAt ? G * 1.25 : half * .85, satAt ? G * 1.45 : half * 1.35); locAttr.needsUpdate = true; deckGo.to = 1;   // with a satellite picture the cloud carries on past the radar
       try { const cr = document.getElementById('r3Credit'); if (cr && satAt && !cr.textContent.includes('Clouds:')) cr.textContent += ` · Clouds: ${satName} via NASA GIBS`; } catch {}
     };
