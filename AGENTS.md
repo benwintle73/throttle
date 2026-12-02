@@ -1,5 +1,8 @@
 # Handover: Weather app + SkyView (read this first)
 
+**Current big job:** Ben's upgrade brief is in `docs/BRIEF.md`; what's done and what's next is in `docs/PROGRESS.md`
+(next: Stage 1 written audit, then Stage 3). Tick items in PROGRESS.md as you finish them.
+
 Owner: Ben Wintle (benwintle73). Commits are authored as `Ben Wintle <admin@nolimitshealthclubs.com.au>`.
 Ben is direct and wants clean execution: when he asks for a fix or feature, build it, test it in a real browser, put it on the
 preview, then make it live. Don't stop to ask permission for ordinary fixes. Ask only before deleting things, paid services,
