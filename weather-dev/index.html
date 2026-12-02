@@ -106,20 +106,22 @@
   .fx-bolt{position:absolute;width:44px;height:150px;opacity:0;fill:#EAF2FF;filter:drop-shadow(0 0 8px #BFD6FF) drop-shadow(0 0 22px #8FB6FF)}
   .fx-bolt.go{animation:bolt .9s ease-out}
   @keyframes bolt{0%,100%{opacity:0}6%{opacity:1}12%{opacity:.15}18%{opacity:.95}40%{opacity:0}}
-  .fx-milky{position:absolute;left:-20%;right:-20%;top:-10%;height:85%;opacity:0;transition:opacity 4s;transform:rotate(-24deg);pointer-events:none;
-    background:radial-gradient(ellipse 50% 16% at 50% 50%,rgba(220,215,255,.22),rgba(170,160,230,.1) 45%,transparent 72%),radial-gradient(ellipse 30% 7% at 44% 49%,rgba(255,240,220,.16),transparent 70%),radial-gradient(ellipse 18% 4% at 58% 52%,rgba(20,18,40,.35),transparent 70%);filter:blur(6px)}
+  .fx-milky{position:absolute;left:-20%;right:-20%;top:-12%;height:85%;opacity:0;transition:opacity 4s;transform:rotate(-24deg);pointer-events:none;
+    background:radial-gradient(ellipse 50% 14% at 50% 50%,rgba(225,220,255,.34),rgba(170,160,230,.14) 45%,transparent 72%),radial-gradient(ellipse 26% 6% at 44% 49%,rgba(255,236,215,.24),transparent 70%),radial-gradient(ellipse 16% 3% at 58% 52%,rgba(15,12,35,.4),transparent 70%)}
+  .fx-milky i{position:absolute;border-radius:50%;background:#fff}
   .fx-fog{position:absolute;left:0;right:0;bottom:0;height:62%;opacity:0;transition:opacity 4s;overflow:hidden}
   .fx-fog i{position:absolute;left:-60%;width:220%;height:46%;border-radius:50%;background:radial-gradient(ellipse at center,var(--fogc,rgba(235,240,245,.7)),transparent 68%);filter:blur(10px);animation:fogdrift linear infinite alternate;will-change:transform}
   .fx-fog i:nth-child(1){bottom:-8%;animation-duration:38s}.fx-fog i:nth-child(2){bottom:18%;height:38%;opacity:.8;animation-duration:52s;animation-delay:-20s}.fx-fog i:nth-child(3){bottom:40%;height:30%;opacity:.55;animation-duration:70s;animation-delay:-35s}
   @keyframes fogdrift{from{transform:translateX(-8%)}to{transform:translateX(8%)}}
   .fx-frost{position:absolute;inset:0;opacity:0;transition:opacity 4s;
     background:radial-gradient(ellipse 60% 22% at 0% 100%,rgba(225,240,255,.55),transparent 70%),radial-gradient(ellipse 60% 22% at 100% 100%,rgba(225,240,255,.55),transparent 70%),linear-gradient(0deg,rgba(220,236,255,.38),transparent 18%),radial-gradient(ellipse 40% 30% at 0% 0%,rgba(220,236,255,.28),transparent 70%),radial-gradient(ellipse 40% 30% at 100% 0%,rgba(220,236,255,.28),transparent 70%)}
-  .fx-frost b{position:absolute;left:0;right:0;bottom:0;height:16%;background-image:radial-gradient(circle,#fff 1px,transparent 1.6px),radial-gradient(circle,rgba(255,255,255,.8) .8px,transparent 1.4px);background-size:23px 19px,37px 29px;background-position:0 0,11px 7px;animation:glint 3.4s ease-in-out infinite alternate;opacity:.6}
+  .fx-frost b{position:absolute;left:0;right:0;bottom:0;height:18%}
+  .fx-frost b i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 4px 1px rgba(210,230,255,.8);animation:glint 2.6s ease-in-out infinite alternate}
   @keyframes glint{from{opacity:.25}to{opacity:.85}}
   .stars i.s2{background:#CFE0FF}.stars i.s3{background:#FFE9C9}
   .stars i:nth-child(4n){animation-duration:5.5s}.stars i:nth-child(5n){animation-duration:2.8s}
-  body.lite .fx-wind,body.lite .fx-milky,body.lite .fx-frost b,body.lite .precip.rain::after{display:none}
-  @media (prefers-reduced-motion:reduce){.fx-wind,.fx-bolt,.precip.rain::after{display:none}.fx-fog i,.fx-frost b{animation:none}}
+  body.lite .fx-wind,body.lite .fx-milky,body.lite .fx-frost b i:nth-child(odd),body.lite .precip.rain::after{display:none}
+  @media (prefers-reduced-motion:reduce){.fx-wind,.fx-bolt,.precip.rain::after{display:none}.fx-fog i,.fx-frost b i{animation:none}}
 
   .app{
     position:relative;z-index:1;max-width:480px;margin:0 auto;
@@ -3941,6 +3943,13 @@ function buildStars(){
     html += `<i class="${tint.trim()}" style="left:${Math.random()*100}%;top:${Math.pow(Math.random(), 1.3)*92}%;width:${s}px;height:${s}px;opacity:${(.45 + Math.random() * .55).toFixed(2)};animation-delay:${-Math.random()*4}s"></i>`;
   }
   $('stars').innerHTML = html;
+  let mw = '';   // faint dust of stars along the Milky Way band
+  for (let i = 0; i < 70; i++){ const u = Math.random(), v = (Math.random() + Math.random() + Math.random()) / 3 - .5;
+    mw += `<i style="left:${(10 + u * 80).toFixed(1)}%;top:${(50 + v * 22).toFixed(1)}%;width:${Math.random() < .2 ? 1.6 : 1}px;height:${Math.random() < .2 ? 1.6 : 1}px;opacity:${(.3 + Math.random() * .5).toFixed(2)}"></i>`; }
+  const fm = $('fxMilky'); if (fm) fm.innerHTML = mw;
+  let fr = '';   // frost sparkles along the ground
+  for (let i = 0; i < 36; i++) fr += `<i style="left:${(Math.random() * 100).toFixed(1)}%;bottom:${(Math.pow(Math.random(), 1.6) * 100).toFixed(0)}%;transform:scale(${(.4 + Math.random() * .8).toFixed(2)});animation-delay:${(-Math.random() * 2.6).toFixed(1)}s"></i>`;
+  const ff = document.querySelector('#fxFrost b'); if (ff) ff.innerHTML = fr;
 }
 buildStars();
 
@@ -6370,7 +6379,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.23-dev', APP_BUILT = '2026-12-02T11:08:23Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.24-dev', APP_BUILT = '2026-12-02T11:10:44Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
