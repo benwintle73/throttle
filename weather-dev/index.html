@@ -2525,11 +2525,13 @@ function daySummary(d, start){
     const when = i => fmtHour(h.time[i]).replace(/(am|pm)$/, ' $1');
     const hi = dy.temperature_2m_max[0], hiT = dy.temperature_2m_max[1], loT = dy.temperature_2m_min[1];
     const ref = part === 'night' || part === 'evening' ? c.temperature_2m : hi;
-    const feel = ref < 10 ? 'cold' : ref < 16 ? 'cool' : ref < 23 ? 'mild' : ref < 29 ? 'warm' : ref < 35 ? 'hot' : 'very hot';
+    const feel = ref < 10 ? 'cold' : ref < 16 ? 'cool' : ref < 23 ? 'mild' : ref < 32 ? 'warm' : ref < 38 ? 'hot' : 'very hot';
     const day = idx.filter(i => H('is_day')[i]), cl = (day.length ? day : idx).map(i => H('cloud_cover')[i]).filter(x => x != null);
     const cc = cl.length ? cl.reduce((a, b) => a + b, 0) / cl.length : null, night = !c.is_day;
     const sky = cc == null ? '' : cc < 20 ? (night ? 'clear' : 'sunny') : cc < 45 ? (night ? 'mostly clear' : 'mostly sunny') : cc < 75 ? 'partly cloudy' : 'cloudy';
-    const out = [`${feel === 'very hot' ? 'A very hot' : /^[aeiou]/.test(feel) ? 'An ' + feel : 'A ' + feel}${sky ? ' and ' + sky : ''} ${part}.`];
+    const wetNow = (H('precipitation_probability')[start] ?? 0) >= 50 || (H('precipitation')[start] ?? 0) >= .5 || (c.precipitation ?? 0) >= .2;
+    const sky2 = wetNow ? ((H('weather_code')[start] ?? 0) >= 95 ? 'stormy' : 'showery') : sky;
+    const out = [`${feel === 'very hot' ? 'A very hot' : /^[aeiou]/.test(feel) ? 'An ' + feel : 'A ' + feel}${sky2 ? ' and ' + sky2 : ''} ${part}.`];
     const extra = [];
     // rain or storms later today
     const storm = idx.find(i => H('weather_code')[i] >= 95), wet = idx.find(i => (H('precipitation_probability')[i] ?? 0) >= 50 || (H('precipitation')[i] ?? 0) >= .5);
@@ -5939,7 +5941,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:54:31Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:56:47Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5965,6 +5967,8 @@ function appearanceHTML(){
   <details class="appear xtras" ${layoutOpen ? 'open' : ''} ontoggle="layoutOpen=this.open"><summary><h4>Layout</h4><span class="xn">${store.get('wx_layout', 'dash') === 'compact' ? 'Compact' : 'Dashboard'}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
     <label class="sw-row"><span>Dashboard on big screens<small>Two or three columns on tablets and computers. Off keeps the single compact column.</small></span>
       <input type="checkbox" id="dashToggle" ${store.get('wx_layout', 'dash') !== 'compact' ? 'checked' : ''}><i class="sw"></i></label>
+    <label class="sw-row"><span>Day summary<small>A sentence or two under the temperature about the day ahead, worked out from the forecast.</small></span>
+      <input type="checkbox" id="sumToggle" ${store.get('wx_sum_on', true) ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Open-sky layout on computers<small>Temperature top left, today's essentials top right, the next hours above the scenery. Off brings back the big Now and SkyView cards.</small></span>
       <input type="checkbox" id="immToggle" ${store.get('wx_dlook', 'imm') === 'imm' ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Scenery break on big screens<small>Scrolling first moves the top cards aside to show your theme's scene, then the rest scrolls up.</small></span>
@@ -5993,6 +5997,7 @@ function appearanceHTML(){
 }
 let layoutOpen = false;
 function bindAppearance(){
+  const sm = $('sumToggle'); if (sm) sm.onchange = () => { store.set('wx_sum_on', sm.checked, true); renderSig = ''; if (lastData) render(lastData); };
   const it = $('immToggle'); if (it) it.onchange = () => { store.set('wx_dlook', it.checked ? 'imm' : 'cards', true); renderSig = ''; if (lastData) render(lastData); };
   const dt = $('dashToggle'); if (dt) dt.onchange = () => { store.set('wx_layout', dt.checked ? 'dash' : 'compact', true); relayout(); if (lastData) render(lastData); };
   const rt = $('revealToggle'); if (rt) rt.onchange = () => { store.set('wx_reveal', rt.checked, true); renderSig = null; if (lastData) render(lastData); };
