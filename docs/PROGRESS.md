@@ -4,8 +4,10 @@ Tracks `docs/BRIEF.md` (Ben's master brief). Update this file as work lands: tic
 Rule for the brief: build on previews (`weather-dev/`, `skyview360.github.io/preview/`), ask Ben before making any of it live.
 Ordinary bug fixes can still go straight to live after testing (see AGENTS.md).
 
-Status at 2 Dec 2026 (6:40 pm): **live Weather 4.19 and SkyView engine 1.1.3** (both apps), SkyView360 shell 1.2.0, approved by Ben. SkyView360 shell 1.1.0.
-Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.sh 1.1.2` in skyview360.
+Status at 2 Dec 2026 (6:40 pm): **live Weather 4.19 and SkyView engine 1.1.4** (both apps), SkyView360 shell 1.2.0, approved by Ben. SkyView360 shell 1.1.0.
+Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.sh 1.1.3` in skyview360.
+- 1.1.4: top area sits lower with a deeper backing (title no longer fades into the hazy map edge).
+- Open question for Ben: make viewing modes do more (Aviation goes high, Storm Watch flies to heavy rain, Cinematic tours favourites) or trim to Aviation + Cinematic.
 - 1.1.3 + shell 1.2.0: SkyView360 title (coloured 360); Log in / create account on the SkyView360 opening screen and in Settings (Weather's Supabase login); syncs wx_saved, wx_r3_recent and SkyView settings into weather_profiles.data, leaving Weather's other keys alone.
 - 1.1.2: Auto-rotate on/off + Slow/Normal/Fast (off = only moves while you drag); no X, "Close SkyView" / "Back to the weather" at the bottom of Settings; Auto graphics keeps phones in Low Power Mode sharp; no blur over the 3D view on phones; SkyView360 reopens SkyView after an unexpected reload.
 - 1.1.1 (Ben's requests): Settings panel behind the gear (Planes/Clouds/Temps/Towns/Rain/Wind switches, modes, record, sound, graphics, how-to, sources); Towns off keeps your own town; satellites/Earth-from-space removed; pills: time + rain, wind below; Low/Medium/High.
