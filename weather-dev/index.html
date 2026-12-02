@@ -2936,7 +2936,7 @@ function distText(p){ const d = distKm(p); return d == null ? '' : ` · ${fmtKm(
     if (st && st.state === 'granted') navigator.geolocation.getCurrentPosition(pos => {
       store.set('wx_here', { lat: pos.coords.latitude, lon: pos.coords.longitude, t: Date.now() }, true);
       if (current && $('placeSub')) $('placeSub').textContent = subWithDist(current);
-    }, () => {}, { maximumAge: 600000, timeout: 15000 });
+    }, () => {}, { enableHighAccuracy: true, maximumAge: 120000, timeout: 15000 });
   }catch(e){}
 })();
 // Local date and time at the place you're viewing (from the forecast's time zone)
@@ -5998,16 +5998,12 @@ function locateAndLoad(quiet = false, explicit = false){
   navigator.geolocation.getCurrentPosition(async pos => {
     const { latitude: lat, longitude: lon } = pos.coords;
     store.set('wx_here', { lat, lon, t: Date.now() }, true);
-    // Same town as a saved place? Use that place's forecast so the two never disagree.
-    const km = (a, b) => { const R = 6371, r = Math.PI/180, dLa = (b.lat-a.lat)*r, dLo = (b.lon-a.lon)*r;
-      return 2*R*Math.asin(Math.sqrt(Math.sin(dLa/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2)); };
-    const near = saved.map(p => [p, km({lat, lon}, p)]).sort((a, b) => a[1] - b[1])[0];
-    if (near && near[1] <= 8){ load({ ...near[0], here: true }, quiet); return; }
+    // Always your exact spot (forecast, rain and radar for where you are), named by the suburb or town you're in
     const n = await placeName(lat, lon);
-    load({ ...n, lat, lon, here: true }, quiet);
+    load({ ...n, lat: +lat.toFixed(5), lon: +lon.toFixed(5), here: true, acc: Math.round(pos.coords.accuracy || 0) }, quiet);
   }, () => {
     if (explicit){ $('placeName').textContent = current.name; toast('Location is off — allow it in your phone settings'); }
-  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60 * 1000 });
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60 * 1000 });   // GPS-quality fix, at most a minute old
 }
 $('locBtn').onclick = () => locateAndLoad(false, true);
 // true only when the phone has already allowed location for this app, so opening the app never triggers the "Allow location?" prompt
@@ -6137,7 +6133,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.19-dev', APP_BUILT = '2026-12-02T07:33:34Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.20-dev', APP_BUILT = '2026-12-02T08:15:56Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
