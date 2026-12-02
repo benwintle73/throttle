@@ -345,6 +345,7 @@
   .r3-tour button svg{width:16px;height:16px}.r3-tour .tbar{position:absolute;left:14px;right:120px;bottom:3px;height:2px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
   .r3-tour .tbar i{display:block;height:100%;width:0;background:#8FB4FF}
   .r3-ride{font-size:20px;line-height:1}
+  .r3-hold svg{width:16px;height:16px}.r3-hold.on{background:rgba(255,255,255,.9);color:#0E1422}
   .r3-planes{font-size:18px;line-height:1}.r3-planes::before{content:'🛫'}.r3-planes[aria-pressed=false]{opacity:.4;filter:grayscale(1)}
   .r3-planes{position:relative}
   .r3-ridem{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 150px);z-index:7;display:flex;gap:6px;padding:6px;border-radius:20px;background:rgba(20,30,50,.85);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
@@ -1990,7 +1991,7 @@
   <div class="r3-bot">
     <div class="r3-modes" id="r3Modes" style="display:none;justify-content:center"><button data-m="orbit" class="on">🔄 Back to orbit</button></div>
     <div class="r3-ctl" style="display:none"><button id="r3Play" aria-label="Play">❚❚</button><input type="range" id="r3Slider" min="0" max="9" value="9"></div>
-    <div class="r3-hrow"><button class="r3-mini r3-ride" id="r3RideBtn" aria-label="Ride along"></button><button class="r3-mini r3-planes" id="r3PlanesBtn" aria-label="Live flights" aria-pressed="true"></button><button class="r3-mini r3-rec" id="r3Rec" aria-label="Record a clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/></svg></button><div class="r3-hts" id="r3Hts"><button data-h="high">High</button><button data-h="mid" class="on">Medium</button><button data-h="low">Low</button></div><button class="r3-mini r3-snd" id="r3Snd" aria-label="Thunder sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4z"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button></div>
+    <div class="r3-hrow"><button class="r3-mini r3-ride" id="r3RideBtn" aria-label="Ride along"></button><button class="r3-mini r3-planes" id="r3PlanesBtn" aria-label="Live flights" aria-pressed="true"></button><button class="r3-mini r3-hold" id="r3HoldBtn" aria-label="Pause the orbit"></button><button class="r3-mini r3-rec" id="r3Rec" aria-label="Record a clip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/></svg></button><div class="r3-hts" id="r3Hts"><button data-h="high">High</button><button data-h="mid" class="on">Medium</button><button data-h="low">Low</button></div><button class="r3-mini r3-snd" id="r3Snd" aria-label="Thunder sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h4l5 4V6l-5 4z"/><path class="w" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg></button></div>
     <div class="r3-hint">Drag to spin · tap a town to fly there · tap a storm to track it · tap the compass to face your way</div>
     <button class="r3-src" onclick="const c=document.getElementById('r3Credit');c.hidden=!c.hidden;this.textContent=c.hidden?'Sources ›':'Hide sources'">Sources ›</button>
     <p id="r3Credit" hidden></p>
@@ -4905,6 +4906,13 @@ const planesBtn = () => $('r3PlanesBtn').setAttribute('aria-pressed', String(win
 $('r3PlanesBtn').onclick = e => { e.stopPropagation(); window.r3Planes = window.r3Planes === false; store.set('wx_planes', window.r3Planes); planesBtn();
   const n = $('r3Note'); n.textContent = window.r3Planes ? 'Live flights on' : 'Live flights off'; n.style.display = ''; setTimeout(() => { n.style.display = 'none'; }, 1800); };
 planesBtn();
+// pause the orbit (hold the view still to watch the planes and rain go by); tap again to carry on
+window.r3Hold = false;
+const holdBtn = () => { const b = $('r3HoldBtn'); b.classList.toggle('on', !!window.r3Hold); b.setAttribute('aria-label', window.r3Hold ? 'Carry on orbiting' : 'Pause the orbit');
+  b.innerHTML = window.r3Hold ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'; };
+$('r3HoldBtn').onclick = e => { e.stopPropagation(); window.r3Hold = !window.r3Hold; holdBtn();
+  const n = $('r3Note'); n.textContent = window.r3Hold ? 'Orbit paused · drag to look around' : 'Orbiting'; n.style.display = ''; setTimeout(() => { n.style.display = 'none'; }, 1800); };
+holdBtn();
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); setView(navView, true); }
 $('rpClose').onclick = closeRadar;
 
@@ -5825,7 +5833,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.89', APP_BUILT = '2026-12-02T01:08:10Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.90', APP_BUILT = '2026-12-02T01:11:43Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
