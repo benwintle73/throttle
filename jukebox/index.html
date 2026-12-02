@@ -364,7 +364,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '7.4';
+const APP_VERSION = '7.5';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -840,7 +840,7 @@ function renderMine() {
     const playing = r.uri === nowUri;
     const played = !playing && r.status === 'played';
     const [cls, label] = playing ? ['playing', '▶ Playing now'] : played ? ['played', '✓ Played']
-      : r.status === 'held' ? ['queued unq', 'In the queue ✕'] : ['queued', 'Up next'];
+      : r.status === 'held' ? ['queued unq', 'In the queue ✕'] : ['queued unq', 'Up next ✕'];
     return `<div class="row${played ? ' done-song' : ''}${playing ? ' now' : ''}"><img src="${esc(r.art)}" alt="" loading="lazy">
       <span class="rt"><b>${esc(r.name)}</b><small>${esc(r.artist)}</small></span><span class="badge ${cls}" data-uri="${esc(r.uri)}">${label}</span></div>`;
   }).join('');
@@ -877,8 +877,7 @@ $('#tab-mine').addEventListener('click', async e => {
     if (row.classList.contains('added')) {
       const st = row.dataset.st;
       if (st === 'playing') return toast('Playing right now 🎶');
-      if (st === 'held') return unqueue(one, one.dataset.uri);
-      return toast("It's lined up on the jukebox, so it can't be taken out now");
+      return unqueue(one, one.dataset.uri);
     }
     if (row.classList.contains('busy')) return;
     row.classList.add('busy'); one.innerHTML = '<i class="spin"></i>';
@@ -1238,6 +1237,7 @@ async function renderParty() {
   $('#codeSmall').textContent = party.code;
   try { $('#qrSmall').innerHTML = await qrSvg(partyUrl()); } catch {}
 }
+let failedReqs = [], skippedUris = [], skipDone = null;
 async function partySync() {
   if (!party || !tok) return;
   if (syncing && Date.now() - syncing < 30000) return; // a sync stuck for 30s is abandoned
@@ -1250,7 +1250,15 @@ async function partySync() {
     const near = store.get('near', true);
     let loc;
     if (near) { loc = lastLoc || undefined; hostLoc().catch(() => {}); }
-    const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc, paused_until: spBlockedUntil > Date.now() ? spBlockedUntil : 0 });
+    const failed = failedReqs.splice(0), skipped = skippedUris.splice(0);
+    const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc, paused_until: spBlockedUntil > Date.now() ? spBlockedUntil : 0, failed, skipped })
+      .catch(e => { failedReqs.push(...failed); skippedUris.push(...skipped); throw e; });
+    // a guest took this song back after it went to Spotify (Spotify can't remove it from its queue), so skip it when it comes on
+    const cur = state?.peek ? null : state?.item?.uri;
+    if (cur && (j.skip || []).includes(cur) && skipDone !== cur) {
+      skipDone = cur;
+      try { await api('/me/player/next' + devQ(), { method: 'POST' }); skippedUris.push(cur); setTimeout(poll, 600); } catch { skipDone = null; }
+    }
     if (j.peek && Date.now() < spBlockedUntil && !(state?.item && !state.peek)) { // Spotify's paused the controls, but the account's still playing: show that song
       const n = j.peek;
       state = { peek: true, item: { id: n.uri.split(':')[2], uri: n.uri, name: n.name, artists: [{ name: n.artist }], album: { images: [{ url: n.big || n.art }, { url: n.art }] }, duration_ms: n.dur, explicit: n.explicit },
@@ -1258,7 +1266,10 @@ async function partySync() {
       stateAt = Date.now(); renderNow();
     }
     if (j.picks) { const changed = JSON.stringify(j.picks) !== JSON.stringify(hostPicks); hostPicks = j.picks; if (changed) { paintReq(); loadQueue(); } }
-    for (const r of j.requests) await addTrack(toTrack(r), r.guest_name || 'A guest');
+    for (const r of j.requests) {
+      const res = await addTrack(toTrack(r), r.guest_name || 'A guest');
+      if (!res && !(clean && r.explicit)) failedReqs.push(r.id); // didn't reach Spotify (e.g. while it's paused the jukebox): back in line for next time
+    }
   } catch (e) {
     if (e.status === 404) { party = null; store.del('party'); renderParty(); toast('Party ended'); }
   } finally { if (syncing === me) syncing = 0; }
