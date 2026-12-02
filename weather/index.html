@@ -4775,7 +4775,7 @@ async function open3D(){
   let b = null; try { b = await radar3D(current.lat, current.lon); } catch {} Rain3D.open(b || { ...rBom, base: SB_URL }, { lat: current.lat, lon: current.lon, name: current.name });
 }
 // 3D rain: jump to a favourite or any searched place; a place outside this radar loads the radar that covers it
-let r3Res = [], r3T, r3Edit = false;
+let r3Res = [], r3T, r3Edit = false, r3Fl = [];
 let r3Recent = store.get('wx_r3_recent', []);
 const r3Fav = p => saved.findIndex(q => same(q, p));
 const STAR = on => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>`;
@@ -4788,7 +4788,8 @@ function r3Rows(list, tag){ return list.map((p, i) => { if (p.i != null) i = p.i
   return `<div class="r3-row" data-k="${tag}${i}">${tourBuild ? `<span class="r3-num ${tn < 0 ? 'off' : ''}">${tn < 0 ? '' : tn + 1}</span>` : ''}<span class="r3-n"><b>${esc(p.name)}</b>${p.sub ? `<small>${esc(p.sub)}</small>` : ''}</span>${act}</div>`; }).join(''); }
 function r3Draw(){
   const q = $('r3Q').value.trim();
-  if (q.length >= 2){ $('r3List').innerHTML = (tourBuild ? tourBuilderHTML() : '') + (r3Res.length ? r3Rows(r3Res, 'r') : '<h6>No places found</h6>'); return; }
+  if (q.length >= 2){ const fl = r3Fl.length ? '<h6>Flights</h6>' + r3Fl.map((a, i) => `<div class="r3-row" data-fl="${i}"><span class="r3-n">✈️ ${esc(a[1] || a[8] || a[0].toUpperCase())}<small>${esc([a[8], a[7], a[9] ? 'on the ground' : a[4] != null ? Math.round(a[4] / 100) * 100 + ' ft' : ''].filter(Boolean).join(' · '))}</small></span></div>`).join('') : '';
+    $('r3List').innerHTML = (tourBuild ? tourBuilderHTML() : '') + fl + (r3Res.length ? (fl ? '<h6>Places</h6>' : '') + r3Rows(r3Res, 'r') : fl ? '' : '<h6>No places found</h6>'); return; }
   const edit = `<button class="r3-ed" data-edit>${r3Edit ? 'Done' : 'Edit'}</button>`;
   $('r3List').innerHTML = (tourBuild ? tourBuilderHTML() : `<button class="r3-tourbtn" data-tour>${PLANE}<span><b>World Tour</b><small>Pick up to ${TOUR_MAX} places and SkyView flies between them</small></span></button>`) + `<h6>Favourites ${saved.length || r3Recent.length ? edit : ''}</h6>${saved.length ? r3Rows(saved, 'f') : '<p class="r3-empty">Tap ☆ next to a place to add it here</p>'}
     ${r3Recent.length ? `<h6>Recent</h6>${r3Rows(r3Recent, 'c')}` : ''}
@@ -4802,12 +4803,17 @@ const r3Pick = k => ({ f: saved, c: r3Recent, r: r3Res, w: WORLD_CAPS }[k[0]] ||
 function r3Find(){ if (tour && !tour.flying){ tour.paused = true; tourBar(); } $('r3Find').style.display = ''; $('r3Q').value = ''; r3Res = []; r3Edit = false; r3Draw(); }
 function r3FindClose(){ $('r3Find').style.display = 'none'; $('r3Q').blur(); }
 $('r3Q').oninput = () => { clearTimeout(r3T); r3T = setTimeout(async () => {
-  const q = $('r3Q').value.trim(); if (q.length < 2){ r3Res = []; return r3Draw(); }
+  const q = $('r3Q').value.trim(); if (q.length < 2){ r3Res = []; r3Fl = []; return r3Draw(); }
+  // looks like a flight number (QF435, JQ773, VOZ091), a registration (VH-VXH) or a transponder code: look for the plane too
+  const flightish = /^[A-Za-z0-9]{2,3}\s?\d{1,4}[A-Za-z]?$|^[A-Za-z]{1,2}-[A-Za-z0-9]{2,5}$|^[0-9a-fA-F]{6}$/.test(q);
+  const fl = flightish ? fetch(`${SB_URL}/functions/v1/weather-flights?find=${encodeURIComponent(q)}`).then(r => r.json()).then(j => j.ac || []).catch(() => []) : Promise.resolve([]);
   try { const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=7&language=en&format=json`)).json();
     r3Res = (j.results || []).map(x => ({ name: x.name, sub: [x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude })); } catch { r3Res = []; }
-  r3Draw(); }, 250); };
-$('r3Form').onsubmit = e => { e.preventDefault(); if (r3Res[0]) r3Go(r3Res[0]); };
+  r3Fl = flightish ? await fl : []; if ($('r3Q').value.trim() !== q) return;
+  r3Draw(); }, 300); };
+$('r3Form').onsubmit = e => { e.preventDefault(); if (r3Fl[0]) r3GoPlane(r3Fl[0]); else if (r3Res[0]) r3Go(r3Res[0]); };
 $('r3List').onclick = e => {
+  { const fr = e.target.closest('[data-fl]'); if (fr){ e.stopPropagation(); return r3GoPlane(r3Fl[+fr.dataset.fl]); } }
   if (e.target.closest('[data-world]')){ e.stopPropagation(); r3WorldOpen = !r3WorldOpen; r3Draw(); return; }
   if (e.target.closest('[data-tour]')){ e.stopPropagation(); tourBuild = true; r3Edit = false; r3Draw(); return; }
   const tb = e.target.closest('[data-tdel],[data-tgo],[data-tcancel],[data-tclear]');
@@ -4838,6 +4844,13 @@ async function r3Move(p){
   const b = radar3D(p.lat, p.lon);
   try { const bb = await b; if (bb && bb.id && bb.id === Rain3D.radarId() && Rain3D.goTo(p, true)) return 'here'; } catch {}
   return await Rain3D.hopTo({ name: p.name, lat: p.lat, lon: p.lon }, b) ? 'flew' : 'fail';   // on this map: glide over the land; further away: the globe
+}
+// a flight you searched for: turn flights on, go to where it is, then open its card and ride along with it
+async function r3GoPlane(a){
+  if (!a) return; window.r3Planes = true; store.set('wx_planes', true); try { planesBtn(); } catch {}
+  const name = a[1] || a[8] || a[0].toUpperCase(); r3FindClose(); const note = $('r3Note'); note.textContent = `Finding ${name}…`; note.style.display = '';
+  const res = await r3Move({ name, lat: a[2], lon: a[3] }); if (res === 'fail'){ note.textContent = `Couldn’t load the radar there`; setTimeout(() => { note.style.display = 'none'; }, 3000); return; }
+  Rain3D.follow(a[0], name); setTimeout(() => { note.style.display = 'none'; }, 2500);
 }
 async function r3Go(p){
   if (!p) return; if (tour){ tour.paused = true; tour.n++; tour.flying = false; tourBar(); } r3Remember(p); r3FindClose(); const note = $('r3Note');
@@ -5835,7 +5848,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.94', APP_BUILT = '2026-12-02T01:21:24Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.95', APP_BUILT = '2026-12-02T01:30:14Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

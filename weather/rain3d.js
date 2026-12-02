@@ -435,7 +435,7 @@
         }
       }
       if (lblT === 0){ const miss = [...lblOn.keys()].filter(l => l.hi == null && !l.req); if (miss.length) addTemps(miss); }
-      labels.forEach(l => { const want2 = lblOn.has(l) ? 1 : 0, m = l.sp.material; if (want2 && !m.map) drawLabel(l); m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3.5); l.sp.visible = m.opacity > .02; });
+      labels.forEach(l => { const want2 = lblOn.has(l) && !l.gone ? 1 : 0, m = l.sp.material; if (want2 && !m.map) drawLabel(l); m.opacity += (want2 - m.opacity) * Math.min(1, dt * 3.5); l.sp.visible = m.opacity > .02; });
     }
 
     // ---- the rain field: each radar picture becomes a soft texture; between pictures the rain is slid along
@@ -804,6 +804,7 @@
           const o = planes.get(hex); if (o){ (o.trail = o.trail || []).push([o.x, o.z, o.y]); if (o.trail.length > 360) o.trail.shift(); Object.assign(o, p, { seen: now }); } else planes.set(hex, makePlane(p));
           const o2 = planes.get(hex); if (o2.type !== o2.builtType || o2.cs !== o2.builtCs){ if (o2.builtType != null){ scene.remove(o2.g); o2.g = buildPlaneMesh(o2); scene.add(o2.g); } o2.builtType = o2.type; o2.builtCs = o2.cs; } }
         for (const [id, o] of planes) if (now - o.seen > 45000){ if (selP === o) clearSel(); dropPlane(id, o); }
+        if (followHex && !selP){ const o = planes.get(followHex); if (o){ planeCard(o); followHex = o.hex; hideTempLabel(); } }   // the flight you searched for has arrived: open its card and ride along with it
         if (selP){ selDraw(); const c = document.getElementById('r3Info'); if (c && !c.hidden && c._plane === selP) planeCard(selP, true); }
       } catch {} finally { planesBusy = false; }
     }
@@ -827,9 +828,9 @@
       for (const o of planes.values()){ const v = o.g.position.clone().project(cam); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width - (x - r.left), (1 - v.y) / 2 * r.height - (y - r.top)); if (d < bd){ bd = d; best = o; } }
       return best; }
     // the plane you tapped: its card, the path it has flown while you've been watching, and its route from where it left to where it's going
-    let selP = null, selLines = [];
+    let selP = null, selLines = [], followHex = null, followName = null;
     const kmGC = (a1, o1, a2, o2) => { const r = Math.PI / 180, x = Math.sin((a2 - a1) * r / 2) ** 2 + Math.cos(a1 * r) * Math.cos(a2 * r) * Math.sin((o2 - o1) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
-    function clearSel(){ selLines.forEach(l => { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }); selLines = []; selP = null; }
+    function clearSel(){ selLines.forEach(l => { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }); selLines = []; selP = null; followHex = null; }
     function selDraw(){
       selLines.forEach(l => { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }); selLines = []; const o = selP; if (!o) return;
       const line = (pts, col, op, dash) => { const g = new THREE.BufferGeometry().setFromPoints(pts), m = dash ? new THREE.LineDashedMaterial({ color: col, transparent: true, opacity: op, dashSize: .8, gapSize: .6, depthWrite: false }) : new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false });
@@ -846,6 +847,7 @@
       try { const r = await fetch(`https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/weather-flights?route=${encodeURIComponent(o.cs)}&lat=${(o.lat || 0).toFixed(3)}&lon=${(o.lon || 0).toFixed(3)}`); const j = await r.json(); o.route = j.route || null; } catch { o.route = null; } o.routeLoading = false;
       if (selP === o){ selDraw(); planeCard(o, true); }
     }
+    function hideTempLabel(){ if (!followName) return; const l = labels.find(q => q.name === followName && !q.home0); if (l){ l.sp.visible = false; l.gone = true; } }
     function planeCard(o, again){
       hidePop(); let c = document.getElementById('r3Info');
       if (!c){ c = document.createElement('div'); c.id = 'r3Info'; c.className = 'r3-info'; document.getElementById('r3Page').appendChild(c);
@@ -873,6 +875,8 @@
     }
     const MODES = {
       orbit:  t => { if (rideOn()) return rideCam(); const a = orbA, up = flight ? flight.arc : 0;
+        if (followHex && selP && selP.hex === followHex && orb.follow){ const P = selP.g.position, d = Math.max(2.5, orb.R * .35); placeFocus(P.x, P.z, 0);   // riding along with the flight you found
+          return [new THREE.Vector3(P.x + Math.cos(a) * d, P.y + d * .32, P.z + Math.sin(a) * d), P.clone()]; }
         if (orb.follow){ orb.x = fc.x; orb.z = fc.z; const gl = hAt(fc.x, fc.z), cp = new THREE.Vector3(fc.x + Math.cos(a) * orb.R, Math.max(gl + .01, orb.Y + up), fc.z + Math.sin(a) * orb.R);
           if (live.on && live.tilt){ const cpch = Math.cos(live.pitch); return [cp, cp.clone().add(new THREE.Vector3(Math.sin(live.hd) * cpch, Math.sin(live.pitch), -Math.cos(live.hd) * cpch).multiplyScalar(30))]; }   // look where the phone points, up or down
           return [cp, new THREE.Vector3(fc.x, gl + Math.min(1.5, orb.R * .05), fc.z)]; }
@@ -1371,7 +1375,7 @@
       mr.start(250); recBtn.classList.add('rec'); setTimeout(() => { if (mr.state !== 'inactive') mr.stop(); }, 10000);
     };
     setTimeout(() => { try { updateEta(); } catch {} }, 0);
-    st = { el: renderer.domElement, orbState: () => ({ R: orb.R, Y: orb.Y, tR: orb.tR, tY: orb.tY, ang: orbA, spin: orb.spin }),
+    st = { follow(hex, name){ followHex = hex; followName = name || null; planesAt = 0; }, el: renderer.domElement, orbState: () => ({ R: orb.R, Y: orb.Y, tR: orb.tR, tY: orb.tY, ang: orbA, spin: orb.spin }),
       setOrb(o){ orb.follow = true; orb.R = o.R; orb.Y = o.Y; if (o.tR != null) orb.tR = o.tR; if (o.tY != null) orb.tY = o.tY; orbA = o.ang; orb.spin = o.spin || 0; visU.value = 1; fadeSky(1, .1); const p0 = MODES.orbit(0); cam.position.copy(p0[0]); look.copy(fc3); cam.lookAt(look); },
       bid: bom && bom.id, moving: () => !!flight || !!transit, angle: () => orbA, addPlaces(pl){ addPlaces(pl); }, liveOff(){ live.on = false; samples = null; removeEventListener('deviceorientation', onOrient); removeEventListener('deviceorientationabsolute', onOrient); }, goTo, arrive, fadeSky, still(on){ orb.spinT = on ? 0 : .12; if (on) orb.spin = orb.spin * .3; }, pose: () => ({ p: [cam.position.x - fc.x, cam.position.y, cam.position.z - fc.z], l: [look.x - fc.x, look.y, look.z - fc.z], cellKm: 2 * bom.km / G }), where: () => ({ lat: fc.lat, lon: fc.lon, name: fc.name }), stop(){ stopped = true; cancelAnimationFrame(raf); removeEventListener('resize', onResize); renderer.dispose(); renderer.forceContextLoss(); ot.dispose(); geo.dispose(); cGeo.dispose(); texs.forEach(t => t.dispose()); gt.dispose(); renderer.domElement.remove(); } };
   }
@@ -1730,5 +1734,5 @@
   addEventListener('error', e => { if (document.getElementById('r3Page')?.classList.contains('open') && /rain3d|three/.test(e.filename || '')) r3Report(e.error || e.message); });
   addEventListener('unhandledrejection', e => { if (document.getElementById('r3Page')?.classList.contains('open')) r3Report(e.reason); });
   function close(keepOpen){ try { const p2 = document.getElementById('r3Pop'); if (p2) p2.hidden = true; kmSync(null); clearInterval(window.__r3clk); } catch {} if (st){ st.liveOff && st.liveOff(); st.stop(); st = null; } if (!keepOpen) document.getElementById('r3Page').classList.remove('open'); }
-  window.Rain3D = { open, close, flyTo, hopTo, goTo: (p, force) => !!(st && st.goTo(p, force)), radarId: () => st && st.bid };
+  window.Rain3D = { follow: (hex, name) => st && st.follow(hex, name), open, close, flyTo, hopTo, goTo: (p, force) => !!(st && st.goTo(p, force)), radarId: () => st && st.bid };
 })();
