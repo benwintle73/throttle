@@ -5633,7 +5633,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T04:57:38Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T05:00:31Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5879,7 +5879,7 @@ function checkForUpdate(){
   if (swReg) swReg.update().catch(()=>{});
   if (verChecking || !location.protocol.startsWith('http')) return; verChecking = true;
   fetch('index.html?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
-    const m = t.match(/APP_VERSION = '4.15-dev'/); if (t) store.set('wx_upd_at', Date.now());
+    const m = t.match(/APP_VERSION = '([\d.]+(?:-dev)?)'/); if (t) store.set('wx_upd_at', Date.now());
     if (m && m[1] !== APP_VERSION){ let tried = ''; try { tried = sessionStorage.getItem('wx_upd_try') || ''; } catch {} if (tried !== m[1]){ try { sessionStorage.setItem('wx_upd_try', m[1]); } catch {} offerUpdate(); } }
   }).catch(() => {}).finally(() => { verChecking = false; });
 }
@@ -5900,7 +5900,7 @@ function verHTML(msg){ return `${PREVIEW ? '<b class="pv-tag">PREVIEW · setting
 async function checkNow(btn){
   if (btn.disabled) return; btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = verHTML('<i class="vspin"></i>Checking for updates…');
   try {
-    const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/APP_VERSION = '4.15-dev'/); store.set('wx_upd_at', Date.now());
+    const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/APP_VERSION = '([\d.]+(?:-dev)?)'/); store.set('wx_upd_at', Date.now());
     if (m && m[1] !== APP_VERSION){ btn.innerHTML = verHTML(`<i class="vspin"></i>Updating to v${m[1]}…`); return applyUpdate(); }
     btn.innerHTML = verHTML('✓ You’re on the latest version');
   } catch { btn.innerHTML = verHTML('Couldn’t check — are you online?'); }
