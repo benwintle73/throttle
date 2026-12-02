@@ -595,7 +595,7 @@
             for (int i = 0; i < 160; i++){
               if (tt > tb || T < .02) break;
               float dt0 = clamp(tt * .008, .22, 1.5) * qs;   // finer steps up close, longer ones far away
-              vec3 p = ro + rd * tt; float d = dens(p);
+              vec3 p = ro + rd * tt; float d = dens(p) * smoothstep(1.0, 7.0, tt);   // thin out right in front of the camera, so cloud never smears across the screen
               if (d > .002){
                 if (fh < 0.0) fh = tt; float h = gH, I = gI, sig = d * 3.2;
                 float ld = 0.0; for (int j = 1; j <= 3; j++) ld += dens(p + sun * (float(j) * 1.1));
