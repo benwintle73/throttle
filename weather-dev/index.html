@@ -2040,13 +2040,21 @@ function uvLabel(u){ return u<3?'Low':u<6?'Moderate':u<8?'High':u<11?'Very high'
 // through our weather-forecast function, which tries Open-Meteo from the server and then MET Norway (credited in the footer).
 async function wxFetch(url, ms = 12000){
   const go = async u => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms); try { return await fetch(u, { signal: ac.signal }); } finally { clearTimeout(to); } };
-  let res = null; try { res = await go(url); } catch {}
+  // after Open-Meteo refuses this connection (429: its free allowance is used up), go straight to the backup for an hour
+  const om = /api\.open-meteo\.com/.test(url), blocked = om && store.get('wx_om_block', 0) > Date.now();
+  let res = null; if (!blocked){ try { res = await go(url); } catch {} }
   if (res && (res.ok || res.headers.get('x-wx-from-cache'))) return res;
+  if (res && res.status === 429 && om) store.set('wx_om_block', Date.now() + 3600e3, true);
   const backup = await go(`${SB_URL}/functions/v1/weather-forecast?q=${encodeURIComponent(url.split('?')[1] || '')}`).catch(() => null);
   if (backup && backup.ok) return backup;
   if (res) return res; throw new Error('Weather unavailable');
 }
-async function getWeather(p){
+const wxInflight = {};
+function getWeather(p){   // one request per place at a time: a second caller shares the first one's answer
+  const k = `${(+p.lat).toFixed(3)},${(+p.lon).toFixed(3)}`;
+  return wxInflight[k] || (wxInflight[k] = getWeather1(p).finally(() => { setTimeout(() => { delete wxInflight[k]; }, 1500); }));
+}
+async function getWeather1(p){
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}`
    + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation`
    + `&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,is_day,wind_gusts_10m,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m,uv_index,cloud_cover`
@@ -5769,7 +5777,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.16-dev', APP_BUILT = '2026-12-02T05:38:34Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.16-dev', APP_BUILT = '2026-12-02T05:40:54Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
