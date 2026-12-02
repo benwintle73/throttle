@@ -4,7 +4,7 @@ Tracks `docs/BRIEF.md` (Ben's master brief). Update this file as work lands: tic
 Rule for the brief: build on previews (`weather-dev/`, `skyview360.github.io/preview/`), ask Ben before making any of it live.
 Ordinary bug fixes can still go straight to live after testing (see AGENTS.md).
 
-Status at 2 Dec 2026: Weather 4.14, SkyView engine 1.0.2, SkyView360 shell 1.1.0.
+Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. Preview: Weather 4.16-dev, engine next.
 
 ## Stage 1 — Audit
 - [x] Architecture documented (AGENTS.md, skyview360 README)
@@ -22,12 +22,13 @@ Status at 2 Dec 2026: Weather 4.14, SkyView engine 1.0.2, SkyView360 shell 1.1.0
 
 ## Stage 3 — Interface and usability
 - [x] Fixed: preview reload loop (release scripts rewrote the update checker); app updates now keep `?scenery`/`?wall`/place links
-- [ ] Desktop layout (not an enlarged phone layout; keep the scenery clear)
-- [ ] Theme-aware safe areas (don't cover the fisherman, UFO and sheep, mine structures)
+- [x] Desktop open-sky layout (4.16-dev): temp upper left, essentials + SkyView/Radar upper right, next hours above the scenery; Settings → Layout to switch back
+- [x] Safe areas: the UI sits above the scene band (`--scnH`), checked with Murray, Goldfields, UFO, classic at 1024/1440/1920
 - [x] Scenery mode (4.15-dev, preview): header button on screens ≥700px, More → Scenery mode on phones, `?scenery` link for wall/TV screens.
   Clock + temp in the sky (tap or C to hide the clock), forecast warnings stay up, keeps the screen awake, full screen on computers, Esc exits.
   Older `?wall` clock mode left as is.
-- [ ] Mobile/tablet pass (320px to tablet landscape; swipe between favourites; tap an hour for details)
+- [x] Tap any hour for details (feels like, rain, wind, gusts, humidity, cloud, UV); swipe the big temperature to change saved place (haptic tick)
+- [ ] Mobile/tablet visual pass at 320–1024 (no horizontal scroll confirmed at 320/375)
 - [ ] Navigation review; Extras/Fun Zone grouping
 - [ ] Accessibility pass (contrast, focus, labels, reduced motion)
 
@@ -43,6 +44,7 @@ Status at 2 Dec 2026: Weather 4.14, SkyView engine 1.0.2, SkyView360 shell 1.1.0
 - [ ] Best Time To (per-activity scoring, warnings override)
 - [ ] Air quality, pollen, forecast uncertainty, historical comparisons
 - [ ] Observed vs modelled vs forecast labelling; last-updated times everywhere
+- [x] Forecast-made alerts now say "From the forecast" on the banner (details already linked to BoM)
 
 ## Stage 6 — Radar and SkyView
 - [ ] Radar upgrade (rings, playback speed, legends, tap for weather, full screen)
@@ -56,11 +58,13 @@ Status at 2 Dec 2026: Weather 4.14, SkyView engine 1.0.2, SkyView360 shell 1.1.0
 ## Stage 7 — Integration and installation
 - [x] Independent PWAs and service workers
 - [x] Deep link `weather/?lat=&lon=&name=`; SkyView "Full forecast" opens Weather
-- [ ] "Open standalone SkyView" option inside Weather
+- [x] "Open in SkyView360" ↗ button inside Weather's SkyView (engine next, host option `standaloneUrl`)
 - [ ] Shared preferences via deep links / import-export
 
 ## Stage 8 — Performance
 - [ ] Graphics presets (Auto, Battery Saver, Low–Ultra) and adaptive quality
+- [x] Lite mode no longer sticks forever (switches back when smooth; ignores hidden/unfocused checks)
+- [x] Open-Meteo 429s: Weather and engine skip it for an hour and use the backup; no duplicate forecast calls; engine caches town highs (2 h) and cloud grid (15 min)
 - [ ] Measure load time, FPS and memory before/after
 
 ## Stages 9–10 — Testing and Ben's review
