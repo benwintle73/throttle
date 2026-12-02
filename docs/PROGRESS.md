@@ -40,8 +40,9 @@ Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. P
 
 ## Stage 5 — Weather intelligence
 - [x] Backup forecast source (MET Norway via `weather-forecast`), Weather 4.14
-- [ ] Data-driven daily summary (upgrade the existing one)
-- [ ] Best Time To (per-activity scoring, warnings override)
+- [x] Official BoM warnings banner for the place's state (new `weather-warnings` function; marine warnings hidden; links to BoM), also shown in scenery mode
+- [x] Day summary under the temperature (4.17-dev): built only from forecast numbers (rain/storm timing, wind change, UV, frost/cold night, tomorrow, week standout); Settings → Layout toggle
+- [x] Best Time To card (4.17-dev): 12 activities, pick via Choose; per-activity scoring from hourly temp/feels, rain, wind/gusts, humidity, UV, cloud, moon; storms/damaging gusts score zero; warnings note; "Not safety advice"
 - [ ] Air quality, pollen, forecast uncertainty, historical comparisons
 - [ ] Observed vs modelled vs forecast labelling; last-updated times everywhere
 - [x] Forecast-made alerts now say "From the forecast" on the banner (details already linked to BoM)

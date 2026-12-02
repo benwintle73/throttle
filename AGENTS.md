@@ -63,6 +63,7 @@ Edge functions the apps call (all public, `verify_jwt` off):
 - `weather-forecast`: backup forecasts. The apps call Open-Meteo directly; if that fails they call this with `?q=<the Open-Meteo query>`.
   It caches 10 min (table `wx_forecast_cache`), tries Open-Meteo from the server, then MET Norway. Source: `skyview360.github.io/supabase/weather-forecast/`.
   Test the backup path with `&src=met`.
+- `weather-warnings`: official BoM warnings for a state (`?state=vic`), from BoM's public RSS warning feeds, cached 5 min. Source: `skyview360.github.io/supabase/weather-warnings/`.
 - Also used by Weather: `weather-news`, accounts/sync (Supabase auth), Daily Word leaderboard.
 Get the current code of any function with the Supabase CLI: `supabase functions download <name> --project-ref nkkhbtrrytctpfwjenrz`
 (log in with `supabase login`). Deploy with `supabase functions deploy <name> --project-ref nkkhbtrrytctpfwjenrz --no-verify-jwt`.
