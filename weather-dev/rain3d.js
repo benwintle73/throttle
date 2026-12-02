@@ -570,10 +570,10 @@
             vec4 m = texture2D(vol, (p.xz + VE) / (2.0 * VE));
             float I = (abs(p.x) < halfG && abs(p.z) < halfG) ? rainAt(p.xz) : 0.0; gI = I;
             float amt = m.r * deck * (1.0 - smoothstep(fadeR.x, fadeR.y, length(p.xz)));
-            float st = smoothstep(.05, .55, I); amt = max(amt, st);
+            float st = smoothstep(.05, .55, I), tw = smoothstep(.45, .9, I); amt = max(amt, st * .8);   // rain under it: more cloud; heavy rain: a towering storm
             if (amt < .025) { gH = -1.0; return 0.0; }
-            float base = m.g * 64.0 - st * 1.5, hk = smoothstep(16.0, 26.0, base) * (1.0 - st);   // hk: high, icy cloud (above ~5 km) is a thin, see-through veil, not a heap
-            float th = mix(mix(2.2, 5.5, amt) + st * 7.5, 1.3, hk), h = (p.y - base) / th; gH = h;
+            float base = m.g * 64.0 - st * 1.2, hk = smoothstep(16.0, 26.0, base) * (1.0 - st);   // hk: high, icy cloud (above ~5 km) is a thin, see-through veil, not a heap
+            float th = mix(mix(2.2, 5.5, amt) + tw * 7.0, 1.3, hk), h = (p.y - base) / th; gH = h;
             if (h < 0.0 || h > 1.0) return 0.0;
             float prof = smoothstep(0.0, .07, h) * smoothstep(1.0, .4, h);   // flat base, rounded billowing top
             vec3 q = vec3(p.x * .05 * (1.0 - hk * .45), p.y * .085, p.z * .05 * (1.0 - hk * .2)) + vec3(wind.x, 0.0, wind.y) * t * .01;
@@ -590,7 +590,7 @@
             if (tb <= ta) discard; tb = min(tb, ta + fogF);
             float qs = min(1.45, 40.0 / steps), jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));   // smooth dither, no grain
             float cs = dot(rd, sun), ph = mix(hg(cs, .6), hg(cs, -.25), .35) * .55 + .25;
-            vec3 sunC = vec3(1.0, .95, .86) * (.25 + 2.1 * lit * smoothstep(-.05, .15, sun.y)), skyC = mix(vec3(.18, .21, .3), vec3(.62, .7, .86), lit);
+            vec3 sunC = vec3(1.0, .95, .86) * (.2 + 1.5 * lit * smoothstep(-.05, .15, sun.y)), skyC = mix(vec3(.16, .19, .27), vec3(.5, .58, .72), lit);
             float T = 1.0, fh = -1.0, tt = ta + clamp(ta * .008, .22, 1.5) * qs * jit; vec3 L = vec3(0.0);
             for (int i = 0; i < 160; i++){
               if (tt > tb || T < .02) break;
@@ -607,7 +607,8 @@
             }
             if (T > .996) discard;
             float f = fh < 0.0 ? 0.0 : clamp((fh - fogN) / (fogF - fogN), 0.0, 1.0), al = (1.0 - T) * vis;
-            gl_FragColor = vec4(mix(min(L, vec3(1.4)), fogC * (1.0 - T), f) * vis, al);
+            vec3 cc = (1.0 - exp(-L * 1.35)) * 1.02;   // soft roll-off so bright tops keep their shape instead of going flat white
+            gl_FragColor = vec4(mix(cc, fogC * (1.0 - T), f) * vis, al);
           }` }));
       volMesh.frustumCulled = false; volMesh.renderOrder = 2; window.r3Vol = { u: volU, cam }; scene.add(volMesh); clouds.visible = false; buildVol();
     }
