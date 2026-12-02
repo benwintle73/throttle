@@ -133,6 +133,17 @@
       x.beginPath(); for (const l of f.lines){ l.forEach(([u, v], k) => { const px = at[0] + u * (at[2] - 1), py = at[1] + v * (at[3] - 1); k ? x.lineTo(px, py) : x.moveTo(px, py); }); } x.stroke(); }
     x.globalAlpha = 1;
   }
+  // average colour of the inner map vs the same area on the wider map; scale the wider map's colours to match
+  function matchTone(inner, outer){
+    const avg = (c, x0, y0, w, h) => { const sm = document.createElement('canvas'); sm.width = sm.height = 32; const q = sm.getContext('2d', { willReadFrequently: true }); q.drawImage(c, x0, y0, w, h, 0, 0, 32, 32);
+      const d = q.getImageData(0, 0, 32, 32).data, m = [0, 0, 0]; let n = 0; for (let i = 0; i < d.length; i += 4){ const px = (i / 4) % 32 - 15.5, py = Math.floor(i / 128) - 15.5; if (px * px + py * py > 225) continue; m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; n++; }
+      return m.map(v => v / Math.max(1, n)); };
+    const S = outer.width, a = avg(inner, 0, 0, inner.width, inner.height), b = avg(outer, S / 3, S / 3, S / 3, S / 3);
+    const k = a.map((v, i) => Math.max(.6, Math.min(1.7, (v + 2) / (b[i] + 2)))); if (k.every(v => Math.abs(v - 1) < .03)) return;
+    const x = outer.getContext('2d', { willReadFrequently: true }), im = x.getImageData(0, 0, S, S), d = im.data;
+    for (let i = 0; i < d.length; i += 4){ d[i] = Math.min(255, d[i] * k[0]); d[i + 1] = Math.min(255, d[i + 1] * k[1]); d[i + 2] = Math.min(255, d[i + 2] * k[2]); }
+    x.putImageData(im, 0, 0);
+  }
   async function groundTexture(b, km, ring, aerial, S = 2048){
     const roadJobs = [];
     const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
@@ -234,13 +245,14 @@
     const [ , grids, tex, outerTex, elev] = await Promise.all([
       threeP.then(() => bump(15, '3D engine'), () => fail('3D view couldn’t load. Check your connection.')),
       Promise.all(frames.map(f => (bom.rv ? rvGrid(bom, f) : frameGrid(base + f.name + '&v=2')).then(g => { const k2 = gotN(); bump(50 / frames.length, k2 === frames.length ? 'radar' : null); return g; }))).catch(() => fail('Radar pictures didn’t load. Try again in a minute.')),
-      groundTexture(bom.bounds, bom.km, .5, true).then(t => { bump(14, 'aerial photos'); return t; }),
-      (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 1 / 6, true, 1024); })().then(t => { bump(6); return t; }),
+      groundTexture(bom.bounds, bom.km, 0, true).then(t => { bump(14, 'aerial photos'); return t; }),
+      (() => { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0; return groundTexture([[s0 - dl, w0 - dw], [n0 + dl, e0 + dw]], bom.km * 4, 0, true, 1024); })().then(t => { bump(6); return t; }),
       elevGrid(bom.bounds, bom.km).then(e => { bump(15, 'hills'); return e; }),
     ]);
     // BoM pictures: the radar only sees inside its range circle. Anything outside it is the picture's caption and edge marks,
     // which otherwise show as a straight bar of cloud and rain along the edge
     if (!bom.rv){ const h = G / 2, r2 = (h * .985) ** 2; for (const g of grids) for (let y = 0; y < G; y++) for (let x = 0; x < G; x++){ const dx = x + .5 - h, dy = y + .5 - h; if (dx * dx + dy * dy > r2 || y < 2 || y >= G - 2) g[y * G + x] = 0; } }
+    try { matchTone(tex, outerTex); } catch {}   // the wider map's photos come from a different zoom level: match its colours to the radar area so it reads as one map
     const data = { grids, tex, outerTex, elev, places: null };
     cache.set(key, data); while (cache.size > 1) cache.delete(cache.keys().next().value);   // phones run short of memory, keep only recent maps
     return data;
