@@ -1636,11 +1636,17 @@
       fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 5.0); gl_FragColor = vec4(0.35, 0.6, 1.0, 1.0) * f * 0.55; }' })));
     canvasTex(wms('BlueMarble_NextGeneration', 4096, 2048)).then(t => { dayU.value = t; }).catch(() => {});
     canvasTex(wms('VIIRS_Black_Marble', 2048, 1024)).then(t => { nightU.value = t; }).catch(() => {});
-    const loadClouds = () => canvasTex(wms('Himawari_AHI_Band13_Clean_Infrared,GOES-West_ABI_Band13_Clean_Infrared,GOES-East_ABI_Band13_Clean_Infrared', 4096, 2048, 'image/png'), (x, w, h) => {
-      const im = x.getImageData(0, 0, w, h), d = im.data;   // infrared: colder (brighter) = cloud; the coloured storm tops = thick cloud
+    // live clouds: each weather satellite only for the part of the world it looks straight down on (their far edges are stretched and blurry)
+    const loadClouds = async () => {
+      const W2 = 2048, H2 = 1024, c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d', { willReadFrequently: true });
+      const parts = [['Himawari_AHI_Band13_Clean_Infrared', [[80, 180], [-180, -172]]], ['GOES-West_ABI_Band13_Clean_Infrared', [[-172, -106]]], ['GOES-East_ABI_Band13_Clean_Infrared', [[-106, -25]]]];
+      await Promise.all(parts.map(async ([layer, spans]) => { try { const bmp = await createImageBitmap(await (await fetch(wms(layer, W2, H2, 'image/png'))).blob());
+        for (const [l0, l1] of spans){ const px0 = (l0 + 180) / 360 * W2, px1 = (l1 + 180) / 360 * W2; x.drawImage(bmp, px0, 0, px1 - px0, H2, px0, 0, px1 - px0, H2); } } catch {} }));
+      const im = x.getImageData(0, 0, W2, H2), d = im.data;   // infrared: colder (brighter) = cloud; the coloured storm tops = thick cloud
       for (let i = 0; i < d.length; i += 4){ if (d[i + 3] < 128){ d[i + 3] = 0; continue; } const col = Math.abs(d[i] - d[i + 1]) + Math.abs(d[i] - d[i + 2]) > 7, v = d[i];
         const a = col ? 1 : Math.max(0, Math.min(1, (v - 128) / 62)); d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(Math.pow(a, .85) * 255); }
-      x.putImageData(im, 0, 0); }).then(t => { cloudU.value = t; }).catch(() => {});
+      x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cloudU.value = t;
+    };
     loadClouds(); const cloudTimer = setInterval(loadClouds, 10 * 60e3);
     // the spacecraft: real orbit from its published orbital elements
     let sat = null; if (cfg[0]){ const all = await loadSats().catch(() => []); sat = (all || []).find(s2 => s2.name === cfg[0]) || null; if (!sat){ hud.querySelector('span').textContent = 'Couldn’t get its position right now'; } }
