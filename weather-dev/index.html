@@ -1767,7 +1767,7 @@
   .btp-grid label{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.07);cursor:pointer;font-size:14px;min-height:44px}
   .btp-grid input{width:18px;height:18px;accent-color:#4FC3F7}
 
-  .rp-ring{color:#fff;font:600 11px/16px 'Outfit',system-ui,sans-serif;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.8);pointer-events:none}
+  .rp-ring{color:#1C3550;font:700 11px/16px 'Outfit',system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
   .rp-pop .leaflet-popup-content{font:500 13.5px/1.4 'Outfit',system-ui,sans-serif;margin:10px 14px}
   .rp-go{margin-top:8px;min-height:36px;padding:0 12px;border-radius:10px;border:0;background:#1E88E5;color:#fff;font:600 13px/1 'Outfit',system-ui,sans-serif;cursor:pointer}
   .hour[data-hi]{cursor:pointer}
@@ -5091,7 +5091,7 @@ async function openRadar(){
   // distance rings around your place (10, 25, 50 km), and tap anywhere for distance/direction and a forecast there
   if (RMAP._rings) RMAP.removeLayer(RMAP._rings);
   if (store.get('wx_rrings', true)){
-    RMAP._rings = L.layerGroup([10, 25, 50].flatMap(km => [L.circle([current.lat, current.lon], { radius: km * 1000, color: '#fff', weight: 1.2, opacity: .55, fill: false, dashArray: '4 6', interactive: false }),
+    RMAP._rings = L.layerGroup([10, 25, 50].flatMap(km => [L.circle([current.lat, current.lon], { radius: km * 1000, color: '#1C3550', weight: 1.6, opacity: .6, fill: false, dashArray: '4 6', interactive: false }),
       L.marker([current.lat + km / 111.2, current.lon], { interactive: false, icon: L.divIcon({ className: 'rp-ring', html: `${km} km`, iconSize: [44, 16], iconAnchor: [22, 8] }) })])).addTo(RMAP);
   }
   RMAP.off('click').on('click', ev => {
@@ -6126,7 +6126,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:23:30Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:25:47Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
