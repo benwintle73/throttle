@@ -4,7 +4,7 @@ Tracks `docs/BRIEF.md` (Ben's master brief). Update this file as work lands: tic
 Rule for the brief: build on previews (`weather-dev/`, `skyview360.github.io/preview/`), ask Ben before making any of it live.
 Ordinary bug fixes can still go straight to live after testing (see AGENTS.md).
 
-Status at 2 Dec 2026 (6:40 pm): **live Weather 4.21 and SkyView engine 1.2.1** (both apps), SkyView360 shell 1.2.0, approved by Ben. SkyView360 shell 1.1.0.
+Status at 2 Dec 2026 (6:40 pm): **live Weather 4.24 and SkyView engine 1.2.1** (both apps), SkyView360 shell 1.2.0, approved by Ben. SkyView360 shell 1.1.0.
 Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.sh 1.1.3` in skyview360.
 - 1.1.4: top area sits lower with a deeper backing (title no longer fades into the hazy map edge).
 - Open question for Ben: make viewing modes do more (Aviation goes high, Storm Watch flies to heavy rain, Cinematic tours favourites) or trim to Aviation + Cinematic.
@@ -44,7 +44,7 @@ Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.s
 - [x] Living Worlds visitors (4.18-dev): one scheduler for all themes, weather/time aware. Goldfields: grey kangaroo (tap to speed up), cockatoos, steam train past the station (rare). Murray: ducks, houseboat (rare), pelican. UFO: triangle lights, waving alien (tap). Seasonal: Halloween bats, Easter bunny, Santa's sleigh (24 Dec), NYE fireworks. "Spotted!" note on first sight; Settings › Appearance switch + list. Test with `lwTest('train')` in the console.
 - [x] More visitors: hot-air balloon (classic, Goldfields, Murray, wild), dolphins (beach, island), seagulls (beach, island, drop)
 - [ ] Visitors for seoul, kstreet, retro, neon, pro, xmas
-- [ ] Lighting, clouds, rain, wind, fog, frost, night sky improvements
+- [x] Lighting, clouds, rain, wind, fog, frost, night sky improvements (Weather 4.23–4.24; SkyView next)
 
 ## Stage 5 — Weather intelligence
 - [x] Backup forecast source (MET Norway via `weather-forecast`), Weather 4.14
@@ -53,15 +53,15 @@ Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.s
 - [x] Best Time To card (4.17-dev): 12 activities, pick via Choose; per-activity scoring from hourly temp/feels, rain, wind/gusts, humidity, UV, cloud, moon; storms/damaging gusts score zero; warnings note; "Not safety advice"
 - [x] Air quality tile (modelled US AQI + PM2.5 via Open-Meteo/CAMS, labelled modelled)
 - [ ] Pollen: no free source covers Australia (Open-Meteo pollen is Europe-only), left out
-- [ ] Forecast uncertainty (needs Open-Meteo ensemble calls; not yet)
-- [ ] Observed vs modelled vs forecast labelling; last-updated times everywhere
+- [x] Forecast confidence (4.22): 5-model agreement (ECMWF, GFS, ICON, GEM, UKMO) per day, bars + day details
+- [x] Observed / Model / Forecast labels (4.22): nearest BoM station via new `weather-obs` edge function (METAR fallback overseas)
 - [x] Forecast-made alerts now say "From the forecast" on the banner (details already linked to BoM)
 
 ## Stage 6 — Radar and SkyView
 - [x] Radar (4.18-dev): 10/25/50 km rings, tap anywhere for distance + direction and "Forecast here", frames labelled Observed (speed control and legend already existed)
 - [x] SkyView viewing modes (engine next): Explore, Weather, Aviation, Storm Watch, Cinematic (controls hidden, Esc/"Show controls"), Earth from space; presets of the same engine, both apps
 - [x] Layers panel: Rain (radar), Clouds, Town names, Wind; remembered (`wx_r3_layers`); flights stay on the ✈ button
-- [ ] Weather timeline (past / now / forecast)
+- [x] Weather timeline (4.22): last 12 h, now, next 24 h chart in Next 24 hours
 - [ ] Real lightning data: free feeds (e.g. Blitzortung) don't allow reuse in a public app; BoM's lightning layer isn't an open feed. Stays a labelled visual effect for now (note in the Layers panel)
 - [x] Earlier SkyView work: plane photos, satellite clouds, Earth from space, flight search
 - Removed on purpose, don't bring back: volumetric clouds (off), radar edge ring option, ride-alongs
@@ -77,7 +77,7 @@ Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.s
 - [ ] Weather app scenery: graphics presets beyond lite mode
 - [x] Lite mode no longer sticks forever (switches back when smooth; ignores hidden/unfocused checks)
 - [x] Open-Meteo 429s: Weather and engine skip it for an hour and use the backup; no duplicate forecast calls; engine caches town highs (2 h) and cloud grid (15 min)
-- [ ] Measure load time, FPS and memory before/after
+- [x] Performance meter (Settings → Layout, or ?perf=1); load ~0.8–0.9 s, heap 6.9 → 8.4 MB
 
 ## Stages 9–10 — Testing and Ben's review
 - [ ] Full device/size/condition test pass, screenshots, then Ben approves the coordinated release
