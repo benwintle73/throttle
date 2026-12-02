@@ -344,7 +344,12 @@
   .r3-tour button{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer}
   .r3-tour button svg{width:16px;height:16px}.r3-tour .tbar{position:absolute;left:14px;right:120px;bottom:3px;height:2px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}
   .r3-tour .tbar i{display:block;height:100%;width:0;background:#8FB4FF}
-  .r3-ride{font-size:20px;line-height:1}
+  .r3-ride{font-size:20px;line-height:1}.r3-spacebtn{font-size:19px;line-height:1}
+  .r3-spacem{flex-wrap:wrap;justify-content:center;width:min(440px,calc(100vw - 24px));top:calc(env(safe-area-inset-top) + 76px);bottom:auto}.r3-spacem button{min-width:96px}
+  .r3-space{position:absolute;inset:0;z-index:60;background:#02040A}.r3-space canvas{display:block;width:100%;height:100%}
+  .r3-shud{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 16px);color:#fff;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+  .r3-shud b{display:block;font-size:22px;font-weight:800}.r3-shud span{display:block;font-size:13.5px;opacity:.85;margin-top:4px}
+  .r3-sback{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 28px);padding:12px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(14,20,34,.75);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font:inherit;font-weight:700;cursor:pointer}
   .r3-hold svg{width:16px;height:16px}.r3-hold.on{background:#FF2E78!important;border-color:#FF2E78!important;color:#fff!important}
   .r3-planes{font-size:18px;line-height:1}.r3-planes::before{content:'🛫'}.r3-planes[aria-pressed=false]{opacity:.4;filter:grayscale(1)}
   .r3-planes{position:relative}
@@ -1981,12 +1986,13 @@
   <div class="r3-find" id="r3Find" style="display:none"><form id="r3Form" autocomplete="off"><input id="r3Q" type="search" placeholder="Search a town or place" enterkeyhint="go"><button type="button" class="r3-x" onclick="r3FindClose()">Done</button></form><div id="r3List"></div></div>
   <div class="r3-top">
     <div class="r3-head"><b>SkyView</b><small id="r3Time"></small><div class="r3-chips" id="r3Chips"></div></div>
-    <span style="display:flex;gap:8px"><button class="icon-btn" onclick="r3Find()" aria-label="Find a place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+    <span style="display:flex;gap:8px"><button class="icon-btn r3-spacebtn" id="r3SpaceBtn" aria-label="Earth from space">🛰️</button><button class="icon-btn" onclick="r3Find()" aria-label="Find a place"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
     <button class="icon-btn" onclick="Rain3D.close()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>
   </div>
   <div class="r3-note" id="r3Note" style="display:none"></div>
   <div class="r3-tour" id="r3Tour" hidden></div>
   <div class="r3-ridem" id="r3RideMenu" hidden></div>
+  <div class="r3-ridem r3-spacem" id="r3SpaceMenu" hidden></div>
   <div class="r3-msg" id="r3Msg"><div class="r3-spin"></div><b id="r3Pct">0%</b><div class="r3-barw"><i id="r3Bar"></i></div><span id="r3Step">Starting…</span><em id="r3Err"></em></div>
   <div class="r3-cmp" id="r3Cmp" aria-label="Compass"><div class="r3-dial"><i class="n">N</i><i class="e">E</i><i class="s">S</i><i class="w">W</i></div><b></b></div>
   <div class="r3-storm" id="r3Storm" hidden></div>
@@ -4928,6 +4934,12 @@ const holdBtn = () => { const b = $('r3HoldBtn'); b.classList.toggle('on', !!win
 $('r3HoldBtn').onclick = e => { e.stopPropagation(); window.r3Hold = !window.r3Hold; holdBtn();
   const n = $('r3Note'); n.textContent = window.r3Hold ? 'Orbit paused · drag to look around' : 'Orbiting'; n.style.display = ''; setTimeout(() => { n.style.display = 'none'; }, 1800); };
 holdBtn();
+// Earth from space: the ISS, Tiangong and Hubble as they orbit, or a weather satellite's whole-planet view
+const SPACES = [['iss', '🛰️', 'ISS'], ['tiangong', '🛰️', 'Tiangong'], ['hubble', '🔭', 'Hubble'], ['himawari', '🌏', 'Himawari-9'], ['goesw', '🌎', 'GOES-West'], ['goese', '🌎', 'GOES-East']];
+$('r3SpaceBtn').onclick = e => { e.stopPropagation(); const m = $('r3SpaceMenu'); if (!m.hidden){ m.hidden = true; return; } $('r3RideMenu').hidden = true;
+  m.innerHTML = SPACES.map(([k, ic, nm]) => `<button data-sp="${k}"><span>${ic}</span>${nm}</button>`).join(''); m.hidden = false; };
+$('r3SpaceMenu').onclick = e => { const b = e.target.closest('[data-sp]'); if (!b) return; e.stopPropagation(); $('r3SpaceMenu').hidden = true; if (tour){ tour.paused = true; tourBar(); } Rain3D.space(b.dataset.sp); };
+document.addEventListener('pointerdown', e => { const m = $('r3SpaceMenu'); if (!m.hidden && !e.target.closest('#r3SpaceMenu,#r3SpaceBtn')) m.hidden = true; });
 function closeRadar(){ stopRadar(); $('radarPage').classList.remove('open'); setView(navView, true); }
 $('rpClose').onclick = closeRadar;
 
@@ -5848,7 +5860,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '3.95', APP_BUILT = '2026-12-02T01:30:14Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '3.99', APP_BUILT = '2026-12-02T01:38:10Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
