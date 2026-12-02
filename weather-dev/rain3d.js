@@ -342,10 +342,10 @@
     const far = new THREE.Mesh(new THREE.PlaneGeometry(G * 12, G * 12), new THREE.MeshBasicMaterial({ color: 0x2A3850 }));
     far.rotation.x = -Math.PI / 2; far.position.y = -1.2; scene.add(far);
 
-    const edgeTexts = [];   // turned to read the right way up from whichever side of the ring you're looking
+    let ringMesh = null; const edgeTexts = [];   // turned to read the right way up from whichever side of the ring you're looking
     // radar coverage: the ring is where this radar's picture ends; beyond it the rain shown is unknown
     { const pts2 = []; for (let i = 0; i <= 256; i++){ const a3 = i / 256 * Math.PI * 2, x = Math.cos(a3) * (half - .5), z = Math.sin(a3) * (half - .5); pts2.push(new THREE.Vector3(x, hAt(x, z) + .25, z)); }
-      const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2, true), 256, .14, 6, true), new THREE.MeshBasicMaterial({ color: 0x7FD4FF, transparent: true, opacity: .9 })); scene.add(ring);
+      const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2, true), 256, .14, 6, true), new THREE.MeshBasicMaterial({ color: 0x7FD4FF, transparent: true, opacity: .9 })); scene.add(ring); ringMesh = ring;
       // "EDGE OF RADAR" written along the inside of the ring, curving with it, a few times round
       const c = document.createElement('canvas'), x = c.getContext('2d'), txt = 'EDGE OF RADAR'; c.width = 1024; c.height = 96;
       x.font = '700 58px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -588,13 +588,13 @@
             vec3 a0 = (vec3(-VE, yR.x, -VE) - ro) * iv, a1 = (vec3(VE, yR.y, VE) - ro) * iv, tn = min(a0, a1), tx = max(a0, a1);
             float ta = max(max(tn.x, tn.y), max(tn.z, 0.0)), tb = min(min(tx.x, tx.y), tx.z);
             if (tb <= ta) discard; tb = min(tb, ta + fogF);
-            float qs = 40.0 / steps, jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));   // smooth dither, no grain
+            float qs = min(1.45, 40.0 / steps), jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));   // smooth dither, no grain
             float cs = dot(rd, sun), ph = mix(hg(cs, .6), hg(cs, -.25), .35) * .55 + .25;
             vec3 sunC = vec3(1.0, .95, .86) * (.25 + 2.1 * lit * smoothstep(-.05, .15, sun.y)), skyC = mix(vec3(.18, .21, .3), vec3(.62, .7, .86), lit);
-            float T = 1.0, fh = -1.0, tt = ta + clamp(ta * .01, .22, 2.0) * qs * jit; vec3 L = vec3(0.0);
+            float T = 1.0, fh = -1.0, tt = ta + clamp(ta * .008, .22, 1.5) * qs * jit; vec3 L = vec3(0.0);
             for (int i = 0; i < 160; i++){
               if (tt > tb || T < .02) break;
-              float dt0 = clamp(tt * .01, .22, 2.0) * qs;   // finer steps up close, longer ones far away
+              float dt0 = clamp(tt * .008, .22, 1.5) * qs;   // finer steps up close, longer ones far away
               vec3 p = ro + rd * tt; float d = dens(p);
               if (d > .002){
                 if (fh < 0.0) fh = tt; float h = gH, I = gI, sig = d * 3.2;
@@ -1183,6 +1183,7 @@
     const loop = now => { raf = requestAnimationFrame(loop); try { loopBody(now); } catch (err) { r3Report(err); } };   // a fault in one frame is reported on screen, and the view keeps going
     const loopBody = now => {
       const dt = Math.min(.05, (now - last) / 1000); last = now;
+      { const on = !!window.r3Ring; if (ringMesh) ringMesh.visible = on; for (const m3 of edgeTexts) m3.visible = on; }   // the radar's edge ring: off unless you turn it on
       for (const m3 of edgeTexts){ const dd = cam.position.distanceTo(m3.geometry.boundingSphere ? m3.geometry.boundingSphere.center : (m3.geometry.computeBoundingSphere(), m3.geometry.boundingSphere.center)); const ta = Math.atan2(fc.z, fc.x), da = Math.abs(Math.atan2(Math.sin(m3.userData.mid - ta), Math.cos(m3.userData.mid - ta))), near = Math.hypot(fc.x, fc.z) > half * .6 ? Math.min(1, Math.max(0, (da - .35) / .2)) : 1;
         m3.material.opacity = Math.max(0, Math.min(1, (dd - 6) / 10)) * near;   // fades out when you're right up against it, or when it would sit on top of your town
         const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
@@ -1197,7 +1198,7 @@
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
-        if (volMesh && fps < 45 && volU.steps.value > 18) volU.steps.value -= 6; else if (volMesh && fps > 57 && volU.steps.value < 44) volU.steps.value += 4;
+        if (volMesh && fps < 45 && volU.steps.value > 28) volU.steps.value -= 4; else if (volMesh && fps > 57 && volU.steps.value < 44) volU.steps.value += 4;
         else if (fps < 45 && pr > .61){ renderer.setPixelRatio(Math.max(.6, pr - .25)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map'){ if (rideK) rideHide(); mapCam(dt); }
       else {
