@@ -33,6 +33,43 @@
   @media (max-width:599px){ .scn-info{top:calc(max(16px,env(safe-area-inset-top)) + 60px)} .scn-t{font-size:min(11vh,19vw)} }
   .top .icon-btn.scenicbtn{display:none}
   @media (min-width:700px){ .top .icon-btn.scenicbtn{display:grid} }
+
+  /* ---------- desktop immersive first screen ---------- */
+  .dg.imm{grid-column:span 12;position:relative;display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,400px);grid-template-rows:auto 1fr auto;column-gap:28px;
+    min-height:calc(100vh - 96px);min-height:calc(100svh - 96px);padding-bottom:calc(var(--scnH,320px) * .5 + 8px)}
+  .imm-now{grid-column:1;grid-row:1;align-self:start;max-width:560px;text-align:left}
+  .imm-now .hero{text-align:left;padding:8px 0 0}
+  .imm-now .hero .temp{font-size:clamp(96px,11vw,150px);letter-spacing:-.05em;margin-top:0}
+  .imm-now .hero .cond{font-size:26px}
+  .imm-now .hero .hilo,.imm-now .hero .ptime{display:inline-flex;margin-right:6px}
+  .imm-now .svpill{display:none}
+  .imm-tm{border-top:0!important;margin-top:16px!important;padding:12px 16px!important;border-radius:20px;background:rgba(0,0,0,.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);max-width:420px;text-shadow:none}
+  .imm-tm .tm-ic svg,.imm-tm .tm-ic img{width:40px!important;height:40px!important}
+  .imm-tm .tm-t b{font-size:24px!important}
+  .imm-now .alerts{margin:14px 0 0;max-width:480px}
+  .imm-side{grid-column:2;grid-row:1;align-self:start;padding:16px 18px!important;margin:0!important;display:flex;flex-direction:column;gap:12px}
+  .imm-rain{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+  .imm-rain svg{width:20px;height:20px;flex-shrink:0;opacity:.9}
+  .imm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .imm-st{background:rgba(255,255,255,.08);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .imm-st small{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;opacity:.75}
+  .imm-st b{font-size:22px;font-weight:600;line-height:1.1}
+  .imm-st b small{font-size:12px;letter-spacing:0;text-transform:none;font-weight:500}
+  .imm-st span{font-size:12.5px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .imm-sun{font-size:13.5px;opacity:.85}
+  .imm-btns{display:flex;gap:8px}
+  .imm-b{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.12);color:inherit;font:600 14px/1 'Outfit',system-ui,sans-serif;cursor:pointer}
+  .imm-b:hover{background:rgba(255,255,255,.2)}
+  .imm-b:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .imm-b span{display:grid;width:20px;height:20px} .imm-b svg{width:20px;height:20px}
+  .imm-hours{grid-column:1 / -1;grid-row:3;align-self:end}
+  .imm-hours .hourly-card{margin:0;padding:10px 16px 8px!important}
+  .imm-hours .hourly-card h2{display:none}
+  .imm-hours .hour{padding:6px 0;width:56px}
+  .imm-hours .hour .i{width:28px;height:28px;margin:4px auto 2px}
+  .imm-sky{grid-column:span 12}
+  .imm-sky .sv{min-height:340px}
+  @media (max-width:1099px){ .dg.imm{grid-template-columns:1fr 340px;column-gap:18px} }
 </style>
 <script>/* wide screens: switch to the dashboard before anything is drawn, so the header doesn't jump */try{var ns=/\/weather-dev\//.test(location.pathname)?'dev:':'',lay=localStorage.getItem(ns+'wx_layout')||localStorage.getItem('wx_layout');if(lay!=='"compact"'&&innerWidth>=720&&!(innerWidth>innerHeight&&innerHeight<=520))document.documentElement.classList.add('dashv')}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -3372,6 +3409,7 @@ function updateSky(){
     Object.assign(scene.style, {left:'0', right:'0', width:'', top:'0'});
     H = LANDSCAPE() ? innerHeight : scnOn ? scnH : hero ? hero.getBoundingClientRect().bottom + Math.max(0, window.scrollY) : 360;
     scene.style.height = H + 'px';
+    document.documentElement.style.setProperty('--scnH', H + 'px');
     W = scene.clientWidth;
   }
   const murray = theme === 'murray', base = murray ? H - 64 : theme === 'beach' ? H - 86 : theme === 'island' ? H - 94 : theme === 'drop' ? H - 104 : theme === 'ufo' ? H - 150 : theme === 'wild' ? H - 120 : theme === 'xmas' ? H - 130 : theme === 'pro' ? H - (LANDSCAPE() ? innerHeight * .22 : 70) : theme === 'seoul' ? H - 70 : theme === 'kstreet' ? H - 120 : theme === 'gold' ? H - 110 : H;   // in Murray mode the sun sets behind the far bank
@@ -4898,24 +4936,61 @@ function tomorrowHTML(d){
     <div class="tm-mid"><small>Tomorrow · ${long}</small><b>${LABELS[code] || ''}</b><span>${p >= 10 ? `💧 ${p}% chance of rain` : 'Dry'}</span></div>
     <div class="tm-t"><b>${r0(dy.temperature_2m_max[i])}°</b><span>${r0(dy.temperature_2m_min[i])}°</span></div></div>`;
 }
+
+// desktop "immersive" first screen: the now (upper left), the essentials (upper right), the next hours above the scenery
+function immOn(){ return store.get('wx_dlook', 'imm') === 'imm' && theme !== 'neon'; }
+function immSideHTML(d){
+  const c = d.current, h = d.hourly, dy = d.daily, key = c.time.slice(0, 13);
+  let st = h.time.findIndex(t => t.slice(0, 13) >= key); if (st < 0) st = 0;
+  let rain = 'No rain in the forecast for the next 12 hours';
+  for (let i = st; i < Math.min(st + 12, h.time.length); i++){ const pp = h.precipitation_probability[i]; if (pp >= 40){ rain = i === st ? `Rain chance ${pp}% now` : `Rain likely from ${fmtHour(h.time[i])} (${pp}%)`; break; } }
+  const uv = dy.uv_index_max[0] ?? 0, nowS = placeNow(d).toISOString().slice(0, 16);
+  const sun = dy.sunset[0] && nowS < dy.sunset[0] ? `Sunset ${fmtTime(dy.sunset[0])}` : `Sunrise ${fmtTime(dy.sunrise[Math.min(1, dy.sunrise.length - 1)])}`;
+  const row = (k, v, sub) => `<div class="imm-st"><small>${k}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+  return `<section class="card imm-side" aria-label="Today at a glance">
+    <div class="imm-rain">${svgDrop()}<span>${rain}</span></div>
+    <div class="imm-grid">
+      ${row('Wind', `${r0(c.wind_speed_10m)}<small> km/h</small>`, `${compassDir(c.wind_direction_10m)} · gusts ${r0(c.wind_gusts_10m)}`)}
+      ${row('UV max', r0(uv), uvLabel(uv))}
+      ${row('Humidity', `${r0(c.relative_humidity_2m)}<small>%</small>`, '')}
+      ${row('Rain today', `${(dy.precipitation_sum[0] ?? 0).toFixed(1)}<small> mm</small>`, dy.precipitation_probability_max[0] == null ? '' : `${dy.precipitation_probability_max[0]}% chance`)}
+    </div>
+    <div class="imm-sun">${sun}</div>
+    <div class="imm-btns">
+      <button class="imm-b" onclick="go3D(this)"><span>${svgSky()}</span>SkyView</button>
+      <button class="imm-b" onclick="openRadar()"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l5.5-5.5"/></svg></span>Radar</button>
+    </div>
+  </section>`;
+}
 function arrangeDash(S){
   const C = $('content'), refresh = C.querySelector('.refresh-wrap'), show = k => !isHidden(k) && S[k];
   const hero = C.querySelector('#hero'), alerts = C.querySelector('.alerts'), pill = C.querySelector('.svpill');
   const g = document.createElement('div'); g.className = 'dgrid';
   const add = (cls, html, k) => { const el = document.createElement('div'); el.className = 'dg ' + cls; if (html != null) el.innerHTML = html; g.appendChild(el); return el; };
   if (alerts) add('dg-alerts').appendChild(alerts);
-  const sky = show('rain3d'), week = show('daily'), cond = show('details');
+  const sky = show('rain3d'), week = show('daily'), cond = show('details'), imm = immOn() && lastData;
+  if (imm){
+    const top = add('imm'), left = document.createElement('div'); left.className = 'imm-now'; top.appendChild(left);
+    left.appendChild(hero); if (week){ const t = document.createElement('div'); t.className = 'dg-tmrw imm-tm'; t.innerHTML = tomorrowHTML(lastData); left.appendChild(t); }
+    if (pill) left.appendChild(pill);
+    if (alerts) left.appendChild(alerts);
+    top.insertAdjacentHTML('beforeend', immSideHTML(lastData));
+    if (show('hourly')){ const hr = document.createElement('div'); hr.className = 'imm-hours'; hr.innerHTML = cardHTML(S, 'hourly'); top.appendChild(hr); }
+    const a0 = g.querySelector('.dg-alerts'); if (a0 && !a0.children.length) a0.remove();
+  } else {
   const now = add('dg-now' + (sky ? '' : ' wide')); const panel = document.createElement('section'); panel.className = 'card dg-nowcard'; now.appendChild(panel);
   panel.appendChild(hero); if (week){ const t = document.createElement('div'); t.className = 'dg-tmrw'; t.innerHTML = tomorrowHTML(lastData); panel.appendChild(t); }
   if (pill) panel.appendChild(pill);   // kept for the keyboard/back logic; hidden on the desktop grid
   if (sky) add('dg-sky', cardHTML(S, 'rain3d'));
+  }
   // scenery break: scrolling first fades the top row away to show the theme's scene, then the rest of the dashboard scrolls up
   if (store.get('wx_reveal', true) && theme !== 'neon') add('dg-reveal', `<button class="dg-hint" onclick="scrollTo({ top: document.querySelector('.dg-rain').getBoundingClientRect().top + scrollY - 24, behavior: 'smooth' })"><span>Forecast and more</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`);
   // rain outlook strip: the next-2-hours card plus the radar, full width
   const rain = add('dg-rain', show('rain') ? cardHTML(S, 'rain') : '');
   const rb = document.createElement('button'); rb.className = 'card dg-radar';   // the card class gives it each theme's own glass and text colour
    rb.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l5.5-5.5"/></svg>Rain radar'; rb.onclick = () => openRadar(); rain.appendChild(rb);
-  if (show('hourly')) add('dg-hours', cardHTML(S, 'hourly'));
+  if (imm && sky) add('dg-sky imm-sky', cardHTML(S, 'rain3d'));
+  if (show('hourly') && !imm) add('dg-hours', cardHTML(S, 'hourly'));
   // the week on the left; today's conditions with typical weather beneath them on the right, so both sides end together
   const clim = show('climate');
   if (week) add('dg-week' + (cond || clim ? '' : ' wide'), cardHTML(S, 'daily'));
@@ -4934,7 +5009,7 @@ function arrangeDash(S){
 }
 // the scroll-linked fade: the header and top cards ease up and out over the first stretch of scrolling
 let revRaf = 0, revEls = null, revSpan = 1;
-function revealMeasure(){ const sp = document.querySelector('.dg-reveal'); revEls = sp ? [document.querySelector('.top'), ...document.querySelectorAll('.dg-alerts, .dg-now, .dg-sky, .dg-hint')].filter(Boolean) : null;
+function revealMeasure(){ const sp = document.querySelector('.dg-reveal'); revEls = sp ? [document.querySelector('.top'), ...document.querySelectorAll('.dg-alerts, .dg-now, .dg-sky:not(.imm-sky), .dg-hint, .imm')].filter(Boolean) : null;
   if (sp) revSpan = Math.max(200, sp.getBoundingClientRect().top + scrollY - 40); revealFx(); }
 function revealFx(){ revRaf = 0; if (!revEls) return;
   const p = Math.min(1, Math.max(0, scrollY / revSpan)), e = p * p * (3 - 2 * p), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -5636,7 +5711,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T05:06:02Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.16-dev', APP_BUILT = '2026-12-02T05:32:11Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
