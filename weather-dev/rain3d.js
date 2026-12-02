@@ -459,9 +459,18 @@
       float rainAt(vec2 xz){ vec2 uv = (xz + halfG) / gsz; float a = texture2D(texA, uv - shA).r, b = texture2D(texB, uv + shB).r; return mix(a, b, mixF); }`;
 
     // clouds: soft puffs (two per cell) that swell, darken and drift with the rain under them
-    const puff = document.createElement('canvas'); puff.width = puff.height = 128; { const x = puff.getContext('2d');
-      for (let i = 0; i < 26; i++){ const r = 18 + Math.random() * 26, cx = 64 + (Math.random() - .5) * 52, cy = 64 + (Math.random() - .5) * 40, gr = x.createRadialGradient(cx, cy, 0, cx, cy, r);
-        gr.addColorStop(0, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); } }
+    // one puff = a lumpy cauliflower cluster with ragged, wispy edges and a flatter base (not a ball)
+    const puff = document.createElement('canvas'); puff.width = puff.height = 256; { const x = puff.getContext('2d');
+      const blob = (cx, cy, r, a) => { const gr = x.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(.6, `rgba(255,255,255,${a * .55})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+      for (let i = 0; i < 70; i++){ const t = Math.random(), ang = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * 82, cx = 128 + Math.cos(ang) * rr * 1.15, cy = 140 + Math.sin(ang) * rr * .62 - (1 - rr / 82) * 26;
+        blob(cx, Math.min(cy, 170), 10 + Math.random() * 30 * (1 - rr / 120), .09 + t * .1); }   // big rounded tops in the middle, smaller lumps out to the sides, all sitting on a level base
+      const id = x.getImageData(0, 0, 256, 256), d = id.data, hsh = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+      const vnz = (a, b) => { const ia = Math.floor(a), ib = Math.floor(b), fa = a - ia, fb = b - ib, ua = fa * fa * (3 - 2 * fa), ub = fb * fb * (3 - 2 * fb);
+        return (hsh(ia, ib) * (1 - ua) + hsh(ia + 1, ib) * ua) * (1 - ub) + (hsh(ia, ib + 1) * (1 - ua) + hsh(ia + 1, ib + 1) * ua) * ub; };
+      for (let y = 0; y < 256; y++) for (let x2 = 0; x2 < 256; x2++){ const k = (y * 256 + x2) * 4; let n = 0, amp = .5, f = 1 / 18; for (let o = 0; o < 4; o++){ n += amp * vnz(x2 * f, y * f); amp *= .5; f *= 2.2; }
+        const base = 1 - Math.min(1, Math.max(0, (y - 168) / 14));   // the flat-ish underside
+        d[k + 3] = Math.min(255, Math.max(0, d[k + 3] * (.45 + n * 1.1) * base - 6)); }   // ragged, wispy edges and holes
+      x.putImageData(id, 0, 0); }
     const puffT = new THREE.CanvasTexture(puff);
     // plus a sparse layer over the whole radar circle for the cloud deck (overcast with no rain)
     // the cloud deck covers the whole map (not just the radar circle): a layered noise pattern decides where cloud forms,
@@ -472,7 +481,7 @@
     const seedX = Math.random() * 100, seedY = Math.random() * 100;
     const cover = (x, z) => { let v = 0, amp = .55, f = 1 / 22; for (let o = 0; o < 4; o++){ v += amp * vn(x * f + seedX, z * f + seedY); amp *= .5; f *= 2.1; } return Math.min(1, Math.max(0, (v - .2) / .75)); };
     const deckPts = [], R = half * 1.4;
-    for (let z = -R; z <= R; z += 1.7) for (let x = -R; x <= R; x += 1.7){ const r = Math.hypot(x, z); if (r > R) continue; 
+    for (let z = -R; z <= R; z += 1.4) for (let x = -R; x <= R; x += 1.4){ const r = Math.hypot(x, z); if (r > R) continue; 
       deckPts.push([x + (Math.random() - .5) * 1.4, z + (Math.random() - .5) * 1.4]); }
     // past the radar, out to the edge of the wider map: shown only when there's a satellite picture to say where the cloud is (sparser, bigger puffs)
     const R1 = G * 1.45, farFrom = deckPts.length;
@@ -487,7 +496,7 @@
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
       uniforms: { vis: visU, lit: litU, deck: deckU, sat: satU, fadeR: fadeRU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
       vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; attribute float loc; uniform float sat; uniform vec2 fadeR; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
-        void main(){ float I = rainAt(position.xz); vI = I; vR = rnd;
+        void main(){ float I = rainAt(position.xz); vI = I; vR = dk > .5 ? (rnd - .5) * .06 : rnd;   // deck puffs stay level (flat bases), rain puffs turn freely
           float dl = deck * loc;   // loc: how cloudy the forecast is at this spot (nearby towns), deck: fades it in
           float th = dl * mix(.55, .95, sat);   // the cloudier it is, the more of the pattern fills in (with satellite pictures, it follows them closely)
           float D = dl * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(fadeR.x, fadeR.y, length(position.xz)));
