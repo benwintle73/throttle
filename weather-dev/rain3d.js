@@ -717,7 +717,7 @@
     function pModel(cat){
       if (PMODEL[cat]) return PMODEL[cat]; const parts = [];   // [geometry, 'body' | 'tail' | 'dark' | 'glass' | 'rotor' | 'prop']
       const lathe = (pts, nseg = 14) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), nseg); g.rotateX(Math.PI / 2); return g; };
-      const fus = (L, R, nose = .12, tail = .22) => lathe([[0, -L / 2], [R * .35, -L / 2 + .02], [R * .8, -L / 2 + L * tail * .6], [R, -L / 2 + L * tail], [R, L / 2 - L * nose], [R * .8, L / 2 - L * nose * .45], [R * .4, L / 2 - .01], [0, L / 2]]);
+      const fus = (L, R, nose = .12, tail = .22) => lathe([[0, -L / 2], [R * .35, -L / 2 + .02], [R * .8, -L / 2 + L * tail * .6], [R, -L / 2 + L * tail], [R, L / 2 - L * nose], [R * .8, L / 2 - L * nose * .45], [R * .4, L / 2 - .01], [0, L / 2]], 22);
       const wing = (span, root, tip, sweep, z, y = 0, th = .02) => { const sh = new THREE.Shape([new THREE.Vector2(0, root / 2 + z), new THREE.Vector2(span / 2, z - sweep + tip / 2), new THREE.Vector2(span / 2, z - sweep - tip / 2), new THREE.Vector2(0, z - root / 2), new THREE.Vector2(-span / 2, z - sweep - tip / 2), new THREE.Vector2(-span / 2, z - sweep + tip / 2)]);
         const g = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, y + th / 2, 0); return g; };
       const fin = (h, root, z, y, sweep = .08) => { const sh = new THREE.Shape([new THREE.Vector2(z + root / 2, y), new THREE.Vector2(z - sweep + root * .2, y + h), new THREE.Vector2(z - sweep - root * .25, y + h), new THREE.Vector2(z - root / 2, y)]);
@@ -727,25 +727,25 @@
       if (cat === 'ejet') return (PMODEL[cat] = pModel('narrow'));
       if (cat === 'quad' || cat === 'wide' || cat === 'narrow'){
         const big = cat !== 'narrow', L = big ? 1.25 : 1, R = big ? .075 : .055;
-        parts.push([fus(L, R), 'body'], [wing(big ? 1.3 : 1.05, .3, .07, big ? .28 : .22, .02, -R * .5), 'body'], [wing(big ? .48 : .38, .14, .05, .1, -L / 2 + .1, R * .1, .012), 'body'], [fin(big ? .24 : .2, .2, -L / 2 + .1, R * .6), 'tail']);
-        const eng = cat === 'quad' ? [.22, .4] : [big ? .26 : .19]; eng.forEach(x => [1, -1].forEach(sd => parts.push([cyl(big ? .04 : .03, big ? .14 : .11, x * sd, -R * .5 - .045, .1 - x * .45), 'dark'])));
+        parts.push([fus(L, R), 'fus'], [wing(big ? 1.3 : 1.05, .3, .07, big ? .28 : .22, .02, -R * .5), 'body'], [wing(big ? .48 : .38, .14, .05, .1, -L / 2 + .1, R * .1, .012), 'body'], [fin(big ? .24 : .2, .2, -L / 2 + .1, R * .6), 'tail']);
+        const eng = cat === 'quad' ? [.22, .4] : [big ? .26 : .19]; eng.forEach(x => [1, -1].forEach(sd => { const er = big ? .04 : .03, el = big ? .14 : .11, ey = -R * .5 - .045, ez = .1 - x * .45; parts.push([cyl(er, el, x * sd, ey, ez), 'nac'], [disc(er * .82, x * sd, ey, ez + el / 2 + .001), 'dark']); }));
         if (cat === 'quad') parts.push([lathe([[0, .18], [R * .7, .26], [R * .8, .4], [R * .4, .5], [0, .52]]).translate(0, R * .55, 0), 'body']);   // the 747's hump
       } else if (cat === 'regjet' || cat === 'bizjet'){
         const L = cat === 'regjet' ? .85 : .55, R = cat === 'regjet' ? .045 : .035;
-        parts.push([fus(L, R, .14), 'body'], [wing(cat === 'regjet' ? .85 : .6, .22, .06, .14, .03, -R * .5), 'body'], [fin(.16, .16, -L / 2 + .09, R * .6, .1), 'tail'],
+        parts.push([fus(L, R, .14), 'fus'], [wing(cat === 'regjet' ? .85 : .6, .22, .06, .14, .03, -R * .5), 'body'], [fin(.16, .16, -L / 2 + .09, R * .6, .1), 'tail'],
           [wing(cat === 'regjet' ? .3 : .24, .09, .04, .05, -L / 2 + .04, R * .6 + .14, .01), 'tail']);   // T-tail
-        [1, -1].forEach(sd => parts.push([cyl(.026, .12, (R + .03) * sd, R * .4, -L / 2 + .17), 'dark']));   // engines on the back
+        [1, -1].forEach(sd => parts.push([cyl(.026, .12, (R + .03) * sd, R * .4, -L / 2 + .17), 'nac'], [disc(.021, (R + .03) * sd, R * .4, -L / 2 + .231), 'dark']));   // engines on the back
       } else if (cat === 'turboprop' || cat === 'twinprop'){
         const high = cat === 'turboprop', L = high ? .8 : .5, R = high ? .045 : .032;
-        parts.push([fus(L, R, .16), 'body'], [wing(high ? .95 : .62, .13, .07, .02, .06, high ? R * .95 : -R * .5, .016), 'body'], [fin(.15, .15, -L / 2 + .08, R * .6, .06), 'tail'],
+        parts.push([fus(L, R, .16), 'fus'], [wing(high ? .95 : .62, .13, .07, .02, .06, high ? R * .95 : -R * .5, .016), 'body'], [fin(.15, .15, -L / 2 + .08, R * .6, .06), 'tail'],
           [wing(high ? .3 : .22, .08, .05, .02, -L / 2 + .05, high ? R * .6 + .13 : R * .3, .01), high ? 'tail' : 'body']);
         [1, -1].forEach(sd => { const x = (high ? .2 : .15) * sd, y = high ? R * .7 : -R * .3; parts.push([cyl(.026, .17, x, y, .1), 'dark'], [disc(.075, x, y, .19), 'prop']); });
       } else if (cat === 'single' || cat === 'light'){
         const L = cat === 'single' ? .5 : .38, R = cat === 'single' ? .035 : .028, high = true;
-        parts.push([fus(L, R, .22, .3), 'body'], [wing(cat === 'single' ? .62 : .5, .09, .07, 0, .05, high ? R * .95 : -R * .5, .012), 'body'], [fin(.1, .09, -L / 2 + .05, R * .6, .04), 'tail'],
+        parts.push([fus(L, R, .22, .3), 'fus'], [wing(cat === 'single' ? .62 : .5, .09, .07, 0, .05, high ? R * .95 : -R * .5, .012), 'body'], [fin(.1, .09, -L / 2 + .05, R * .6, .04), 'tail'],
           [wing(.18, .06, .04, .01, -L / 2 + .03, R * .3, .008), 'body'], [disc(.055, 0, 0, L / 2 + .01), 'prop'], [cyl(.012, .02, 0, 0, L / 2), 'dark']);
       } else {   // helicopter
-        parts.push([lathe([[0, -.12], [.07, -.08], [.08, .02], [.06, .1], [0, .14]], 14).scale(1, 1.1, 1), 'body'], [lathe([[.025, -.4], [.018, -.1], [0, -.09]], 8).translate(0, .03, 0), 'body'],
+        parts.push([lathe([[0, -.12], [.07, -.08], [.08, .02], [.06, .1], [0, .14]], 20).scale(1, 1.1, 1), 'fus'], [lathe([[.025, -.4], [.018, -.1], [0, -.09]], 8).translate(0, .03, 0), 'body'],
           [fin(.08, .07, -.38, .02, .02), 'tail'], [new THREE.BoxGeometry(.006, .045, .09).translate(.03, .05, -.4), 'dark'],
           [new THREE.SphereGeometry(.05, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).translate(0, .015, .06), 'glass'],
           [new THREE.CylinderGeometry(.01, .01, .05, 6).translate(0, .09, 0), 'dark'], [new THREE.BoxGeometry(.9, .004, .035).translate(0, .115, 0), 'rotor'], [new THREE.BoxGeometry(.035, .004, .9).translate(0, .115, 0), 'rotor'],
@@ -753,11 +753,36 @@
       }
       return (PMODEL[cat] = parts);
     }
+    // the fuselage paint: windows, cockpit, cheatline in the airline colour, a pale belly (drawn once per airline and shape)
+    const fusTex = new Map();
+    function fusMat(bodyC, tailC, cat){
+      const key = bodyC + '|' + tailC + '|' + cat; if (fusTex.has(key)) return fusTex.get(key);
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'), W = 512, H = 256, hex = v => '#' + v.toString(16).padStart(6, '0');
+      const Y = v => (1 - v) * H;   // v: 0 at the tail, 1 at the nose
+      x.fillStyle = hex(bodyC); x.fillRect(0, 0, W, H);
+      const airliner = /^(quad|wide|narrow|ejet|regjet)$/.test(cat), win = '#1B2636';
+      if (airliner || cat === 'turboprop'){ x.fillStyle = bodyC === 0xFFFFFF || bodyC > 0xE0E0E0 ? '#C9D0D8' : 'rgba(255,255,255,.25)'; x.fillRect(0, 0, W * .14, H); x.fillRect(W * .86, 0, W * .14, H);   // belly
+        x.fillStyle = hex(tailC); for (const u of [.255, .715]) x.fillRect(W * u, Y(.95), W * .03, Y(.08) - Y(.95));   // cheatline in the airline colour
+        x.fillStyle = win; const step = cat === 'turboprop' ? .045 : cat === 'quad' || cat === 'wide' ? .016 : .021, v0 = cat === 'turboprop' ? .3 : .2, v1 = .8;
+        for (const u of [.31, .66]) for (let v = v0; v < v1; v += step){ if (Math.abs(v - .52) < .02 && airliner) continue; x.fillRect(W * u, Y(v) - 4, W * .028, 7); }   // passenger windows (gap at the wing exit)
+        if (cat === 'quad') for (const u of [.4, .57]) for (let v = .72; v < .86; v += .02) x.fillRect(W * u, Y(v) - 3, W * .02, 5);   // upper deck
+        for (const u of [.31, .66]) for (const v of [.22, .79]) x.fillRect(W * (u - .004), Y(v) - 9, W * .035, 16);   // doors
+      } else if (cat === 'bizjet'){ x.fillStyle = hex(tailC); for (const u of [.26, .7]) x.fillRect(W * u, Y(.92), W * .025, Y(.1) - Y(.92));
+        x.fillStyle = win; for (const u of [.31, .66]) for (let v = .38; v < .7; v += .065){ x.beginPath(); x.ellipse(W * (u + .014), Y(v), W * .016, 7, 0, 0, 7); x.fill(); }
+      } else if (cat === 'heli'){ x.fillStyle = win; x.fillRect(W * .22, Y(.98), W * .56, Y(.6) - Y(.98)); x.fillStyle = hex(tailC); x.fillRect(0, Y(.35), W, 12);
+      } else { x.fillStyle = hex(tailC); for (const u of [.27, .7]) x.fillRect(W * u, Y(.85), W * .03, Y(.05) - Y(.85)); x.fillStyle = win; for (const u of [.32, .64]) x.fillRect(W * u, Y(.82), W * .06, Y(.62) - Y(.82)); }
+      // cockpit windscreen
+      if (cat !== 'heli'){ x.fillStyle = win; const v = cat === 'light' || cat === 'single' ? .8 : .92, h2 = cat === 'light' || cat === 'single' ? 30 : 12;
+        x.fillRect(W * .37, Y(v) - h2 / 2, W * .26, h2); for (const u of [.32, .64]) x.fillRect(W * u, Y(v) - h2 / 2 + 2, W * .045, h2 - 4); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const m = new THREE.MeshLambertMaterial({ map: t }); fusTex.set(key, m); return m;
+    }
     const PSIZE = { quad: 1.45, wide: 1.3, narrow: 1, ejet: .84, regjet: .8, bizjet: .62, turboprop: .82, twinprop: .55, single: .5, light: .42, heli: .55 };
     function buildPlaneMesh(p){
       ensureLight(); const cat = PCAT(p.type), [bodyC, tailC] = livery(p.cs, cat), g = new THREE.Group(); g.userData.spin = [];
       const glassM = pmat(0x8FD3FF), darkM = pmat(0x2A3038), propM = new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: .35, side: THREE.DoubleSide, depthWrite: false });
-      for (const [geo, k] of pModel(cat)){ const m = new THREE.Mesh(geo, k === 'body' ? pmat(bodyC) : k === 'tail' ? pmat(tailC) : k === 'glass' ? glassM : k === 'prop' ? propM : darkM);
+      const nacM = pmat(0xC9CED6), fM = fusMat(bodyC, tailC, cat);
+      for (const [geo, k] of pModel(cat)){ const m = new THREE.Mesh(geo, k === 'fus' ? fM : k === 'body' ? pmat(bodyC) : k === 'tail' ? pmat(tailC) : k === 'glass' ? glassM : k === 'prop' ? propM : k === 'nac' ? nacM : darkM);
         if (k === 'rotor'){ m.material = propM; g.userData.spin.push(m); } g.add(m); }
       g.userData.cat = cat; g.userData.size = PSIZE[cat] || 1; return g;
     }
