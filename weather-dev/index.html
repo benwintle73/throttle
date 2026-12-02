@@ -84,6 +84,42 @@
   .precip.snow::before{background-image:radial-gradient(circle,#fff 1.5px,transparent 2px),radial-gradient(circle,rgba(255,255,255,.8) 1px,transparent 1.5px);background-size:46px 46px,30px 30px;animation:snowfall 6s linear infinite}
   @keyframes fall{to{transform:translate3d(-24px,90px,0)}}
   @keyframes snowfall{to{transform:translate3d(-10px,184px,0)}}
+  /* ---- weather effects (4.22): lighting, clouds, rain, wind, fog, frost and night sky follow the real conditions ---- */
+  .cloud{box-shadow:inset 0 -9px 14px rgba(20,28,48,.18),inset 0 7px 10px rgba(255,255,255,.28)}
+  .cloud i{position:absolute;border-radius:50%;background:inherit;box-shadow:inherit}
+  .cloud.rev{animation-name:driftR}
+  @keyframes driftR{from{transform:translateX(calc(100vw + 90px))}to{transform:translateX(calc(-100% - 90px))}}
+  .precip.rain::before{background:repeating-linear-gradient(var(--rang,105deg),transparent 0 27px,rgba(255,255,255,var(--ra,.45)) 27px 28px);background-size:80px 90px;animation-duration:var(--rdur,.9s)}
+  .precip.rain::after{content:'';position:absolute;left:-160px;right:-160px;top:-220px;bottom:-220px;will-change:transform;opacity:var(--rnear,0);background:repeating-linear-gradient(var(--rang,105deg),transparent 0 41px,rgba(235,242,255,.55) 41px 43px);background-size:130px 140px;animation:fallN var(--rdurN,.6s) linear infinite}
+  @keyframes fallN{to{transform:translate3d(-36px,140px,0)}}
+  .precip.rain.lr::before,.precip.rain.lr::after{transform:scaleX(-1)}
+  .precip.rain.lr::before{animation-name:fallLR}.precip.rain.lr::after{animation-name:fallNLR}
+  @keyframes fallLR{from{transform:scaleX(-1) translate3d(0,0,0)}to{transform:scaleX(-1) translate3d(-24px,90px,0)}}
+  @keyframes fallNLR{from{transform:scaleX(-1) translate3d(0,0,0)}to{transform:scaleX(-1) translate3d(-36px,140px,0)}}
+  .fx-sky,.fx-near{position:absolute;inset:0;pointer-events:none}
+  .fx-gold{position:absolute;inset:0;opacity:0;transition:opacity 3s,background 3s}
+  .fx-wind{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity 2s}
+  .fx-wind i{position:absolute;height:1.5px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:gust linear infinite;will-change:transform;opacity:0}
+  .fx-wind.rev i{animation-name:gustR}
+  @keyframes gust{0%{transform:translateX(-30vw);opacity:0}15%{opacity:1}70%{opacity:.8}100%{transform:translateX(130vw);opacity:0}}
+  @keyframes gustR{0%{transform:translateX(130vw);opacity:0}15%{opacity:1}70%{opacity:.8}100%{transform:translateX(-30vw);opacity:0}}
+  .fx-bolt{position:absolute;width:44px;height:150px;opacity:0;fill:#EAF2FF;filter:drop-shadow(0 0 8px #BFD6FF) drop-shadow(0 0 22px #8FB6FF)}
+  .fx-bolt.go{animation:bolt .9s ease-out}
+  @keyframes bolt{0%,100%{opacity:0}6%{opacity:1}12%{opacity:.15}18%{opacity:.95}40%{opacity:0}}
+  .fx-milky{position:absolute;left:-20%;right:-20%;top:-10%;height:85%;opacity:0;transition:opacity 4s;transform:rotate(-24deg);pointer-events:none;
+    background:radial-gradient(ellipse 50% 16% at 50% 50%,rgba(220,215,255,.22),rgba(170,160,230,.1) 45%,transparent 72%),radial-gradient(ellipse 30% 7% at 44% 49%,rgba(255,240,220,.16),transparent 70%),radial-gradient(ellipse 18% 4% at 58% 52%,rgba(20,18,40,.35),transparent 70%);filter:blur(6px)}
+  .fx-fog{position:absolute;left:0;right:0;bottom:0;height:62%;opacity:0;transition:opacity 4s;overflow:hidden}
+  .fx-fog i{position:absolute;left:-60%;width:220%;height:46%;border-radius:50%;background:radial-gradient(ellipse at center,var(--fogc,rgba(235,240,245,.7)),transparent 68%);filter:blur(10px);animation:fogdrift linear infinite alternate;will-change:transform}
+  .fx-fog i:nth-child(1){bottom:-8%;animation-duration:38s}.fx-fog i:nth-child(2){bottom:18%;height:38%;opacity:.8;animation-duration:52s;animation-delay:-20s}.fx-fog i:nth-child(3){bottom:40%;height:30%;opacity:.55;animation-duration:70s;animation-delay:-35s}
+  @keyframes fogdrift{from{transform:translateX(-8%)}to{transform:translateX(8%)}}
+  .fx-frost{position:absolute;inset:0;opacity:0;transition:opacity 4s;
+    background:radial-gradient(ellipse 60% 22% at 0% 100%,rgba(225,240,255,.55),transparent 70%),radial-gradient(ellipse 60% 22% at 100% 100%,rgba(225,240,255,.55),transparent 70%),linear-gradient(0deg,rgba(220,236,255,.38),transparent 18%),radial-gradient(ellipse 40% 30% at 0% 0%,rgba(220,236,255,.28),transparent 70%),radial-gradient(ellipse 40% 30% at 100% 0%,rgba(220,236,255,.28),transparent 70%)}
+  .fx-frost b{position:absolute;left:0;right:0;bottom:0;height:16%;background-image:radial-gradient(circle,#fff 1px,transparent 1.6px),radial-gradient(circle,rgba(255,255,255,.8) .8px,transparent 1.4px);background-size:23px 19px,37px 29px;background-position:0 0,11px 7px;animation:glint 3.4s ease-in-out infinite alternate;opacity:.6}
+  @keyframes glint{from{opacity:.25}to{opacity:.85}}
+  .stars i.s2{background:#CFE0FF}.stars i.s3{background:#FFE9C9}
+  .stars i:nth-child(4n){animation-duration:5.5s}.stars i:nth-child(5n){animation-duration:2.8s}
+  body.lite .fx-wind,body.lite .fx-milky,body.lite .fx-frost b,body.lite .precip.rain::after{display:none}
+  @media (prefers-reduced-motion:reduce){.fx-wind,.fx-bolt,.precip.rain::after{display:none}.fx-fog i,.fx-frost b{animation:none}}
 
   .app{
     position:relative;z-index:1;max-width:480px;margin:0 auto;
@@ -356,8 +392,8 @@
   .cf3 b{background:#7BE0A0}.cf2 b:nth-child(-n+2){background:#FFD37A}.cf1 b:nth-child(1){background:#FF8A8A}
   .day .n .cf{display:flex;margin:3px 0 0}
   .cf-key{margin:10px 0 2px;font-size:12px;opacity:.85;line-height:1.6}.cf-key .cf{margin:0 3px 0 8px}.cf-key .cf:first-child{margin-left:0}.cf-key span{display:block;opacity:.75;font-size:11.5px;line-height:1.4;margin-top:2px}
-  .srcline{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:6px;font-size:12px;opacity:.88;text-align:center}
-  .sl{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+  .srcline{margin-top:8px;font-size:12.5px;opacity:.9;text-align:center;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+  .sl{display:block;line-height:1.55}.sl .sl-t{display:inline-block;margin-right:6px;vertical-align:1px}
   .sl-t{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:2px 6px;border-radius:6px;line-height:1.2}
   .sl-t.obs{background:rgba(123,224,160,.22);color:#9DF2BD}.sl-t.mod{background:rgba(140,190,255,.2);color:#B9D7FF}.sl-t.fc{background:rgba(199,112,255,.2);color:#E2B8FF}
   .h2tag{margin-left:8px;vertical-align:2px}
@@ -1815,7 +1851,9 @@
   <div class="horizon-glow" id="hglow"></div>
   <div class="moon" id="moon"></div>
   <div class="sun" id="sun"></div>
+  <div class="fx-milky" id="fxMilky" aria-hidden="true"></div>
   <div id="clouds"></div>
+  <div class="fx-sky" id="fxSky" aria-hidden="true"><div class="fx-gold" id="fxGold"></div><div class="fx-wind" id="fxWind"></div><svg class="fx-bolt" id="fxBolt" viewBox="0 0 60 200"><path d="M34 0 L14 92 L30 92 L10 200 L52 70 L34 70 L48 0Z"/></svg></div>
   <div class="haze neon-only"></div>
   <div class="skyline neon-only" id="skyline"></div>
   <div class="sea neon-only" id="sea"><div class="glint" id="glint"></div></div>
@@ -1846,6 +1884,7 @@
   <div class="kst kstreet-only" id="kst"></div>
   <div class="petals seoul-only" id="petals"></div>
   <div class="lw" id="lw" aria-hidden="true"></div>
+  <div class="fx-near" id="fxNear" aria-hidden="true"><div class="fx-fog" id="fxFog"><i></i><i></i><i></i></div><div class="fx-frost" id="fxFrost"><b></b></div></div>
   <div class="precip" id="precip"></div>
 </div>
 <svg width="0" height="0" style="position:absolute">
@@ -2252,8 +2291,8 @@ function agoMin(t){ const m = Math.round((Date.now() - t) / 60e3); return m < 1 
 function srcInner(d){
   const o = obsFor(current), tz = d && d.timezone;
   const at = t => { try { return new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: tz || undefined }); } catch { return new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); } };
-  const model = `<span class="sl"><i class="sl-t mod">Model</i> estimate for this spot · updated <span class="sl-ago">${lastFetch ? agoMin(lastFetch) : 'just now'}</span></span>`;
-  const obs = o ? `<span class="sl" title="${esc(o.source)}${o.station ? ' station ' + esc(o.station) : ''}"><i class="sl-t obs">Observed</i> ${(+o.temp).toFixed(1)}°${o.wind != null ? ` · wind ${r0(o.wind)} km/h` : ''} at ${esc(o.name)}${o.km >= 2 ? `, ${o.km} km away` : ''} · ${at(o.time)}</span>` : '';
+  const model = `<span class="sl"><i class="sl-t mod">Model</i>for this spot · updated <span class="sl-ago">${lastFetch ? agoMin(lastFetch) : 'just now'}</span></span>`;
+  const obs = o ? `<span class="sl" title="${esc(o.source)}${o.station ? ' station ' + esc(o.station) : ''}"><i class="sl-t obs">Observed</i>${(+o.temp).toFixed(1)}° at ${esc(o.name)}${o.km >= 2 ? ` (${o.km} km)` : ''} · ${at(o.time)}</span>` : '';
   return obs + model;
 }
 async function paintObs(d){
@@ -3855,15 +3894,19 @@ function skyAt(p){
 }
 
 let cloudKind = null;
-function buildClouds(k){
-  if (k === cloudKind && $('clouds').children.length) return;   // same sky: keep the clouds drifting where they are
-  cloudKind = k;
+function buildClouds(k0){
+  const wc0 = (lastData && lastData.current) || {}, k = k0, key = k0 + '|' + Math.round((wc0.wind_speed_10m || 10) / 10) + (Math.sin((wc0.wind_direction_10m ?? 270) * Math.PI / 180) > 0 ? 'e' : 'w');
+  if (key === cloudKind && $('clouds').children.length) return;   // same sky: keep the clouds drifting where they are
+  cloudKind = key;
+  const wc = (lastData && lastData.current) || {}, wsp = wc.wind_speed_10m || 10, wdir = wc.wind_direction_10m ?? 270, rev = Math.sin(wdir * Math.PI / 180) > 0;   // wind from the east: clouds drift right-to-left
+  const speed = Math.max(.55, Math.min(3, .6 + wsp / 22));
   const n = {clear:0, partly:3, cloudy:8, fog:4, rain:8, snow:6, storm:9}[k] ?? 2;
   const big = ['cloudy','rain','storm','snow'].includes(k);
   let html = '';
   for (let i=0;i<n;i++){
-    const w = (big ? 170 : 110) + (i*47)%(big ? 130 : 90), top = 20 + (i*67)%(big ? 230 : 200), dur = 80 + i*21, delay = -(((Date.now() / 1000) + i * 31) % dur).toFixed(1);
-    html += `<div class="cloud" style="width:${w}px;height:${big ? 46 : 34}px;top:${top}px;animation-duration:${dur}s;animation-delay:${delay}s"></div>`;
+    const w = (big ? 170 : 110) + (i*47)%(big ? 130 : 90), top = 20 + (i*67)%(big ? 230 : 200), dur = Math.round((80 + i*21) / speed), delay = -(((Date.now() / 1000) + i * 31) % dur).toFixed(1);
+    const lobes = `<i style="width:30%;height:120%;left:${8 + i % 3 * 4}%;bottom:30%"></i><i style="width:26%;height:110%;left:${62 - i % 2 * 6}%;bottom:28%"></i>`;
+    html += `<div class="cloud${rev ? ' rev' : ''}" style="width:${w}px;height:${big ? 46 : 34}px;top:${top}px;animation-duration:${dur}s;animation-delay:${delay}s">${lobes}</div>`;
   }
   html += `<div class="deck ${big || k==='fog' ? 'on' : ''} ${k==='fog' ? 'fog' : ''}"></div><div class="flash ${k==='storm' ? 'on' : ''}"></div>`;
   $('clouds').innerHTML = html;
@@ -3892,9 +3935,10 @@ function shootingStar(){
 setTimeout(shootingStar, 8000 + Math.random() * 20000);
 function buildStars(){
   let html='';
-  for (let i=0;i<46;i++){
-    const s = Math.random()<.2 ? 3 : 2;
-    html += `<i style="left:${Math.random()*100}%;top:${Math.random()*92}%;width:${s}px;height:${s}px;animation-delay:${-Math.random()*4}s"></i>`;
+  const N = document.body.classList.contains('lite') ? 50 : 110;
+  for (let i=0;i<N;i++){
+    const r = Math.random(), s = r < .06 ? 3 : r < .35 ? 2 : 1.4, tint = Math.random() < .15 ? ' s2' : Math.random() < .12 ? ' s3' : '';
+    html += `<i class="${tint.trim()}" style="left:${Math.random()*100}%;top:${Math.pow(Math.random(), 1.3)*92}%;width:${s}px;height:${s}px;opacity:${(.45 + Math.random() * .55).toFixed(2)};animation-delay:${-Math.random()*4}s"></i>`;
   }
   $('stars').innerHTML = html;
 }
@@ -4214,6 +4258,46 @@ function updateSky(){
     : `linear-gradient(180deg, ${mix(cloudCol, k==='storm' ? '#3E4452' : '#7A8394', darker)}ee 0%, ${mix(cloudCol, '#7A8394', darker)}66 55%, transparent 100%)`;
   // normal mode: no falling rain/snow overlay (clouds and greyer sky show the weather); Neon Coast keeps it
   $('precip').style.opacity = (k==='rain'||k==='storm'||k==='snow') ? (neon ? .3 : .22) : 0;   // subtle in both looks
+  try { updateFx(d, { k, cloud, night, p, elev, twilight, cols, mp, ma }); } catch (e){}
+}
+/* weather effects follow the real conditions: rain heaviness and slant from the wind, wind streaks, fog, frost, night sky, low-sun light */
+let boltT = 0;
+function updateFx(d, o){
+  const c = d.current, { k, cloud, night, p, elev, twilight, mp, ma } = o, R = document.documentElement.style;
+  const wsp = c.wind_speed_10m || 0, gust = c.wind_gusts_10m || wsp, wdir = c.wind_direction_10m ?? 270, eastward = Math.sin(wdir * Math.PI / 180) < 0;   // blowing towards the east = left to right
+  const mm = Math.max(c.precipitation || 0, 0), wet = k === 'rain' || k === 'storm';
+  // rain: light (thin, slow, sparse) → heavy (a second, nearer, faster layer); slanted by the wind
+  const heavy = wet ? Math.min(1, Math.max(.15, mm / 6)) : 0, slant = Math.min(28, wsp * .5);
+  const pr = $('precip'); pr.classList.toggle('lr', eastward);
+  R.setProperty('--rang', (90 + Math.max(6, slant)) + 'deg'); R.setProperty('--ra', (.3 + heavy * .35).toFixed(2));
+  R.setProperty('--rdur', (1.15 - heavy * .45).toFixed(2) + 's'); R.setProperty('--rdurN', (.75 - heavy * .25).toFixed(2) + 's'); R.setProperty('--rnear', wet && (heavy > .35 || k === 'storm') ? (.35 + heavy * .5).toFixed(2) : '0');
+  if (wet) pr.style.opacity = Math.min(.55, (neon ? .3 : .22) + heavy * .25);
+  // wind: streaks across the sky from about 25 km/h, more and faster as it picks up
+  const wind = $('fxWind'), nW = wsp < 25 ? 0 : Math.min(9, Math.round((wsp - 18) / 6));
+  if (wind.dataset.n !== nW + (eastward ? 'e' : 'w')){ wind.dataset.n = nW + (eastward ? 'e' : 'w'); let h2 = '';
+    for (let i = 0; i < nW; i++) h2 += `<i style="top:${(8 + (i * 37) % 70)}%;width:${60 + (i * 53) % 110}px;animation-duration:${(Math.max(1.1, 3.6 - gust / 30) + (i % 3) * .5).toFixed(2)}s;animation-delay:${(-i * 1.3).toFixed(1)}s"></i>`;
+    wind.innerHTML = h2; wind.classList.toggle('rev', !eastward); }
+  wind.style.opacity = nW ? (night > .5 ? .35 : .7) : 0;
+  // golden hour (low sun, mostly clear) and blue hour (just after sunset / before sunrise)
+  const gold = $('fxGold'), low = p > -.02 && p < 1.02 ? Math.max(0, 1 - elev / .3) : 0, blue = night > 0 && night < .9 ? Math.sin(night * Math.PI) : 0;
+  if (low > .02 && cloud < .8){ gold.style.background = `linear-gradient(0deg, rgba(255,150,70,.42), rgba(255,190,120,.16) 45%, transparent 80%)`; gold.style.opacity = (low * (1 - cloud * .8) * .85).toFixed(2); }
+  else if (blue > .05){ gold.style.background = 'linear-gradient(0deg, rgba(70,90,200,.28), rgba(120,110,220,.12) 50%, transparent 85%)'; gold.style.opacity = (blue * (1 - cloud * .6) * .8).toFixed(2); }
+  else gold.style.opacity = 0;
+  // Milky Way: only on properly dark, clear nights when the moon isn't washing it out
+  const moonUp = ma && ma.up ? 1 : 0, wash = moonUp * (mp.illum / 100);
+  $('fxMilky').style.opacity = night > .85 && cloud < .3 ? ((1 - cloud / .3) * (1 - wash * .85) * .9).toFixed(2) : 0;
+  // fog: banks low in the scene in fog, or near-saturated still air
+  const rh = c.relative_humidity_2m ?? 0, foggy = k === 'fog' ? 1 : (rh >= 97 && wsp < 12 && !wet ? .55 : 0);
+  $('fxFog').style.opacity = foggy; R.setProperty('--fogc', night > .5 ? 'rgba(150,160,185,.55)' : 'rgba(235,240,245,.72)');
+  // frost: near or below freezing, dry, at night or early morning
+  const t = c.temperature_2m, early = p < .2;
+  $('fxFrost').style.opacity = t != null && t <= 2 && !wet && (night > .3 || early) ? Math.min(1, (2.5 - t) / 4).toFixed(2) : 0;
+  // storms: a lightning bolt now and then (a visual effect, not detected lightning)
+  clearTimeout(boltT);
+  if (k === 'storm' && !document.body.classList.contains('lite')){ const fire = () => { const b = $('fxBolt'), sc = $('scene'); if (!b || !sc) return;
+      b.style.left = (10 + Math.random() * 75) + '%'; b.style.top = (20 + Math.random() * 40) + 'px'; b.style.transform = `scale(${(.7 + Math.random() * .6).toFixed(2)}) rotate(${(Math.random() * 16 - 8).toFixed(0)}deg)`;
+      b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); boltT = setTimeout(fire, 7000 + Math.random() * 12000); };
+    boltT = setTimeout(fire, 2500); }
 }
 setInterval(updateSky, 30000);
 window.addEventListener('resize', updateSky);
@@ -6286,7 +6370,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.22-dev', APP_BUILT = '2026-12-02T11:04:38Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.23-dev', APP_BUILT = '2026-12-02T11:08:23Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
