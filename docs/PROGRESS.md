@@ -4,9 +4,8 @@ Tracks `docs/BRIEF.md` (Ben's master brief). Update this file as work lands: tic
 Rule for the brief: build on previews (`weather-dev/`, `skyview360.github.io/preview/`), ask Ben before making any of it live.
 Ordinary bug fixes can still go straight to live after testing (see AGENTS.md).
 
-Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. Preview: Weather 4.18-dev, engine next (not released).
-
-**Waiting for Ben's OK to go live:** `tools/weather-release.sh 4.18 "…"` (Weather) and, for SkyView, `tools/release.sh 1.1.0` then `tools/approve.sh 1.1.0` in skyview360 (both apps switch together).
+Status at 2 Dec 2026 (6:40 pm): **live Weather 4.18 and SkyView engine 1.1.0** (both apps), approved by Ben. SkyView360 shell 1.1.0.
+Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.sh 1.0.2` in skyview360.
 
 ## Stage 1 — Audit
 - [x] Architecture documented (AGENTS.md, skyview360 README)

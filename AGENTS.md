@@ -41,7 +41,7 @@ Details: `skyview360.github.io/README.md` and `CLAUDE.md` there.
 4. Open https://benwintle73.github.io/throttle/weather-dev/ in Chrome and check it (look at the console too).
    Phones/browsers can hold the old version: reload, or open with `?v=<anything>`.
 5. `tools/weather-release.sh 4.15 "what changed"` → copies `weather-dev/` to `weather/` and makes it live.
-- Current version: see `APP_VERSION` in `weather/index.html` (4.14 at handover). Bump the minor number each release.
+- Current version: see `APP_VERSION` in `weather/index.html` (4.18 on 2 Dec 2026). Bump the minor number each release.
 - Always `git pull --rebase` before pushing (other apps in this repo get commits too). The scripts do this.
 
 ### SkyView changes (skyview360 repo)
@@ -53,7 +53,7 @@ Details: `skyview360.github.io/README.md` and `CLAUDE.md` there.
    then `tools/approve.sh 1.0.3`, commit, push → both live apps switch together.
    The standalone page itself goes live with `tools/publish-root.sh` (after `tools/build.sh`).
 5. Rollback: `tools/approve.sh <previous version>` (recorded in `engine/stable.json`), commit, push.
-- Current engine: 1.0.2 at handover. Standalone app shell: 1.1.0 (`APP_VERSION` in `shell/index.html`).
+- Current engine: 1.1.0 (2 Dec 2026). Standalone app shell: 1.1.0 (`APP_VERSION` in `shell/index.html`).
 
 ## Back end (Supabase project `nkkhbtrrytctpfwjenrz`, shared with Ben's games)
 
