@@ -350,6 +350,24 @@
   .day .n{font-weight:500;font-size:16px}
   .day .i{width:30px;height:30px}
   .day .p{font-size:12px;color:#CFF1FF;font-weight:600;text-align:center}
+  .cf{display:inline-flex;align-items:flex-end;gap:2px;height:10px;margin-left:6px;vertical-align:1px;cursor:pointer;font-style:normal}
+  .cf b{display:block;width:3px;border-radius:1px;background:rgba(255,255,255,.28)}
+  .cf b:nth-child(1){height:4px}.cf b:nth-child(2){height:7px}.cf b:nth-child(3){height:10px}
+  .cf3 b{background:#7BE0A0}.cf2 b:nth-child(-n+2){background:#FFD37A}.cf1 b:nth-child(1){background:#FF8A8A}
+  .day .n .cf{display:flex;margin:3px 0 0}
+  .cf-key{margin:10px 0 2px;font-size:12px;opacity:.85;line-height:1.6}.cf-key .cf{margin:0 3px 0 8px}.cf-key .cf:first-child{margin-left:0}.cf-key span{display:block;opacity:.75;font-size:11.5px;line-height:1.4;margin-top:2px}
+  .srcline{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:6px;font-size:12px;opacity:.88;text-align:center}
+  .sl{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+  .sl-t{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:2px 6px;border-radius:6px;line-height:1.2}
+  .sl-t.obs{background:rgba(123,224,160,.22);color:#9DF2BD}.sl-t.mod{background:rgba(140,190,255,.2);color:#B9D7FF}.sl-t.fc{background:rgba(199,112,255,.2);color:#E2B8FF}
+  .h2tag{margin-left:8px;vertical-align:2px}
+  .tline{margin:2px 0 10px;position:relative}.tline svg{display:block;width:100%;height:132px;overflow:visible}
+  .tline b{position:absolute;font:600 11px/1 'Outfit',system-ui,sans-serif;color:rgba(255,255,255,.7);white-space:nowrap;pointer-events:none}.tline .tl-x,.tline .tl-v{transform:translateX(-50%)}.tline .tl-v{color:#fff;font-size:12.5px}.tline .tl-k{color:rgba(255,255,255,.55);font-size:10px;letter-spacing:1px}
+  .tl-key{display:flex;flex-wrap:wrap;gap:4px 12px;margin:4px 0 0;font-size:11.5px;opacity:.8}.tl-key span{display:inline-flex;align-items:center;gap:5px}
+  .tl-key i{display:inline-block;width:14px;height:3px;border-radius:2px}.tl-d{background:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 4px,transparent 4px 7px)}.tl-s{background:#FFC06B}.tl-o{width:8px!important;height:8px!important;border-radius:50%!important;background:#7BE0A0}.tl-r{width:8px!important;height:8px!important;background:#6FC3FF}
+  .day[data-di]{cursor:pointer}.cf[hidden]{display:none!important}
+  .dp-cf{display:flex;gap:10px;align-items:flex-start;margin:10px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08)}.dp-cf .cf{margin:4px 0 0;transform:scale(1.4);transform-origin:left bottom}.dp-cf b{display:block;font-size:14px}.dp-cf span{display:block;font-size:12.5px;opacity:.8;margin-top:2px;line-height:1.4}
+  .cf-line{display:flex;align-items:center;gap:6px;font-size:12.5px;opacity:.9}.cf-line .cf{margin:0}
   .day .lo{color:var(--soft);text-align:right;font-size:16px}
   .day .hi{font-weight:600;font-size:16px;text-align:right}
   .range{position:relative;height:6px;border-radius:6px;background:rgba(0,0,0,.12);margin:0 4px}
@@ -2191,12 +2209,113 @@ async function refreshNow(){
   setTimeout(() => { refState = ''; paintRefBtn(); }, 1800);
 }
 
+
+
+
+/* ---------- timeline: the last 12 hours, now, and the next 24, as one chart (temperature line + rain chance bars) ---------- */
+function timelineHTML(d, start){
+  const h = d.hourly, a = Math.max(0, start - 12), b = Math.min(h.time.length - 1, start + 24), n = b - a; if (n < 6) return '';
+  const W = 720, H = 132, top = 22, bot = 96, X = i => 12 + (i - a) / n * (W - 24);
+  const T = h.temperature_2m.slice(a, b + 1), lo = Math.min(...T), hi = Math.max(...T), sp = Math.max(4, hi - lo), Y = v => bot - (v - lo) / sp * (bot - top - 6) - 3;
+  const pts = T.map((v, k) => `${X(a + k).toFixed(1)},${Y(v).toFixed(1)}`), nx = X(start);
+  const line = 'M' + pts.join(' L'), area = line + ` L${X(b).toFixed(1)},${bot} L${X(a).toFixed(1)},${bot}Z`;
+  let bars = '', ticks = '', labs = '';
+  for (let i = a; i <= b; i++){ const pc = h.precipitation_probability[i] ?? 0; if (pc >= 10) bars += `<rect x="${(X(i) - 5).toFixed(1)}" y="${(bot + 20 - pc / 100 * 18).toFixed(1)}" width="10" height="${(pc / 100 * 18).toFixed(1)}" rx="2" fill="#6FC3FF" opacity="${i < start ? .35 : .75}"/>`;
+    if ((i - start) % 6 === 0 && i !== start) ticks += `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${top}" y2="${bot}" stroke="rgba(255,255,255,.1)"/>`, labs += `<b class="tl-x" style="left:${(X(i) / W * 100).toFixed(2)}%;top:${H - 14}px">${fmtHour(h.time[i])}</b>`; }
+  const iHi = a + T.indexOf(hi), iLo = a + T.indexOf(lo), lab = (i, v, up) => `<b class="tl-v" style="left:${(Math.min(W - 18, Math.max(18, X(i))) / W * 100).toFixed(2)}%;top:${(Y(v) + (up ? -20 : 4)).toFixed(1)}px">${r0(v)}°</b>`;
+  const o = obsFor(current), od = o ? `<circle cx="${nx.toFixed(1)}" cy="${Math.max(top, Math.min(bot, Y(o.temp))).toFixed(1)}" r="5" fill="#7BE0A0" stroke="#0B1530" stroke-width="2"><title>Observed ${(+o.temp).toFixed(1)}° at ${esc(o.name)}</title></circle>` : '';
+  return `<div class="tline" aria-label="Temperature and rain chance: the last 12 hours, now and the next 24 hours">
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      <defs><linearGradient id="tlG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FFB86B" stop-opacity=".35"/><stop offset="1" stop-color="#FFB86B" stop-opacity="0"/></linearGradient>
+        <clipPath id="tlPast"><rect x="0" y="0" width="${nx.toFixed(1)}" height="${H}"/></clipPath><clipPath id="tlFut"><rect x="${nx.toFixed(1)}" y="0" width="${W}" height="${H}"/></clipPath></defs>
+      <rect x="0" y="0" width="${nx.toFixed(1)}" height="${bot + 22}" fill="rgba(255,255,255,.05)"/>
+      ${ticks}${bars}
+      <path d="${area}" fill="url(#tlG)" clip-path="url(#tlFut)"/>
+      <path d="${line}" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2.4" stroke-dasharray="5 4" clip-path="url(#tlPast)"/>
+      <path d="${line}" fill="none" stroke="#FFC06B" stroke-width="3" stroke-linejoin="round" clip-path="url(#tlFut)"/>
+      <line x1="${nx.toFixed(1)}" x2="${nx.toFixed(1)}" y1="6" y2="${bot + 22}" stroke="#fff" stroke-width="1.5"/>
+      <circle cx="${nx.toFixed(1)}" cy="${Y(h.temperature_2m[start]).toFixed(1)}" r="4.5" fill="#fff"/>${od}
+    </svg>${labs}${lab(iHi, hi, true)}${iLo !== iHi ? lab(iLo, lo, false) : ''}<b class="tl-k" style="right:${(100 - nx / W * 100 + 1).toFixed(2)}%;top:2px">PAST</b><b class="tl-k" style="left:${(nx / W * 100 + 1).toFixed(2)}%;top:2px">FORECAST</b>
+    <p class="tl-key"><span><i class="tl-d"></i>Earlier (model record)</span><span><i class="tl-s"></i>Forecast</span>${o ? '<span><i class="tl-o"></i>Observed now</span>' : ''}<span><i class="tl-r"></i>Rain chance</span></p>
+  </div>`;
+}
+/* ---------- where each number comes from: observed (a real weather station), model (computed for this exact spot) or forecast ---------- */
+const obsCache = {};
+async function getObs(p){
+  const k = `${(+p.lat).toFixed(2)},${(+p.lon).toFixed(2)}`, c = obsCache[k];
+  if (c && Date.now() - c.t < 10 * 60e3) return c.v;
+  const r = await fetch(`${SB_URL}/functions/v1/weather-obs?lat=${(+p.lat).toFixed(3)}&lon=${(+p.lon).toFixed(3)}`); if (!r.ok) throw 0;
+  const v = await r.json(); obsCache[k] = { t: Date.now(), v }; return v;
+}
+function obsFor(p){ const c = p && obsCache[`${(+p.lat).toFixed(2)},${(+p.lon).toFixed(2)}`]; return c && c.v && !c.v.none && c.v.temp != null ? c.v : null; }
+function agoMin(t){ const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} hr${m >= 90 ? 's' : ''} ago`; }
+function srcInner(d){
+  const o = obsFor(current), tz = d && d.timezone;
+  const at = t => { try { return new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: tz || undefined }); } catch { return new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }); } };
+  const model = `<span class="sl"><i class="sl-t mod">Model</i> estimate for this spot · updated <span class="sl-ago">${lastFetch ? agoMin(lastFetch) : 'just now'}</span></span>`;
+  const obs = o ? `<span class="sl" title="${esc(o.source)}${o.station ? ' station ' + esc(o.station) : ''}"><i class="sl-t obs">Observed</i> ${(+o.temp).toFixed(1)}°${o.wind != null ? ` · wind ${r0(o.wind)} km/h` : ''} at ${esc(o.name)}${o.km >= 2 ? `, ${o.km} km away` : ''} · ${at(o.time)}</span>` : '';
+  return obs + model;
+}
+async function paintObs(d){
+  if (!current) return; try { await getObs(current); } catch { return; }
+  if (lastData !== d) return; const el = $('srcLine'); if (el) el.innerHTML = srcInner(d);
+  const tl = document.querySelector('.tline'); if (tl && obsFor(current)){ const nowKey = d.current.time.slice(0, 13), st = Math.max(0, d.hourly.time.findIndex(t => t.slice(0, 13) >= nowKey)); tl.outerHTML = timelineHTML(d, st); }
+}
+setInterval(() => { document.querySelectorAll('.sl-ago').forEach(el => { if (lastFetch) el.textContent = agoMin(lastFetch); }); }, 30000);
+/* ---------- forecast confidence: how closely five independent weather models agree, day by day ----------
+   ECMWF (Europe), GFS (USA), ICON (Germany), GEM (Canada) and UKMO (UK). Close agreement on the high, the low and
+   whether it rains = a forecast you can lean on; wide disagreement = it could easily change. */
+const CF_MODELS = ['ecmwf_ifs025', 'gfs_seamless', 'icon_seamless', 'gem_seamless', 'ukmo_seamless'];
+const cfCache = {};
+async function getAgreement(p){
+  const k = `${(+p.lat).toFixed(2)},${(+p.lon).toFixed(2)}`, c = cfCache[k];
+  if (c && Date.now() - c.t < 3600e3) return c.v;
+  if (c && c.p) return c.p;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&models=${CF_MODELS.join(',')}&timezone=auto&forecast_days=7`;
+  const pr = (async () => { const r = await wxFetch(url, 12000); if (!r.ok) throw 0; const j = await r.json(), dy = j.daily || {};
+    const out = (dy.time || []).map((t, i) => {
+      const hi = [], lo = [], rain = [];
+      CF_MODELS.forEach(m => { const a = dy['temperature_2m_max_' + m], b = dy['temperature_2m_min_' + m], c2 = dy['precipitation_sum_' + m];
+        if (a && a[i] != null) hi.push(a[i]); if (b && b[i] != null) lo.push(b[i]); if (c2 && c2[i] != null) rain.push(c2[i]); });
+      if (hi.length < 3) return null;
+      const sp = v => Math.max(...v) - Math.min(...v), wet = rain.filter(v => v >= 1).length, agree = rain.length ? Math.max(wet, rain.length - wet) / rain.length : 1;
+      const tS = Math.max(sp(hi), lo.length >= 3 ? sp(lo) : 0);
+      const level = tS <= 3 && agree >= .8 ? 3 : tS > 6 || agree < .6 ? 1 : 2;
+      return { t, level, n: hi.length, hiR: [Math.min(...hi), Math.max(...hi)], loR: lo.length ? [Math.min(...lo), Math.max(...lo)] : null, wet, rn: rain.length };
+    });
+    cfCache[k] = { t: Date.now(), v: out }; return out; })();
+  cfCache[k] = { ...(c || {}), p: pr }; pr.catch(() => { delete cfCache[k]; });
+  return pr;
+}
+const CF_WORD = { 3: 'Confident', 2: 'Fairly sure', 1: 'Could change' };
+function cfWhy(a){ const r = v => Math.round(v);
+  return `${a.n} weather models: highs ${r(a.hiR[0])}–${r(a.hiR[1])}°` + (a.loR ? `, lows ${r(a.loR[0])}–${r(a.loR[1])}°` : '') + (a.rn ? `; ${a.wet ? `${a.wet} of ${a.rn} expect rain` : 'all expect it dry'}` : '') + '.'; }
+async function paintConfidence(d){
+  if (!current) return; let A = null; try { A = await getAgreement(current); } catch { return; }
+  if (lastData !== d) return;
+  document.querySelectorAll('#dailyCard .cf[data-cfi]').forEach(el => { const i = +el.dataset.cfi, a = A.find(x => x && x.t === d.daily.time[i]);
+    if (!a){ el.hidden = true; return; }
+    el.hidden = false; el.className = 'cf cf' + a.level; el.title = `${CF_WORD[a.level]}. ${cfWhy(a)}`; el.setAttribute('aria-label', el.title);
+    el.innerHTML = '<b></b><b></b><b></b>'; });
+  const card = document.getElementById('dailyCard');
+  if (card && card.classList.contains('open') && !card.querySelector('.cf-key')){
+    const k = document.createElement('p'); k.className = 'cf-key';
+    k.innerHTML = '<i class="cf cf3"><b></b><b></b><b></b></i> confident <i class="cf cf2"><b></b><b></b><b></b></i> fairly sure <i class="cf cf1"><b></b><b></b><b></b></i> could change<br><span>How closely 5 weather models (European, US, German, Canadian, UK) agree on the temperatures and rain. Tap a day’s bars for details.</span>';
+    const foot = card.querySelector('.tm-foot'); card.insertBefore(k, foot || null);
+  }
+  // the folded "Tomorrow" view: a short line under the rain chance
+  const tm = card && card.classList.contains('tm') ? card.querySelector('.tm-mid') : null, a1 = A.find(x => x && x.t === d.daily.time[1]);
+  if (tm && a1 && !tm.querySelector('.cf-line')){ const s2 = document.createElement('span'); s2.className = 'cf-line'; s2.innerHTML = `<i class="cf cf${a1.level}"><b></b><b></b><b></b></i> ${CF_WORD[a1.level]}`; tm.appendChild(s2); }
+}
+document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('#dailyCard .cf[data-cfi]'); if (!el || !el.title) return; e.stopPropagation();
+  openDay(+el.dataset.cfi); }, true);
+
 /* ---------- 7-day forecast: folds down to tomorrow ---------- */
 const CHEV = `<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
 function dailyCardHTML(days, d){
   const open = navView === 'forecast' || layoutCols() > 1 || !!store.get('wx_daily_open', false), dy = d.daily;
   if (open) return `<section class="card daily-card open" id="dailyCard">
-      <h2 class="fold" onclick="toggleDaily()">${svgCal()} 7-day forecast${CHEV}</h2>
+      <h2 class="fold" onclick="toggleDaily()">${svgCal()} 7-day forecast<i class="sl-t fc h2tag">Forecast</i>${CHEV}</h2>
       ${days.join('')}
       <div class="tm-foot"><span class="tm-btns"><button class="tm-radar" onclick="event.stopPropagation();openRadar()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></svg>Rain radar</button></span><button class="day-more" onclick="toggleDaily()">Show less</button></div>
     </section>`;
@@ -2217,6 +2336,7 @@ function toggleDaily(){ store.set('wx_daily_open', !store.get('wx_daily_open', f
 /* ---------- render ---------- */
 try { localStorage.removeItem('wx_badge_on'); } catch {}   // left over from v2.43
 function render(d){
+  if (!window.__wxFirst){ window.__wxFirst = performance.now(); }
   const c = d.current, h = d.hourly, dy = d.daily;
   lastData = d;
   try{ localStorage.setItem('wx_snap', JSON.stringify({ k: `${current.lat},${current.lon}`, t: d.__at || Date.now(), d })); }catch(e){}
@@ -2244,8 +2364,8 @@ function render(d){
     const L = (lo-wkMin)/span*100, W = (hi-lo)/span*100;
     const p = dy.precipitation_probability_max[i];
     const dot = i===0 ? `<span class="dot" style="left:calc(${Math.min(100,Math.max(0,(c.temperature_2m-wkMin)/span*100))}% - 5px)"></span>` : '';
-    days.push(`<div class="day">
-      <div class="n">${dayName(t,i)}</div>
+    days.push(`<div class="day" data-di="${i}" role="button" tabindex="0" aria-label="Details for ${dayName(t,i)}">
+      <div class="n">${dayName(t,i)}<i class="cf" data-cfi="${i}" hidden></i></div>
       <div class="i">${icon(dy.weather_code[i],1)}</div>
       <div class="p">${p>=20?p+'%':''}</div>
       <div style="display:grid;grid-template-columns:30px 1fr;align-items:center;gap:6px">
@@ -2262,7 +2382,8 @@ function render(d){
   const SECTIONS = {
     best: bestCard(d, start), thought: thoughtCard(), todo: todoCard(), puzzle: puzzleCard(), fun: funCard(), saju: sajuCard(), mind: mindCard(), rain: nowcastCard(d), climate: climateCard(d), news: newsCard(),
     hourly: `<section class="card hourly-card">
-      <h2>${svgClock()} Next 24 hours</h2>
+      <h2>${svgClock()} Next 24 hours<i class="sl-t fc h2tag">Forecast</i></h2>
+      ${timelineHTML(d, start)}
       <div class="hourly">${hours}</div>
     </section>`,
     daily: dailyCardHTML(days, d), rain3d: rain3dCard(d),
@@ -2313,6 +2434,7 @@ function render(d){
       <div class="cond">${theme === 'pro' ? `<span class="proicon">${icon(c.weather_code, c.is_day)}</span>` : ''}${LABELS[c.weather_code] || '—'}</div>
       <div class="hilo">H ${r0(dy.temperature_2m_max[0])}°  ·  L ${r0(dy.temperature_2m_min[0])}°  ·  Feels like ${r0(c.apparent_temperature)}°</div>
       <div class="ptime" id="ptime">${placeTimeText(d)}</div>
+      <div class="srcline" id="srcLine">${srcInner(d)}</div>
       ${store.get('wx_sum_on', true) ? `<p class="wsum">${esc(daySummary(d, start))}</p>` : ''}
       ${theme === 'retro' ? dashHTML(d) : ''}
       ${store.get('wx_wear_on', false) ? `<div class="wear">${wearTips(d, start).map(t=>`<span>${t}</span>`).join('')}</div>` : ''}
@@ -2341,6 +2463,8 @@ function render(d){
   watchCards();
   buildClouds(kind(c.weather_code));
   updateSky();
+  paintConfidence(d);
+  paintObs(d);
   if (extrasState !== 'ready') loadExtras().then(refreshExtras);
   loadBomW(); loadAQ();
 }
@@ -2866,6 +2990,28 @@ function openHour(i){
   p.classList.add('open'); p.onclick = e => { if (e.target === p) closeHour(); };
   setTimeout(() => { const b = p.querySelector('.hp-x'); if (b) b.focus(); }, 50);
 }
+function openDay(i){
+  const d = lastData; if (!d || !d.daily || d.daily.time[i] == null) return;
+  const dy = d.daily, f = (k, g) => dy[k] && dy[k][i] != null ? g(dy[k][i]) : null, tm = s2 => s2 ? new Date(s2 + ':00').toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : null;
+  const A = (cfCache[`${(+current.lat).toFixed(2)},${(+current.lon).toFixed(2)}`] || {}).v, a = A && A.find(x => x && x.t === dy.time[i]);
+  const rows = [
+    ['High / low', `${r0(dy.temperature_2m_max[i])}° / ${r0(dy.temperature_2m_min[i])}°`],
+    ['Chance of rain', f('precipitation_probability_max', x => x + '%')],
+    ['Rain', f('precipitation_sum', x => x.toFixed(1) + ' mm')],
+    ['UV', f('uv_index_max', x => r0(x) + ' · ' + uvLabel(x))],
+    ['Sunrise', f('sunrise', tm)], ['Sunset', f('sunset', tm)]
+  ].filter(r => r[1] != null);
+  const when = i === 0 ? 'Today' : new Date(dy.time[i] + 'T12:00:00').toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'short' });
+  const conf = a ? `<div class="dp-cf"><i class="cf cf${a.level}"><b></b><b></b><b></b></i><div><b>${CF_WORD[a.level]}</b><span>${esc(cfWhy(a))}</span></div></div>` : '';
+  const p = $('defPop');
+  p.innerHTML = `<div class="pzdef hrpop" role="dialog" aria-label="${esc(when)}"><div class="hp-top"><div class="hp-i">${icon(dy.weather_code[i], 1)}</div><div><small>${esc(when)}</small><b>${LABELS[dy.weather_code[i]] || ''}</b></div></div>
+    ${conf}<dl>${rows.map(r => `<div><dt>${r[0]}</dt><dd>${r[1]}</dd></div>`).join('')}</dl><p class="hp-src">Forecast · ${d.__src === 'met-norway' ? 'MET Norway' : 'Open-Meteo'}${a ? ' · confidence from ECMWF, GFS, ICON, GEM and UKMO' : ''}</p>
+    <button class="hp-x" onclick="closeHour()">Close</button></div>`;
+  p.classList.add('open'); p.onclick = e => { if (e.target === p) closeHour(); };
+  setTimeout(() => { const b = p.querySelector('.hp-x'); if (b) b.focus(); }, 50);
+}
+document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('#dailyCard.open .day[data-di]'); if (el && !e.defaultPrevented) openDay(+el.dataset.di); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.day[data-di]')){ e.preventDefault(); openDay(+e.target.dataset.di); } });
 function closeHour(){ const p = $('defPop'); p.classList.remove('open'); p.innerHTML = ''; }
 document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('.hour[data-hi]'); if (el && !e.defaultPrevented) openHour(+el.dataset.hi); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.hour[data-hi]')){ e.preventDefault(); openHour(+e.target.dataset.hi); } else if (e.key === 'Escape' && $('defPop').querySelector('.hrpop')) closeHour(); });
@@ -6140,7 +6286,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.21-dev', APP_BUILT = '2026-12-02T08:28:16Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.22-dev', APP_BUILT = '2026-12-02T11:04:38Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -6176,6 +6322,8 @@ function appearanceHTML(){
       <input type="checkbox" id="navToggle" ${store.get('wx_nav', true) ? 'checked' : ''}><i class="sw"></i></label>
     <label class="sw-row"><span>Bedside clock when sideways<small>Turn your phone on its side to see a big clock. Off shows the weather instead.</small></span>
       <input type="checkbox" id="landToggle" ${store.get('wx_land', 'clock') !== 'dash' ? 'checked' : ''}><i class="sw"></i></label>
+    <label class="sw-row"><span>Performance meter<small>A small box showing how fast the app loaded, frames per second and memory, so you can check how smooth it runs on this device.</small></span>
+      <input type="checkbox" id="perfToggle" ${store.get('wx_perf', false) ? 'checked' : ''}><i class="sw"></i></label>
     <button type="button" class="cust-btn" onclick="openCustomise()">Customise cards…</button></details>
   <details class="appear xtras" ${appearOpen ? 'open' : ''} ontoggle="appearOpen=this.open"><summary><h4>Appearance</h4><span class="xn">${THEME_NAMES[theme] || 'Classic'}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary><div class="opts">
     <button type="button" data-theme="classic" class="${theme==='classic'?'on':''}"><i class="pv-classic"></i><span>Classic<b></b></span></button>
@@ -6206,6 +6354,7 @@ function bindAppearance(){
   const rt = $('revealToggle'); if (rt) rt.onchange = () => { store.set('wx_reveal', rt.checked, true); renderSig = null; if (lastData) render(lastData); };
   const nt = $('navToggle'); if (nt) nt.onchange = () => { store.set('wx_nav', nt.checked, true); relayout(); if (lastData) render(lastData); };
   const ldt = $('landToggle'); if (ldt) ldt.onchange = () => setLandPref(ldt.checked ? 'clock' : 'dash');
+  const pft = $('perfToggle'); if (pft) pft.onchange = () => { store.set('wx_perf', pft.checked); perfMeter(pft.checked); };
   const lt = $('locToggle');
   if (lt) lt.onchange = () => { useLoc = lt.checked; store.set('wx_useloc', useLoc, true); if (useLoc) locateAndLoad(false, true); };
   const wrt = $('wearToggle');
@@ -6448,6 +6597,31 @@ if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   });
   var hadController = !!navigator.serviceWorker.controller;
 }
+</script>
+<script>
+/* ---------- performance meter (Settings → Layout, or ?perf=1): load time, frames per second, slow frames, memory ---------- */
+function perfMeter(on){
+  let box = document.getElementById('perfBox');
+  if (!on){ if (box){ box.remove(); cancelAnimationFrame(perfMeter.raf); } return; }
+  if (box) return;
+  box = document.createElement('div'); box.id = 'perfBox';
+  box.style.cssText = 'position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:99999;background:rgba(8,12,24,.88);color:#E8F0FF;font:600 11.5px/1.45 ui-monospace,Menlo,monospace;padding:7px 10px;border-radius:10px;pointer-events:none;white-space:pre;box-shadow:0 4px 14px rgba(0,0,0,.4)';
+  document.body.appendChild(box);
+  const nav = performance.getEntriesByType('navigation')[0] || {}, ms = v => v ? (v / 1000).toFixed(2) + ' s' : '–';
+  let frames = [], last = 0, shown = 0;
+  const tick = ts => {
+    if (last) frames.push(ts - last); last = ts; if (frames.length > 240) frames.shift();
+    if (ts - shown > 500 && frames.length > 10){ shown = ts;
+      const recent = frames.slice(-60), avg = recent.reduce((a, b) => a + b, 0) / recent.length, sorted = recent.slice().sort((a, b) => a - b), p95 = sorted[Math.floor(sorted.length * .95)];
+      const slow = frames.filter(f => f > 34).length, mem = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : 'n/a on this browser';
+      const fps = 1000 / avg, col = fps >= 50 ? '#7BE0A0' : fps >= 30 ? '#FFD37A' : '#FF8A8A';
+      box.innerHTML = `<b style="color:${col}">${fps.toFixed(0)} fps</b>  worst 5%: ${p95.toFixed(0)} ms\nslow frames (last 4 s): ${slow}\nmemory: ${mem}\npage ready: ${ms(nav.domContentLoadedEventEnd)}  weather shown: ${ms(window.__wxFirst)}`;
+    }
+    perfMeter.raf = requestAnimationFrame(tick);
+  };
+  perfMeter.raf = requestAnimationFrame(tick);
+}
+if (/[?&]perf=1/.test(location.search) || (typeof store !== 'undefined' && store.get('wx_perf', false))) addEventListener('load', () => perfMeter(true));
 </script>
 </body>
 </html>
