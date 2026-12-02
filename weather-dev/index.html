@@ -2619,7 +2619,7 @@ const LW_EVENTS = [
   { id: 'lights', th: ['ufo'], p: 1 / 120, ok: c => c.night > .6, run: () => lwRun('lights', { svg: LW_SVG.lights, w: 70, top: 30 + Math.random() * 50, dur: 8000, dir: Math.random() < .5 ? 1 : -1, fade: 1 }) },
   { id: 'alien', th: ['ufo'], p: 1 / 200, ok: c => c.night > .4, run: () => lwRun('alien', { svg: LW_SVG.alien, w: 24, bottom: 52, dur: 26000, dir: Math.random() < .5 ? 1 : -1, hop: 6, tap: el => { el.classList.add('waving'); } }) },
   { id: 'balloon', th: ['classic', 'gold', 'murray', 'wild'], p: 1 / 150, ok: c => !c.wet && c.calm && c.night < .2 && c.hour < 11, run: () => lwRun('balloon', { svg: LW_SVG.balloon, w: 34, top: 10 + Math.random() * 40, dur: 90000, dir: Math.random() < .5 ? 1 : -1, bob: 2 }) },
-  { id: 'dolphin', th: ['beach', 'island'], p: 1 / 60, ok: c => c.night < .5, run: () => { const d = Math.random() < .5 ? 1 : -1; for (let i = 0; i < 2; i++) setTimeout(() => lwRun('dolphin', { svg: LW_SVG.dolphin, w: 40, bottom: 70, dur: 12000, dir: d, hop: 4 }), i * 900); } },
+  { id: 'dolphin', th: ['beach', 'island'], p: 1 / 60, ok: c => c.night < .5, run: () => { const d = Math.random() < .5 ? 1 : -1; for (let i = 0; i < 2; i++) setTimeout(() => lwRun('dolphin', { svg: LW_SVG.dolphin, w: 40, bottom: 56, dur: 12000, dir: d, hop: 4 }), i * 900); } },
   { id: 'gull', th: ['beach', 'island', 'drop'], p: 1 / 30, ok: c => !c.wet && c.night < .5, run: () => { const d = Math.random() < .5 ? 1 : -1; for (let i = 0; i < 3; i++) setTimeout(() => lwRun('gull', { svg: LW_SVG.gull, w: 20, top: 30 + Math.random() * 70, dur: 9000 + Math.random() * 3000, dir: d, bob: 2, flap: 1 }), i * 500); } },
   // seasonal surprises (any theme)
   { id: 'bat', th: '*', p: 1 / 20, ok: c => c.night > .5 && c.month === 9 && c.date >= 24, run: () => { for (let i = 0; i < 5; i++) setTimeout(() => lwRun('bat', { svg: LW_SVG.bat, w: 26, top: 20 + Math.random() * 80, dur: 7000 + Math.random() * 2000, dir: -1, bob: 4, flap: 1 }), i * 300); } },
@@ -6135,7 +6135,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:28:21Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:30:26Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
