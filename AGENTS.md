@@ -53,7 +53,7 @@ Details: `skyview360.github.io/README.md` and `CLAUDE.md` there.
    then `tools/approve.sh 1.0.3`, commit, push → both live apps switch together.
    The standalone page itself goes live with `tools/publish-root.sh` (after `tools/build.sh`).
 5. Rollback: `tools/approve.sh <previous version>` (recorded in `engine/stable.json`), commit, push.
-- Current engine: 1.1.2 (2 Dec 2026). Standalone app shell: 1.1.0 (`APP_VERSION` in `shell/index.html`).
+- Current engine: 1.1.3 (2 Dec 2026). Standalone app shell: 1.2.0 (`APP_VERSION` in `shell/index.html`).
 
 ## Back end (Supabase project `nkkhbtrrytctpfwjenrz`, shared with Ben's games)
 
