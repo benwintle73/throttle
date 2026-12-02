@@ -134,11 +134,11 @@
     x.globalAlpha = 1;
   }
   // average colour of the inner map vs the same area on the wider map; scale the wider map's colours to match
-  function matchTone(inner, outer){
+  function matchTone(inner, outer, ratio = 3){
     const avg = (c, x0, y0, w, h) => { const sm = document.createElement('canvas'); sm.width = sm.height = 32; const q = sm.getContext('2d', { willReadFrequently: true }); q.drawImage(c, x0, y0, w, h, 0, 0, 32, 32);
       const d = q.getImageData(0, 0, 32, 32).data, m = [0, 0, 0]; let n = 0; for (let i = 0; i < d.length; i += 4){ const px = (i / 4) % 32 - 15.5, py = Math.floor(i / 128) - 15.5; if (px * px + py * py > 225) continue; m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; n++; }
       return m.map(v => v / Math.max(1, n)); };
-    const S = outer.width, a = avg(inner, 0, 0, inner.width, inner.height), b = avg(outer, S / 3, S / 3, S / 3, S / 3);
+    const S = outer.width, a = avg(inner, 0, 0, inner.width, inner.height), b = avg(outer, S * (ratio - 1) / 2 / ratio, S * (ratio - 1) / 2 / ratio, S / ratio, S / ratio);
     const k = a.map((v, i) => Math.max(.6, Math.min(1.7, (v + 2) / (b[i] + 2)))); if (k.every(v => Math.abs(v - 1) < .03)) return;
     const x = outer.getContext('2d', { willReadFrequently: true }), im = x.getImageData(0, 0, S, S), d = im.data;
     for (let i = 0; i < d.length; i += 4){ d[i] = Math.min(255, d[i] * k[0]); d[i + 1] = Math.min(255, d[i + 1] * k[1]); d[i + 2] = Math.min(255, d[i + 2] * k[2]); }
@@ -351,8 +351,18 @@
     const ot = new THREE.CanvasTexture(outerCanvas); ot.colorSpace = THREE.SRGBColorSpace;
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(G * 3, G * 3), new THREE.MeshLambertMaterial({ map: ot }));
     outer.rotation.x = -Math.PI / 2; outer.position.y = -.15; scene.add(outer);
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(G * 12, G * 12), new THREE.MeshBasicMaterial({ color: 0x2A3850 }));
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(G * 40, G * 40), new THREE.MeshBasicMaterial({ color: 0x2A3850 }));
     far.rotation.x = -Math.PI / 2; far.position.y = -1.2; scene.add(far);
+    // a much wider map again (nine times across), loaded after the view opens, so zooming right out never shows the map's edge;
+    // its own edge melts into the haze
+    (async () => { try { const [[s0, w0], [n0, e0]] = bom.bounds, dl = n0 - s0, dw = e0 - w0;
+      const c3 = await groundTexture([[s0 - dl * 4, w0 - dw * 4], [n0 + dl * 4, e0 + dw * 4]], bom.km * 12, 0, true, 1024); if (stopped) return;
+      try { matchTone(outerCanvas, c3, 3); } catch {}
+      const S3 = c3.width, x3 = c3.getContext('2d'), gr = x3.createRadialGradient(S3 / 2, S3 / 2, S3 * .3, S3 / 2, S3 / 2, S3 * .5); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      x3.globalCompositeOperation = 'destination-in'; x3.fillStyle = gr; x3.fillRect(0, 0, S3, S3); x3.globalCompositeOperation = 'source-over';
+      const t3 = new THREE.CanvasTexture(c3); t3.colorSpace = THREE.SRGBColorSpace;
+      const wide = new THREE.Mesh(new THREE.PlaneGeometry(G * 9, G * 9), new THREE.MeshLambertMaterial({ map: t3, transparent: true, depthWrite: false }));
+      wide.rotation.x = -Math.PI / 2; wide.position.y = -.5; wide.renderOrder = -1; scene.add(wide); } catch {} })();
 
     let ringMesh = null; const edgeTexts = [];   // turned to read the right way up from whichever side of the ring you're looking
     // radar coverage: the ring is where this radar's picture ends; beyond it the rain shown is unknown
@@ -1351,10 +1361,10 @@
       const sd = sd0, e = Math.sin(sd.el), day = Math.max(0, Math.min(1, (e + .1) / .35)), tw = Math.exp(-(((sd.el * 180 / Math.PI) / 7) ** 2));
       const col = i => mixC(mixC(SK.night[i], SK.day[i], day), SK.dawn[i], tw * .75);
       const top = col(0), mid = col(1), hor = col(2); paintSky('#' + top.getHexString(), '#' + mid.getHexString(), '#' + hor.getHexString());
-      const fogc = mixC(hor, mid, .35); scene.fog.color.copy(fogc); skyU.hor.value.copy(fogc); scene.background.copy(fogc); cloudMat.uniforms.fogC.value.copy(fogc); mat.uniforms.fogC.value.copy(fogc);
+      const fogc = mixC(hor, mid, .35); scene.fog.color.copy(fogc); skyU.hor.value.copy(fogc); scene.background.copy(fogc); cloudMat.uniforms.fogC.value.copy(fogc); mat.uniforms.fogC.value.copy(fogc); far.material.color.copy(fogc);
       (sd.v.y > -.05 ? sunL.position.copy(sd.v.clone().multiplyScalar(100).setY(Math.max(8, sd.v.y * 100))) : sunL.position.copy(moonV.clone().multiplyScalar(100).setY(Math.max(30, moonV.y * 100))));   // light from the moon's side at night sunL.intensity = .55 + 1.25 * day; sunL.color.copy(day > .05 ? mixC(C('#ffffff'), C('#FFB27A'), tw) : C('#B8C8F0'));
       ambL.intensity = 1.05 + .55 * day; ambL.color.copy(mixC(C('#9FB2E6'), C('#ffffff'), day)); litU.value = .5 + .5 * Math.max(day, tw * .6);   // at night the land stays softly lit, as if by moonlight
-      stars.material.opacity = Math.max(0, .85 - day * 1.6) * .6; realSky.setOpacity(Math.max(0, 1 - day * 1.8)); far.material.color.copy(mixC(C('#0A1220'), C('#2A3850'), day));
+      stars.material.opacity = Math.max(0, .85 - day * 1.6) * .6; realSky.setOpacity(Math.max(0, 1 - day * 1.8));
     }
     // -- wind: real wind for this place slants the rain and drifts faint streaks across the ground
     const WN = 360, wPos = new Float32Array(WN * 6), wP = Array.from({ length: WN }, () => ({ x: (Math.random() - .5) * 60, z: (Math.random() - .5) * 60, y: .8 + Math.random() * 3.5, life: Math.random() * 4 }));
