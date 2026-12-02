@@ -8,6 +8,7 @@
   let THREE = null, st = null;
 
   function level(r, g, b){
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 6) return 0;   // black, grey or white: the picture's text, marks and range lines, never rain (black used to read as the heaviest rain)
     let best = 0, bd = 1e9;
     for (let i = 0; i < LEVELS.length; i++){ const [R, G2, B] = LEVELS[i], d = (r - R) ** 2 + (g - G2) ** 2 + (b - B) ** 2; if (d < bd){ bd = d; best = i; } }
     return bd < 3000 ? best + 1 : 0;
