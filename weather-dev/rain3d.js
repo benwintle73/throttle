@@ -572,14 +572,15 @@
             float amt = m.r * deck * (1.0 - smoothstep(fadeR.x, fadeR.y, length(p.xz)));
             float st = smoothstep(.05, .55, I); amt = max(amt, st);
             if (amt < .025) { gH = -1.0; return 0.0; }
-            float base = m.g * 64.0 - st * 1.5, th = mix(2.2, 5.5, amt) + st * 7.5, h = (p.y - base) / th; gH = h;
+            float base = m.g * 64.0 - st * 1.5, hk = smoothstep(16.0, 26.0, base) * (1.0 - st);   // hk: high, icy cloud (above ~5 km) is a thin, see-through veil, not a heap
+            float th = mix(mix(2.2, 5.5, amt) + st * 7.5, 1.3, hk), h = (p.y - base) / th; gH = h;
             if (h < 0.0 || h > 1.0) return 0.0;
             float prof = smoothstep(0.0, .07, h) * smoothstep(1.0, .4, h);   // flat base, rounded billowing top
-            vec3 q = vec3(p.x * .05, p.y * .085, p.z * .05) + vec3(wind.x, 0.0, wind.y) * t * .01;
+            vec3 q = vec3(p.x * .05 * (1.0 - hk * .45), p.y * .085, p.z * .05 * (1.0 - hk * .2)) + vec3(wind.x, 0.0, wind.y) * t * .01;
             float n = texture(nz, q).r, c = clamp(amt * mix(.9, 1.08, sat), 0.0, 1.0);
             float s = clamp((n * prof - (1.0 - c)) / max(c, .06), 0.0, 1.0); if (s <= 0.0) return 0.0;
             float dn = texture(nz, q * 2.4 + vec3(.31, .17, .73)).g, er = (1.0 - dn) * .3 * (1.0 - h * .5);   // the edges eaten into wisps
-            return clamp((s - er) / (1.0 - er), 0.0, 1.0);
+            return clamp((s - er) / (1.0 - er), 0.0, 1.0) * (1.0 - hk * .8);
           }
           float hg(float c, float g){ float g2 = g * g; return (1.0 - g2) / pow(1.0 + g2 - 2.0 * g * c, 1.5); }
           void main(){
@@ -608,7 +609,7 @@
             float f = fh < 0.0 ? 0.0 : clamp((fh - fogN) / (fogF - fogN), 0.0, 1.0), al = (1.0 - T) * vis;
             gl_FragColor = vec4(mix(min(L, vec3(1.4)), fogC * (1.0 - T), f) * vis, al);
           }` }));
-      volMesh.frustumCulled = false; volMesh.renderOrder = 2; scene.add(volMesh); clouds.visible = false; buildVol();
+      volMesh.frustumCulled = false; volMesh.renderOrder = 2; window.r3Vol = { u: volU, cam }; scene.add(volMesh); clouds.visible = false; buildVol();
     }
 
     // rain: streaks spread over the zone; each one shows when the field under it is wet enough
