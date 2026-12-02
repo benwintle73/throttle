@@ -702,7 +702,7 @@
     function planeLabel(p){ const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 256; c.height = 64; x.font = '600 26px system-ui, -apple-system, sans-serif';
       const t = p.cs || p.reg || p.hex.toUpperCase(), wdt = Math.min(250, x.measureText(t).width + 22); x.fillStyle = 'rgba(14,20,34,.78)'; x.beginPath(); x.roundRect(3, 12, wdt, 40, 20); x.fill();
       x.fillStyle = '#fff'; x.fillText(t, 14, 42); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.1, .025, 1); sp.center.set(.06, -.4); sp.renderOrder = 6; return sp; }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.12, .03, 1); sp.center.set(.06, -.4); sp.renderOrder = 6; return sp; }
     function makePlane(p){ const g = new THREE.Group(); pGeo.forEach((ge, i) => g.add(new THREE.Mesh(ge, i === 4 ? pFinMat : pMat))); g.userData.mats = g.children.map(m => m); scene.add(g);
       const lb = planeLabel(p); scene.add(lb); return { ...p, g, lb, x: p.rx, z: p.rz, y: p.ry, seen: performance.now() }; }
     function dropPlane(id, o){ scene.remove(o.g); scene.remove(o.lb); o.lb.material.map.dispose(); o.lb.material.dispose(); planes.delete(id); }
@@ -729,7 +729,7 @@
         const tx = o.rx + dx * v * age, tz = o.rz + dz * v * age;   // where the last report says it is by now
         o.x += dx * v * dt + (tx - o.x) * Math.min(1, dt * .8); o.z += dz * v * dt + (tz - o.z) * Math.min(1, dt * .8);
         o.y += (Math.max(o.ry, hAt(o.x, o.z) + .3) - o.y) * Math.min(1, dt * .8);
-        const sc = Math.max(.12, Math.min(3, cam.position.distanceTo(o.g.position) * .022));
+        const sc = Math.max(.15, Math.min(4, cam.position.distanceTo(o.g.position) * .034));
         o.g.position.set(o.x, o.y, o.z); o.g.rotation.set(0, Math.atan2(dx, dz), 0); o.g.scale.setScalar(sc);
         const low = o.alt < 10000; o.g.children.forEach((m, i) => { if (i !== 4) m.material = low ? pMatLow : pMat; });
         o.lb.position.set(o.x, o.y + sc * .25, o.z); o.lb.visible = cam.position.distanceTo(o.g.position) < 70;
