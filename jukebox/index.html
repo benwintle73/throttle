@@ -148,6 +148,7 @@ button.row:hover{background:var(--card)}
 .status-strip.full{background:rgba(255,176,46,.16);border-color:rgba(255,176,46,.5);color:#ffd28a}
 .status-strip.ok{background:rgba(30,215,96,.12);border-color:rgba(30,215,96,.4)}
 .rt .yours.who{color:rgba(255,255,255,.55);text-transform:uppercase}
+.rq.times{background:rgba(255,128,77,.16);color:#ffb37a}.label.most{margin-top:18px}
 .gap-row{opacity:.6}.gap-ic{width:52px;height:52px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.07);font-size:20px;flex:none}
 .btn.party{background:linear-gradient(90deg,var(--pink),var(--orange));color:#fff}
 .sugg-wrap{text-align:center;padding:26px 10px 10px}
@@ -365,7 +366,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '8.0';
+const APP_VERSION = '8.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -675,6 +676,17 @@ $('#vol').addEventListener('change', e => { volDragging = false;
 /* ---------- adding songs ---------- */
 const trackMap = new Map();
 const EMPTY_SEARCH = `<div class="sugg-wrap"><h4>Search for a song or artist</h4><p>Find high-energy tracks to keep your workout moving.</p><div class="suggs"><button class="sugg" data-q="year:2025-2026 genre:pop">Top 40</button><button class="sugg" data-q='year:2024-2026 genre:"dance pop"'>High rotation</button><button class="sugg" data-q="genre:metal">Rock &amp; metal</button><button class="sugg" data-q="gym hip hop">Hip-hop &amp; rap</button><button class="sugg" data-q='genre:"dance pop"'>High-energy pop</button><button class="sugg" data-q="year:1980-1989 genre:rock">Classic 80s</button><button class="sugg" data-q="year:1990-1999 genre:dance">Classic 90s</button><button class="sugg" data-q="year:2000-2009">Classic 2000s</button></div></div>`;
+// guests: under the suggestions, the songs people at this jukebox ask for most (tap + to add, ♡ to save)
+function emptySearch() {
+  const top = GUEST ? (guestInfo?.top || []) : [];
+  if (!top.length) return EMPTY_SEARCH;
+  return EMPTY_SEARCH + '<div class="label most">🔥 Most requested</div>' +
+    top.map(s => trackRow(toTrack(s), { times: s.times })).join('');
+}
+function refreshEmptySearch() { // keep the list fresh while nobody's typing (doesn't touch real search results)
+  const box = $('#results');
+  if (!q && box.querySelector('.sugg-wrap') && document.activeElement !== $('#q')) box.innerHTML = emptySearch();
+}
 $('#results').addEventListener('click', e => {
   const sg = e.target.closest('.sugg'); if (!sg) return;
   e.stopPropagation();
@@ -794,7 +806,9 @@ async function pollInfo() {
   if (document.hidden) return;
   try {
     const j = await fn('info', { code: PARTY_CODE });
+    const topChanged = JSON.stringify(j.top || []) !== JSON.stringify(guestInfo?.top || []);
     guestInfo = j; clean = !!j.clean;
+    if (topChanged) refreshEmptySearch();
     if (!guestTick) guestTick = setInterval(() => { if (guestInfo?.paused_until) renderStatus(); }, 1000);
     hostStale = (j.host_age || 0) > 60; // the jukebox screen hasn't checked in for a minute: don't trust "now playing"
     const n = j.now;
@@ -956,7 +970,7 @@ function trackRow(t, opts = {}) {
   const rq = opts.static ? (opts.yours ? { mine: true } : opts.who ? { who: opts.who } : pickOf(t.uri)) : null;
   return `<${tag} class="row${blocked ? ' blocked' : ''}${opts.now ? ' now' : ''}${queued ? ' added' : ''}" data-uri="${esc(t.uri)}">
     <img src="${esc(imgOf(t))}" alt="" loading="lazy">
-    <span class="rt"><b>${esc(t.name)}</b><small>${t.explicit ? '<em class="e">E</em>' : ''}${esc(artists(t))}</small>${rq ? `<span class="rq${rq.mine ? ' mine' : ''}">${esc(reqLabel(rq))}</span>` : ''}</span>
+    <span class="rt"><b>${esc(t.name)}</b><small>${t.explicit ? '<em class="e">E</em>' : ''}${esc(artists(t))}</small>${opts.times ? `<span class="rq times">🔥 Requested ${opts.times}×</span>` : ''}${rq ? `<span class="rq${rq.mine ? ' mine' : ''}">${esc(reqLabel(rq))}</span>` : ''}</span>
     <span class="dur">${t.duration_ms ? fmt(t.duration_ms) : ''}</span>${GUEST && !opts.static ? `<span class="fav${isSaved(t.uri) ? ' on' : ''}" role="button" aria-label="Save to My list">${isSaved(t.uri) ? '♥' : '♡'}</span>` : ''}${opts.static ? '' : `<span class="add">${queued ? '✓' : '+'}</span>`}</${tag}>`;
 }
 document.querySelector('.panel').addEventListener('click', async e => {
@@ -986,7 +1000,7 @@ $('#q').addEventListener('input', e => { clearTimeout(searchT); searchT = setTim
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(searchT); search(e.target.value.trim(), 0); e.target.blur(); } });
 async function search(term, off) {
   const box = $('#results');
-  if (term.length < 2) { box.innerHTML = EMPTY_SEARCH; return; }
+  if (term.length < 2) { q = ''; box.innerHTML = emptySearch(); return; }
   q = term; offset = off;
   try {
     let items, hasNext;
