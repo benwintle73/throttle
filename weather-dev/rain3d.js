@@ -984,6 +984,31 @@
       if (selP === o){ selDraw(); planeCard(o, true); }
     }
     function hideTempLabel(){ if (!followName) return; const l = labels.find(q => q.name === followName && !q.home0); if (l){ l.sp.visible = false; l.gone = true; } }
+    // a real photo of this exact plane (Planespotters, by its transponder code or registration);
+    // failing that, a photo of the same type of plane (Wikipedia)
+    const TYPE_WIKI = { A318: 'Airbus_A318', A319: 'Airbus_A319', A320: 'Airbus_A320_family', A321: 'Airbus_A321', A19N: 'Airbus_A319neo', A20N: 'Airbus_A320neo_family', A21N: 'Airbus_A321neo',
+      A332: 'Airbus_A330', A333: 'Airbus_A330', A338: 'Airbus_A330neo', A339: 'Airbus_A330neo', A359: 'Airbus_A350', A35K: 'Airbus_A350', A388: 'Airbus_A380', A343: 'Airbus_A340', A346: 'Airbus_A340',
+      B712: 'Boeing_717', B733: 'Boeing_737_Classic', B734: 'Boeing_737_Classic', B737: 'Boeing_737_Next_Generation', B738: 'Boeing_737_Next_Generation', B739: 'Boeing_737_Next_Generation', B37M: 'Boeing_737_MAX', B38M: 'Boeing_737_MAX', B39M: 'Boeing_737_MAX',
+      B744: 'Boeing_747-400', B748: 'Boeing_747-8', B752: 'Boeing_757', B753: 'Boeing_757', B762: 'Boeing_767', B763: 'Boeing_767', B764: 'Boeing_767', B772: 'Boeing_777', B77L: 'Boeing_777', B77W: 'Boeing_777', B773: 'Boeing_777', B778: 'Boeing_777X', B779: 'Boeing_777X',
+      B788: 'Boeing_787_Dreamliner', B789: 'Boeing_787_Dreamliner', B78X: 'Boeing_787_Dreamliner', E170: 'Embraer_E-Jet_family', E75L: 'Embraer_E-Jet_family', E75S: 'Embraer_E-Jet_family', E190: 'Embraer_E-Jet_family', E195: 'Embraer_E-Jet_family', E290: 'Embraer_E-Jet_E2_family', E295: 'Embraer_E-Jet_E2_family',
+      CRJ2: 'Bombardier_CRJ100/200', CRJ7: 'Bombardier_CRJ700_series', CRJ9: 'Bombardier_CRJ700_series', DH8A: 'De_Havilland_Canada_Dash_8', DH8C: 'De_Havilland_Canada_Dash_8', DH8D: 'De_Havilland_Canada_Dash_8', AT72: 'ATR_72', AT76: 'ATR_72', AT75: 'ATR_72', AT45: 'ATR_42', AT46: 'ATR_42',
+      SF34: 'Saab_340', SB20: 'Saab_2000', F100: 'Fokker_100', F70: 'Fokker_70', BCS1: 'Airbus_A220', BCS3: 'Airbus_A220', B190: 'Beechcraft_1900', B350: 'Beechcraft_King_Air', BE20: 'Beechcraft_King_Air', BE9L: 'Beechcraft_King_Air', PC12: 'Pilatus_PC-12', PC24: 'Pilatus_PC-24',
+      C172: 'Cessna_172', C182: 'Cessna_182_Skylane', C208: 'Cessna_208_Caravan', C206: 'Cessna_206', C210: 'Cessna_210_Centurion', C152: 'Cessna_152', PA28: 'Piper_PA-28_Cherokee', PA31: 'Piper_PA-31_Navajo', PA44: 'Piper_PA-44_Seminole', SR22: 'Cirrus_SR22', SR20: 'Cirrus_SR20', DA40: 'Diamond_DA40_Diamond_Star', DA42: 'Diamond_DA42_Twin_Star', BE36: 'Beechcraft_Bonanza', BE58: 'Beechcraft_Baron',
+      GLF6: 'Gulfstream_G650', GLF5: 'Gulfstream_G550', GLEX: 'Bombardier_Global_Express', CL60: 'Bombardier_Challenger_600_series', C68A: 'Cessna_Citation_Latitude', C560: 'Cessna_Citation_V', C56X: 'Cessna_Citation_Excel', E55P: 'Embraer_Phenom_300', E50P: 'Embraer_Phenom_100', LJ45: 'Learjet_45', FA7X: 'Dassault_Falcon_7X',
+      EC35: 'Eurocopter_EC135', EC45: 'Eurocopter_EC145', AS50: 'Eurocopter_AS350_Écureuil', B06: 'Bell_206', R44: 'Robinson_R44', R22: 'Robinson_R22', AW39: 'AgustaWestland_AW139', S76: 'Sikorsky_S-76', B412: 'Bell_412', C130: 'Lockheed_C-130_Hercules', C30J: 'Lockheed_Martin_C-130J_Super_Hercules', C17: 'Boeing_C-17_Globemaster_III', P8: 'Boeing_P-8_Poseidon' };
+    const photoCache = new Map();
+    function planePhoto(o){
+      const k = o.hex; if (photoCache.has(k)) return photoCache.get(k);
+      photoCache.set(k, 'loading');
+      (async () => { let got = null;
+        const ps = async u => { try { const j = await (await fetch(u)).json(), p0 = j && j.photos && j.photos[0]; if (p0 && p0.thumbnail_large) return { src: p0.thumbnail_large.src, link: p0.link, by: p0.photographer, exact: true }; } catch {} return null; };
+        got = await ps(`https://api.planespotters.net/pub/photos/hex/${encodeURIComponent(k)}`);
+        if (!got && o.reg) got = await ps(`https://api.planespotters.net/pub/photos/reg/${encodeURIComponent(o.reg)}`);
+        if (!got && o.type && TYPE_WIKI[o.type.toUpperCase()]) try { const t = TYPE_WIKI[o.type.toUpperCase()], j = await (await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t)}`)).json();
+          const im = j.originalimage || j.thumbnail; if (im && im.source) got = { src: (j.thumbnail || im).source, link: j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page, by: 'Wikipedia', exact: false, title: j.title }; } catch {}
+        photoCache.set(k, got); const c = document.getElementById('r3Info'); if (c && !c.hidden && c._plane && c._plane.hex === k) planeCard(c._plane, true); })();
+      return 'loading';
+    }
     function planeCard(o, again){
       hidePop(); let c = document.getElementById('r3Info');
       if (!c){ c = document.createElement('div'); c.id = 'r3Info'; c.className = 'r3-info'; document.getElementById('r3Page').appendChild(c);
@@ -1000,7 +1025,8 @@
         route = `<div class="r3-route"><div><b>${code(from)}</b><small>${nm(from)}</small></div><div class="r3-rbar"><i style="width:${pct}%"></i><span style="left:${pct}%">✈</span></div><div><b>${code(to)}</b><small>${nm(to)}</small></div></div>
           <div class="r3-rline">${Math.round(flown).toLocaleString('en-AU')} km flown · ${Math.round(left).toLocaleString('en-AU')} km to go${eta ? ` · lands about ${eta} your time` : ''}</div>`;
       } else route = `<div class="r3-rline">${o.routeLoading ? 'Looking up its route…' : 'Route not known for this flight'}</div>`;
-      c.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button><h4>✈️ ${esc(o.cs || o.reg || o.hex.toUpperCase())}</h4>${route}
+      const ph = planePhoto(o), phH = ph === 'loading' ? '<div class="r3-pph r3-pph-l"></div>' : ph ? `<a class="r3-pph" href="${esc(ph.link || '#')}" target="_blank" rel="noopener"><img src="${esc(ph.src)}" alt="" loading="lazy"><span>${ph.exact ? `This plane · 📷 ${esc(ph.by || 'Planespotters')} / Planespotters.net` : `A plane like it (${esc(ph.title || o.type)}) · Wikipedia`}</span></a>` : '';
+      c.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button><h4>✈️ ${esc(o.cs || o.reg || o.hex.toUpperCase())}</h4>${phH}${route}
         <div class="r3-info-grid">
           <div><small>Altitude</small><b>${ft.toLocaleString('en-AU')} ft</b><span>${m.toLocaleString('en-AU')} m</span></div>
           <div><small>Speed</small><b>${Math.round(o.gs * 1.852)} km/h</b><span>${o.gs} knots</span></div>
