@@ -41,7 +41,7 @@ Details: `skyview360.github.io/README.md` and `CLAUDE.md` there.
 4. Open https://benwintle73.github.io/throttle/weather-dev/ in Chrome and check it (look at the console too).
    Phones/browsers can hold the old version: reload, or open with `?v=<anything>`.
 5. `tools/weather-release.sh 4.15 "what changed"` → copies `weather-dev/` to `weather/` and makes it live.
-- Current version: see `APP_VERSION` in `weather/index.html` (4.19 on 2 Dec 2026). Bump the minor number each release.
+- Current version: see `APP_VERSION` in `weather/index.html` (4.20 on 2 Dec 2026). Bump the minor number each release.
 - Always `git pull --rebase` before pushing (other apps in this repo get commits too). The scripts do this.
 
 ### SkyView changes (skyview360 repo)

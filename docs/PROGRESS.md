@@ -4,7 +4,7 @@ Tracks `docs/BRIEF.md` (Ben's master brief). Update this file as work lands: tic
 Rule for the brief: build on previews (`weather-dev/`, `skyview360.github.io/preview/`), ask Ben before making any of it live.
 Ordinary bug fixes can still go straight to live after testing (see AGENTS.md).
 
-Status at 2 Dec 2026 (6:40 pm): **live Weather 4.19 and SkyView engine 1.1.4** (both apps), SkyView360 shell 1.2.0, approved by Ben. SkyView360 shell 1.1.0.
+Status at 2 Dec 2026 (6:40 pm): **live Weather 4.20 and SkyView engine 1.1.4** (both apps), SkyView360 shell 1.2.0, approved by Ben. SkyView360 shell 1.1.0.
 Rollback: Weather `git revert` the 4.18 release commit; SkyView `tools/approve.sh 1.1.3` in skyview360.
 - 1.1.4: top area sits lower with a deeper backing (title no longer fades into the hazy map edge).
 - Open question for Ben: make viewing modes do more (Aviation goes high, Storm Watch flies to heavy rain, Cinematic tours favourites) or trim to Aviation + Cinematic.
