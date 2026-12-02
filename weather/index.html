@@ -349,7 +349,12 @@
   .r3-space{position:absolute;inset:0;z-index:60;background:#02040A}.r3-space canvas{display:block;width:100%;height:100%}
   .r3-shud{position:absolute;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 16px);color:#fff;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.7)}
   .r3-shud b{display:block;font-size:22px;font-weight:800}.r3-shud span{display:block;font-size:13.5px;opacity:.85;margin-top:4px}
-  .r3-sback{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 28px);padding:12px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(14,20,34,.75);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .r3-sbar{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 18px);display:flex;flex-direction:column;align-items:center;gap:10px;transition:opacity .4s}.r3-sbar.diving .r3-schips{opacity:.35;pointer-events:none}
+  .r3-schips{display:flex;gap:8px;overflow-x:auto;max-width:calc(100vw - 20px);padding:2px 10px;scrollbar-width:none}.r3-schips::-webkit-scrollbar{display:none}
+  .r3-schips button{flex:none;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(14,20,34,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .r3-schips button.on{background:#fff;color:#0E1422}
+  .r3-sbtns{display:flex;gap:10px}.r3-sdive{background:rgba(70,130,255,.85)!important}.r3-sdive:disabled{opacity:.5}
+  .r3-sback{padding:12px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(14,20,34,.75);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font:inherit;font-weight:700;cursor:pointer}
   .r3-hold svg{width:16px;height:16px}.r3-hold.on{background:#FF2E78!important;border-color:#FF2E78!important;color:#fff!important}
   .r3-planes{font-size:18px;line-height:1}.r3-planes::before{content:'🛫'}.r3-planes[aria-pressed=false]{opacity:.4;filter:grayscale(1)}
   .r3-planes{position:relative}
@@ -1631,6 +1636,7 @@
   .r3-find .r3-a i svg{width:18px;height:18px}.r3-find .r3-a i.star.on{color:#FFC94D}.r3-find .r3-a i.del{color:#FF7A7A}.r3-find .r3-a i.off{opacity:.25;pointer-events:none}
   .r3-find h6{display:flex;justify-content:space-between;align-items:center}.r3-find .r3-ed{border:0;background:none;color:#8FCBFF;font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;padding:2px 4px}
   .r3-find .r3-empty{font-size:13px;opacity:.6;margin:4px 8px 8px}.r3-find .r3-row:active{background:rgba(255,255,255,.1)}
+  @media (min-width:700px){ .r3-find{left:auto;width:440px;right:16px;max-height:min(70dvh,640px)} .r3-find .r3-row:hover{background:rgba(255,255,255,.07)} }
   .r3-find .r3-row b{font-size:15px;font-weight:600}.r3-find .r3-row small{display:block;font-size:12px;opacity:.6}
   .r3-fly{position:absolute;inset:0;opacity:0;transition:opacity .9s ease-in-out}.r3-fly canvas{display:block;width:100%;height:100%}
   .r3.flying .r3-msg,.r3.flying .r3-bot,.r3.flying .r3-cmp{display:none!important}
@@ -4850,7 +4856,7 @@ $('r3List').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b || r3Edit) return; r3Go(r3Pick(b.dataset.k));
 };
 // move SkyView to a place: stay on this map only if the place sits near its middle (or no better-placed radar exists); otherwise fly to the radar that centres it
-window.r3RadarFor = (lat, lon) => radar3D(lat, lon);   // SkyView asks for a better-placed radar when you fly to a town near the edge
+window.r3RadarFor = (lat, lon) => radar3D(lat, lon); window.r3PlaceName = (lat, lon) => placeName(lat, lon);   // SkyView asks for a better-placed radar when you fly to a town near the edge
 async function r3Move(p){
   if (Rain3D.goTo(p)) return 'here';
   const b = radar3D(p.lat, p.lon);
@@ -5866,7 +5872,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.02', APP_BUILT = '2026-12-02T01:50:32Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.03', APP_BUILT = '2026-12-02T01:57:13Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>

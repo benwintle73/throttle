@@ -1606,16 +1606,23 @@
   }
   // ===== Earth from space: look down from the ISS, Tiangong or Hubble as they really move, or see the whole planet from a weather satellite.
   // The Earth: NASA Blue Marble by day, city lights at night, lit by where the sun really is; live satellite cloud over Asia-Pacific and the Americas.
-  const SPACE = { iss: ['ISS (ZARYA)', 'International Space Station'], tiangong: ['CSS (TIANHE)', 'Tiangong space station'], hubble: ['HST', 'Hubble Space Telescope'],
-    himawari: [null, 'Himawari-9 weather satellite', 140.7], goesw: [null, 'GOES-West weather satellite', -137.2], goese: [null, 'GOES-East weather satellite', -75.2] };
+  const SPACE = { iss: ['ISS (ZARYA)', 'International Space Station', 0, '🛰️ ISS'], tiangong: ['CSS (TIANHE)', 'Tiangong space station', 0, '🛰️ Tiangong'], hubble: ['HST', 'Hubble Space Telescope', 0, '🔭 Hubble'],
+    himawari: [null, 'Himawari-9 weather satellite', 140.7, '🌏 Himawari'], goesw: [null, 'GOES-West weather satellite', -137.2, '🌎 GOES-West'], goese: [null, 'GOES-East weather satellite', -75.2, '🌎 GOES-East'] };
   let spaceSt = null;
   async function space(kind){
-    spaceClose(); const page = document.getElementById('r3Page'), view = document.getElementById('r3View'), cfg = SPACE[kind]; if (!cfg) return false;
+    spaceClose(); const page = document.getElementById('r3Page'), view = document.getElementById('r3View'), cfg0 = SPACE[kind]; if (!cfg0) return false; let cfg = cfg0, kindNow = kind;
     if (!THREE) THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
     const ov = document.createElement('div'); ov.className = 'r3-space'; view.after(ov); page.classList.add('spacing');
     const W = ov.clientWidth || innerWidth, H = ov.clientHeight || innerHeight, ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(W, H); ov.appendChild(ren.domElement);
     const hud = document.createElement('div'); hud.className = 'r3-shud'; hud.innerHTML = `<b>${cfg[1]}</b><span>Loading the Earth…</span>`; ov.appendChild(hud);
-    const back = document.createElement('button'); back.className = 'r3-sback'; back.textContent = '← Back to SkyView'; back.onclick = () => spaceClose(); ov.appendChild(back);
+    const bar = document.createElement('div'); bar.className = 'r3-sbar'; ov.appendChild(bar);
+    const chips = document.createElement('div'); chips.className = 'r3-schips'; bar.appendChild(chips);
+    chips.innerHTML = Object.entries(SPACE).map(([k, c]) => `<button data-k="${k}">${c[3]}</button>`).join('');
+    const markChip = () => chips.querySelectorAll('button').forEach(b2 => b2.classList.toggle('on', b2.dataset.k === kindNow));
+    chips.onclick = e => { const b2 = e.target.closest('button'); if (b2 && !dive) switchTo(b2.dataset.k); };
+    const btns = document.createElement('div'); btns.className = 'r3-sbtns'; bar.appendChild(btns);
+    const back = document.createElement('button'); back.className = 'r3-sback'; back.textContent = '← SkyView'; back.onclick = () => spaceClose(); btns.appendChild(back);
+    const diveB = document.createElement('button'); diveB.className = 'r3-sback r3-sdive'; diveB.textContent = '⬇ Dive down here'; diveB.onclick = () => diveAt(null); btns.appendChild(diveB);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(cfg[0] ? 70 : 20, W / H, .05, 4000); scene.background = new THREE.Color('#02040A');
     const RE = 100, KU = 6371 / RE, rad = Math.PI / 180;
     const V = (lat, lon, h = 0) => { const r = RE + h, la = lat * rad, lo = lon * rad; return new THREE.Vector3(r * Math.cos(la) * Math.sin(lo), r * Math.sin(la), r * Math.cos(la) * Math.cos(lo)); };
@@ -1660,30 +1667,85 @@
     };
     loadClouds(); const cloudTimer = setInterval(loadClouds, 10 * 60e3);
     // the spacecraft: real orbit from its published orbital elements
-    let sat = null; if (cfg[0]){ const all = await loadSats().catch(() => []); sat = (all || []).find(s2 => s2.name === cfg[0]) || null; if (!sat){ hud.querySelector('span').textContent = 'Couldn’t get its position right now'; } }
+    let sat = null;
+    const pickSat = async c => { sat = null; if (!c[0]) return; const all = await loadSats().catch(() => []); if (cfg !== c) return; sat = (all || []).find(s2 => s2.name === c[0]) || null; if (!sat) hud.querySelector('span').textContent = 'Couldn’t get its position right now'; };
     const posAt = when => { if (!sat) return null; const pv = satLib.propagate(sat.rec, when); if (!pv.position) return null; const gd = satLib.eciToGeodetic(pv.position, satLib.gstime(when));
       return { lat: satLib.degreesLat(gd.latitude), lon: satLib.degreesLong(gd.longitude), h: gd.height, v: pv.velocity ? Math.hypot(pv.velocity.x, pv.velocity.y, pv.velocity.z) * 3600 : 0 }; };
-    // look around: drag to turn, pinch or scroll to zoom
-    let yaw = 0, pitch = cfg[0] ? -.32 : 0, zoom = 1, drag = null;
+    // look around: drag to turn, pinch or scroll to zoom; zoom right in (or double-tap a spot) to dive down into SkyView there
+    let yaw = 0, pitch = cfg[0] ? -.32 : 0, zoom = 1, drag = null, dive = null, tr = null, lastTap = 0;
+    const ptrs = new Map(); let pinch0 = 0, zoom0 = 1;
+    const setZoom = z => { zoom = Math.max(.22, Math.min(2.5, z)); if (zoom <= .22 && !dive){ zoom = .5; diveAt(null); } };
     ren.domElement.style.touchAction = 'none';
-    ren.domElement.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; ren.domElement.setPointerCapture(e.pointerId); });
-    ren.domElement.addEventListener('pointermove', e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * .004; pitch = Math.max(-1.45, Math.min(.6, pitch - (e.clientY - drag[1]) * .004)); drag = [e.clientX, e.clientY]; });
-    ren.domElement.addEventListener('pointerup', () => { drag = null; });
-    ren.domElement.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.max(.35, Math.min(2.5, zoom * Math.exp(e.deltaY * .001))); }, { passive: false });
+    ren.domElement.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); ren.domElement.setPointerCapture(e.pointerId);
+      if (ptrs.size === 2){ const [p1, p2] = [...ptrs.values()]; pinch0 = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]); zoom0 = zoom; drag = null; } else drag = [e.clientX, e.clientY, e.clientX, e.clientY, performance.now()]; });
+    ren.domElement.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size === 2 && pinch0){ const [p1, p2] = [...ptrs.values()]; setZoom(zoom0 * pinch0 / Math.max(1, Math.hypot(p1[0] - p2[0], p1[1] - p2[1]))); return; }
+      if (!drag || dive) return; yaw -= (e.clientX - drag[0]) * .004 * zoom; pitch = Math.max(-1.45, Math.min(.6, pitch - (e.clientY - drag[1]) * .004 * zoom)); drag[0] = e.clientX; drag[1] = e.clientY; });
+    const up2 = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0;
+      if (drag && Math.hypot(e.clientX - drag[2], e.clientY - drag[3]) < 8 && performance.now() - drag[4] < 300){ const t = performance.now(); if (t - lastTap < 350){ lastTap = 0; const r = ren.domElement.getBoundingClientRect(); diveAt([(e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]); } else lastTap = t; }
+      drag = null; };
+    ren.domElement.addEventListener('pointerup', up2); ren.domElement.addEventListener('pointercancel', up2);
+    ren.domElement.addEventListener('wheel', e => { e.preventDefault(); if (!dive) setZoom(zoom * Math.exp(e.deltaY * .001)); }, { passive: false });
     const place = (lat, lon) => { const ns = lat >= 0 ? 'N' : 'S', ew = lon >= 0 ? 'E' : 'W'; return `${Math.abs(lat).toFixed(1)}°${ns} ${Math.abs(lon).toFixed(1)}°${ew}`; };
-    let raf = 0, hudT = 0, last = performance.now();
-    const loop = () => { raf = requestAnimationFrame(loop); const now = performance.now(), dt = (now - last) / 1000; last = now; sunU.value.copy(sunDir());
-      if (cfg[0]){ const p = posAt(new Date()), p2 = posAt(new Date(Date.now() + 120e3)); if (p && p2){
-          const P = V(p.lat, p.lon, p.h / KU), up = P.clone().normalize(), ahead = V(p2.lat, p2.lon, p.h / KU), fwd = ahead.sub(P).projectOnPlane(up).normalize(), right = new THREE.Vector3().crossVectors(fwd, up).normalize();
-          const dir = fwd.clone().applyAxisAngle(up, yaw); const r2 = new THREE.Vector3().crossVectors(dir, up).normalize(); dir.applyAxisAngle(r2, pitch);
-          cam.position.copy(P); cam.up.copy(up); cam.lookAt(P.clone().add(dir)); cam.fov = 70 * zoom; cam.updateProjectionMatrix();
-          if ((hudT -= dt) <= 0){ hudT = 1; hud.innerHTML = `<b>${cfg[1]}</b><span>${Math.round(p.h).toLocaleString('en-AU')} km up · ${Math.round(p.v).toLocaleString('en-AU')} km/h · over ${place(p.lat, p.lon)} · drag to look around</span>`; } } }
-      else { const lon = cfg[2] + yaw * 30, P = V(0, lon, 35786 / KU); cam.position.copy(P); cam.up.set(0, 1, 0); cam.lookAt(0, pitch * 40, 0); cam.fov = 20 * zoom; cam.updateProjectionMatrix();
-        if ((hudT -= dt) <= 0){ hudT = 2; hud.innerHTML = `<b>${cfg[1]}</b><span>35,786 km up, over the equator at ${Math.abs(cfg[2]).toFixed(1)}°${cfg[2] >= 0 ? 'E' : 'W'} · live clouds every 10 minutes · drag to look around</span>`; } }
+    // where the camera should be for the chosen spacecraft right now
+    const dum = new THREE.PerspectiveCamera(), say = (b2, t) => { hud.innerHTML = `<b>${b2}</b><span>${t}</span>`; };
+    const satPose = () => {
+      if (cfg[0]){ const p = posAt(new Date()), p2 = posAt(new Date(Date.now() + 120e3)); if (!p || !p2) return null;
+        const P = V(p.lat, p.lon, p.h / KU), up = P.clone().normalize(), ahead = V(p2.lat, p2.lon, p.h / KU), fwd = ahead.sub(P).projectOnPlane(up).normalize();
+        const dir = fwd.clone().applyAxisAngle(up, yaw); const r2 = new THREE.Vector3().crossVectors(dir, up).normalize(); dir.applyAxisAngle(r2, pitch);
+        dum.position.copy(P); dum.up.copy(up); dum.lookAt(P.clone().add(dir));
+        return { p: P, q: dum.quaternion.clone(), fov: 70 * zoom, msg: `${Math.round(p.h).toLocaleString('en-AU')} km up · ${Math.round(p.v).toLocaleString('en-AU')} km/h · over ${place(p.lat, p.lon)} · double-tap or zoom in to dive down` }; }
+      const lon = cfg[2] + yaw * 30, P = V(0, lon, 35786 / KU); dum.position.copy(P); dum.up.set(0, 1, 0); dum.lookAt(0, pitch * 40, 0);
+      return { p: P, q: dum.quaternion.clone(), fov: 20 * zoom, msg: `35,786 km up, over the equator at ${Math.abs(cfg[2]).toFixed(1)}°${cfg[2] >= 0 ? 'E' : 'W'} · live clouds every 10 min · double-tap or zoom in to dive down` }; };
+    const camPose = () => ({ p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov });
+    // in between two views: swing around the planet (never through it), rise or fall smoothly, turn the camera
+    const blendPose = (a, b, u) => { const ra = a.p.length(), rb = b.p.length(), d = a.p.clone().normalize().lerp(b.p.clone().normalize(), u);
+      if (d.lengthSq() < 1e-6) d.copy(b.p); d.normalize().multiplyScalar(ra * Math.pow(rb / ra, u)); return { p: d, q: a.q.clone().slerp(b.q, u), fov: a.fov + (b.fov - a.fov) * u }; };
+    const ease = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    function switchTo(k){ if (!SPACE[k] || k === kindNow) return; tr = { from: camPose(), t: 0, dur: 3.2 }; kindNow = k; cfg = SPACE[k]; yaw = 0; pitch = cfg[0] ? -.32 : 0; zoom = 1; hudT = 0; markChip(); say(cfg[1], 'On the way…'); pickSat(cfg); }
+    // ---- dive: from wherever you are, straight down to a spot on the Earth, then hand over to SkyView for that place
+    const raw = new THREE.Raycaster();
+    const groundAt = ndc => { raw.setFromCamera(new THREE.Vector2(...(ndc || [0, 0])), cam); const o = raw.ray.origin, dvec = raw.ray.direction, b2 = o.dot(dvec), c2 = o.lengthSq() - RE * RE, disc = b2 * b2 - c2;
+      let pt; if (disc >= 0 && -b2 - Math.sqrt(disc) > 0) pt = o.clone().addScaledVector(dvec, -b2 - Math.sqrt(disc)); else pt = o.clone().addScaledVector(dvec, Math.max(0, -b2)).normalize().multiplyScalar(RE);   // missed the Earth: the nearest bit of it
+      return { lat: Math.asin(pt.y / pt.length()) / rad, lon: Math.atan2(pt.x, pt.z) / rad }; };
+    // sharper ground for the last part of the dive
+    const patch = (lat, lon) => { const dLa = 3, dLo = 4, la0 = Math.max(-89, lat - dLa), la1 = Math.min(89, lat + dLa), lo0 = lon - dLo, lo1 = lon + dLo, mu = { value: blank };
+      const g = new THREE.SphereGeometry(RE * 1.0006, 48, 36, (lo0 + 180) * rad, (lo1 - lo0) * rad, (90 - la1) * rad, (la1 - la0) * rad); g.rotateY(-Math.PI / 2);
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { day: mu, sun: sunU, op: { value: 0 } }, transparent: true, depthWrite: false,
+        vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform sampler2D day; uniform vec3 sun; uniform float op; varying vec2 vUv; varying vec3 vN; void main(){ float d = dot(vN, sun); vec3 dc = (texture2D(day, vUv).rgb * 1.25 + vec3(0.0, 0.015, 0.04)) * (0.06 + 1.1 * smoothstep(-0.05, 0.35, d)); float e = smoothstep(0.0, 0.18, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y))); gl_FragColor = vec4(dc, e * op); }' }));
+      m.renderOrder = 1; scene.add(m);
+      const u = `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=BlueMarble_NextGeneration&CRS=EPSG:4326&BBOX=${la0},${lo0},${la1},${lo1}&WIDTH=1024&HEIGHT=768&FORMAT=image/jpeg&STYLES=`;
+      canvasTex(u).then(t => { mu.value = t; m.material.uniforms.op.value = 1; }).catch(() => {}); return m; };
+    async function diveAt(ndc){
+      if (dive) return; const g = groundAt(ndc), T = V(g.lat, g.lon), n = T.clone().normalize();
+      const north = new THREE.Vector3(0, 1, 0).projectOnPlane(n); if (north.lengthSq() < 1e-6) north.set(0, 0, 1); north.normalize();
+      const endP = T.clone().addScaledVector(n, 140 / KU).addScaledVector(north, -60 / KU);   // a little south of it, looking down and north
+      dum.position.copy(endP); dum.up.copy(n); dum.lookAt(T); const end = { p: endP, q: dum.quaternion.clone(), fov: 50 };
+      dive = { from: camPose(), end, t: 0, dur: 4.5, g, ready: false, name: null, pm: patch(g.lat, g.lon) }; diveB.disabled = true; bar.classList.add('diving');
+      say('Diving down…', place(g.lat, g.lon)); const me = dive;
+      const nmP = (window.r3PlaceName ? window.r3PlaceName(g.lat, g.lon) : Promise.resolve(null)).catch(() => null);
+      const bP = window.r3RadarFor ? Promise.resolve(window.r3RadarFor(g.lat, g.lon)).catch(() => null) : Promise.resolve(null);
+      const nm = await nmP; me.name = nm && nm.name && nm.name !== 'My location' ? nm.name : place(g.lat, g.lon); if (dive === me) say(`Diving to ${me.name}`, nm && nm.sub ? nm.sub : place(g.lat, g.lon));
+      const b2 = await bP; if (dive !== me) return;
+      if (!b2){ say('No weather map there', 'Try somewhere else'); diveUp(); return; }
+      try { await open(b2, { name: me.name, sub: nm && nm.sub || '', lat: g.lat, lon: g.lon }); } catch { if (dive === me){ say('Couldn’t load SkyView there', 'Try again in a moment'); diveUp(); } return; }
+      if (dive === me) me.ready = true; }
+    function diveUp(){ if (!dive) return; scene.remove(dive.pm); dive = null; tr = { from: camPose(), t: 0, dur: 3 }; diveB.disabled = false; bar.classList.remove('diving'); hudT = 2.5; }
+    let raf = 0, hudT = 0, last = performance.now(), leaving = false;
+    const apply = ps => { cam.position.copy(ps.p); cam.quaternion.copy(ps.q); cam.fov = ps.fov; cam.updateProjectionMatrix(); };
+    const loop = () => { raf = requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; sunU.value.copy(sunDir());
+      if (dive){ dive.t = Math.min(dive.dur, dive.t + dt); const u = ease(dive.t / dive.dur), ps = blendPose(dive.from, dive.end, u);
+          ps.q = dive.from.q.clone().slerp(dive.end.q, ease(Math.min(1, dive.t / (dive.dur * .45)))); apply(ps);
+          if (dive.t >= dive.dur && !dive.ready) say(`Landing at ${dive.name || '…'}`, 'Building SkyView…');
+          if (dive.t >= dive.dur && dive.ready && !leaving){ leaving = true; ov.style.transition = 'opacity 1.1s ease'; ov.style.opacity = '0'; setTimeout(() => { if (spaceSt === me2) spaceClose(); }, 1150); } }
+      else { const target = satPose();
+        if (target){ if (tr){ tr.t += dt; const u = ease(Math.min(1, tr.t / tr.dur)); apply(blendPose(tr.from, target, u)); if (tr.t >= tr.dur) tr = null; } else apply(target);
+          if ((hudT -= dt) <= 0 && !tr){ hudT = 1; say(cfg[1], target.msg); } } }
       ren.render(scene, cam); };
-    loop();
+    markChip(); pickSat(cfg).then(() => { const t0 = satPose(); if (t0) apply(t0); }); loop();
     const onRes = () => { const w = ov.clientWidth, h = ov.clientHeight; ren.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }; addEventListener('resize', onRes);
-    spaceSt = { stop(){ cancelAnimationFrame(raf); clearInterval(cloudTimer); removeEventListener('resize', onRes); ren.dispose(); ren.forceContextLoss(); ov.remove(); page.classList.remove('spacing'); } };
+    const me2 = spaceSt = { stop(){ cancelAnimationFrame(raf); clearInterval(cloudTimer); removeEventListener('resize', onRes); ren.dispose(); ren.forceContextLoss(); ov.remove(); page.classList.remove('spacing'); } };
     if (st && st.still) st.still(true);
     return true;
   }
