@@ -52,10 +52,10 @@ Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. P
 
 ## Stage 6 — Radar and SkyView
 - [ ] Radar upgrade (rings, playback speed, legends, tap for weather, full screen)
-- [ ] SkyView viewing modes: Explore, Aviation, Weather, Storm Watch, Cinematic, Night Earth (presets of the same engine)
-- [ ] Layer panel (grouped, remembered)
+- [x] SkyView viewing modes (engine next): Explore, Weather, Aviation, Storm Watch, Cinematic (controls hidden, Esc/"Show controls"), Earth from space; presets of the same engine, both apps
+- [x] Layers panel: Rain (radar), Clouds, Town names, Wind; remembered (`wx_r3_layers`); flights stay on the ✈ button
 - [ ] Weather timeline (past / now / forecast)
-- [ ] Real lightning data: investigate free sources (currently a visual effect only)
+- [ ] Real lightning data: free feeds (e.g. Blitzortung) don't allow reuse in a public app; BoM's lightning layer isn't an open feed. Stays a labelled visual effect for now (note in the Layers panel)
 - [x] Earlier SkyView work: plane photos, satellite clouds, Earth from space, flight search
 - Removed on purpose, don't bring back: volumetric clouds (off), radar edge ring option, ride-alongs
 
@@ -66,7 +66,8 @@ Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. P
 - [ ] Shared preferences via deep links / import-export
 
 ## Stage 8 — Performance
-- [ ] Graphics presets (Auto, Battery Saver, Low–Ultra) and adaptive quality
+- [x] SkyView graphics modes Auto / Battery saver (fewer pixels, 30 fps) / High (`sv_gfx`); Auto now sharpens again after a stretch of smooth frames
+- [ ] Weather app scenery: graphics presets beyond lite mode
 - [x] Lite mode no longer sticks forever (switches back when smooth; ignores hidden/unfocused checks)
 - [x] Open-Meteo 429s: Weather and engine skip it for an hour and use the backup; no duplicate forecast calls; engine caches town highs (2 h) and cloud grid (15 min)
 - [ ] Measure load time, FPS and memory before/after
