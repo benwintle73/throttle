@@ -790,7 +790,7 @@
         const tx = o.rx + dx * v * age, tz = o.rz + dz * v * age;   // where the last report says it is by now
         o.x += dx * v * dt + (tx - o.x) * Math.min(1, dt * .8); o.z += dz * v * dt + (tz - o.z) * Math.min(1, dt * .8);
         o.y += (Math.max(o.ry, hAt(o.x, o.z) + .3) - o.y) * Math.min(1, dt * .8);
-        const sc = Math.max(.15, Math.min(4, cam.position.distanceTo(o.g.position) * .036)) * o.g.userData.size;
+        const sc = Math.max(.15, Math.min(4, cam.position.distanceTo(o.g.position) * .05)) * o.g.userData.size;
         o.g.position.set(o.x, o.y, o.z); o.g.rotation.set(0, Math.atan2(dx, dz), 0); o.g.scale.setScalar(sc);
         o.g.userData.spin.forEach((m, i) => { m.rotation.y += dt * (i ? 31 : 29); });
       }
