@@ -11,7 +11,7 @@ Status at 2 Dec 2026: Weather 4.14, SkyView engine 1.0.2, SkyView360 shell 1.1.0
 - [x] Data sources and licences documented (skyview360 README)
 - [x] Rollback points: engine releases are immutable, `stable.json` keeps the previous version; Weather rollback = git revert
 - [x] Preview environments: `weather-dev/`, skyview360 `/preview/`, `engine/next/`
-- [ ] Written audit of the Weather app (features, themes, broken bits, performance baseline). Do this before Stage 3.
+- [x] Written audit of the Weather app: `docs/AUDIT.md` (2 Dec 2026)
 
 ## Stage 2 — Shared architecture and standalone SkyView
 - [x] GitHub org `skyview360` (used instead of `skyview`), site https://skyview360.github.io/
@@ -21,9 +21,12 @@ Status at 2 Dec 2026: Weather 4.14, SkyView engine 1.0.2, SkyView360 shell 1.1.0
 - [x] Weather loads SkyView from the shared engine (Weather 4.13)
 
 ## Stage 3 — Interface and usability
+- [x] Fixed: preview reload loop (release scripts rewrote the update checker); app updates now keep `?scenery`/`?wall`/place links
 - [ ] Desktop layout (not an enlarged phone layout; keep the scenery clear)
 - [ ] Theme-aware safe areas (don't cover the fisherman, UFO and sheep, mine structures)
-- [ ] Scenery-only mode and ambient display mode (warnings stay visible)
+- [x] Scenery mode (4.15-dev, preview): header button on screens ≥700px, More → Scenery mode on phones, `?scenery` link for wall/TV screens.
+  Clock + temp in the sky (tap or C to hide the clock), forecast warnings stay up, keeps the screen awake, full screen on computers, Esc exits.
+  Older `?wall` clock mode left as is.
 - [ ] Mobile/tablet pass (320px to tablet landscape; swipe between favourites; tap an hour for details)
 - [ ] Navigation review; Extras/Fun Zone grouping
 - [ ] Accessibility pass (contrast, focus, labels, reduced motion)
