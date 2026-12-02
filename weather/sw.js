@@ -1,6 +1,6 @@
 const PREFIX = self.registration.scope.includes('/weather-dev/') ? 'wxdev-v' : 'wx-v';
-const CACHE = PREFIX + '313';
-const SHELL = ['./', 'index.html', 'suncalc.js', 'quotes.js', 'fortunes.js', 'fun.js', 'saju.js', 'mind.js', 'movies.js', 'rain3d.js', 'puzzle-words.js', 'manifest.webmanifest', 'icon.svg'];
+const CACHE = PREFIX + '314';
+const SHELL = ['./', 'index.html', 'suncalc.js', 'quotes.js', 'fortunes.js', 'fun.js', 'saju.js', 'mind.js', 'movies.js', 'puzzle-words.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting()));
