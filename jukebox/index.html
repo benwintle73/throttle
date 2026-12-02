@@ -368,7 +368,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '8.2';
+const APP_VERSION = '8.3';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1381,8 +1381,9 @@ async function checkUpdate(opening = false) {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
     const { version } = await r.json();
     if (!newer(version, APP_VERSION)) return;
-    // the host screen updates itself when nobody is using it; guests get a button
-    if ((opening || !GUEST) && !document.querySelector('.backdrop') && document.activeElement?.id !== 'q') return updateNow();
+    // the host screen updates itself only when no music is playing (reloading the page stops its built-in speaker); guests get a button
+    const playingHere = !GUEST && state?.is_playing;
+    if ((opening || !GUEST) && !playingHere && !document.querySelector('.backdrop') && document.activeElement?.id !== 'q') return updateNow();
     $('#updateBar').classList.remove('hidden');
   } catch {}
 }
