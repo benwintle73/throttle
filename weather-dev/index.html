@@ -8,7 +8,31 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Weather</title>
 <script>/* repeat visit: hold the first paint until the saved forecast is drawn, so nothing jumps into place (failsafe 1.5 s) */try{if(localStorage.getItem('wx_snap')){document.documentElement.classList.add('boot');setTimeout(function(){document.documentElement.classList.remove('boot')},1500)}}catch(e){}</script>
-<style>html.boot body{visibility:hidden}</style>
+<style>html.boot body{visibility:hidden}
+  /* ---------- scenery mode: the weather steps aside so the scenery (and a small clock) has the screen. Warnings stay up. ---------- */
+  .scn{display:none}
+  body.scenic{cursor:default}
+  body.scenic.scn-idle{cursor:none}
+  body.scenic .app,body.scenic .bnav,body.scenic .ptr,body.scenic .updpill,body.scenic .stale-b,body.scenic #editDone{display:none!important}
+  body.scenic .scene{position:fixed!important;top:auto!important;bottom:0!important;left:0;right:0}
+  body.scenic .scn{display:block;position:fixed;inset:0;z-index:95;pointer-events:none;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.35)}
+  .scn-info{position:absolute;left:max(28px,env(safe-area-inset-left),3vw);top:max(22px,env(safe-area-inset-top),3.5vh);pointer-events:auto;cursor:pointer;max-width:min(560px,80vw);-webkit-tap-highlight-color:transparent}
+  .scn-t{font-weight:200;font-size:clamp(56px,11vh,150px);line-height:.95;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .scn-t small{font-size:.24em;font-weight:500;letter-spacing:0;margin-left:.18em;opacity:.85}
+  .scn-d{font-weight:600;font-size:clamp(14px,2.2vh,24px);opacity:.88;margin-top:8px}
+  .scn-w{font-weight:500;font-size:clamp(16px,2.8vh,30px);margin-top:6px}
+  .scn-w b{font-weight:700}
+  .scn.min .scn-t,.scn.min .scn-d{display:none}
+  .scn.min .scn-w{margin-top:0;font-size:clamp(15px,2.2vh,22px);opacity:.92}
+  .scn-al{display:none;margin-top:12px;padding:8px 14px;border-radius:14px;background:rgba(180,60,30,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-weight:600;font-size:clamp(13px,1.9vh,18px);text-shadow:none;width:max-content;max-width:100%}
+  .scn-al.amber{background:rgba(150,105,10,.72)}
+  .scn-al small{display:block;font-weight:500;opacity:.85;font-size:.8em;margin-top:2px}
+  .scn-x{position:absolute;right:max(18px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));pointer-events:auto;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.28);color:#fff;font:600 14px/1 'Outfit',system-ui,sans-serif;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;transition:opacity .6s}
+  .scn-x svg{width:16px;height:16px}
+  body.scn-idle .scn-x{opacity:0;pointer-events:none}
+  .scenicbtn{display:none}
+  @media (min-width:700px){ .scenicbtn{display:grid} }
+</style>
 <script>/* wide screens: switch to the dashboard before anything is drawn, so the header doesn't jump */try{var ns=/\/weather-dev\//.test(location.pathname)?'dev:':'',lay=localStorage.getItem(ns+'wx_layout')||localStorage.getItem('wx_layout');if(lay!=='"compact"'&&innerWidth>=720&&!(innerWidth>innerHeight&&innerHeight<=520))document.documentElement.classList.add('dashv')}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -1729,6 +1753,7 @@
       <i class="acct-dot" id="acctDot"></i>
     </button>
     <button class="icon-btn clockbtn" onclick="setLandPref('clock')" aria-label="Bedside clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></button>
+    <button class="icon-btn scenicbtn" onclick="scenic(true)" aria-label="Scenery mode" title="Scenery mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 19.5l6-8 4 5 3-3.5 6 6.5z"/><circle cx="16.5" cy="6.5" r="2"/></svg></button>
     <button class="icon-btn" id="searchBtn" aria-label="Search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
     </button>
@@ -1777,6 +1802,7 @@
 <div class="pz-win" id="pzWin"></div>
 <div class="toast" id="toast"></div>
 <div class="warp" id="warp"></div>
+<div class="scn" id="scn" aria-live="off"><div class="scn-info" id="scnInfo" onclick="scenicTap()" title="Tap to show or hide the clock"><div class="scn-t" id="scnT"></div><div class="scn-d" id="scnD"></div><div class="scn-w" id="scnW"></div><div class="scn-al" id="scnAl" role="alert"></div></div><button class="scn-x" onclick="scenic(false)" aria-label="Show the weather again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Show the weather</button></div>
 <div class="land" id="land"><div class="lt" id="landT"></div><div class="ld" id="landD"></div><div class="lw" id="landW"></div><button class="land-sw" onclick="setLandPref('dash')">Show the weather instead</button></div>
 <div class="defpop" id="defPop"></div>
 <nav class="bnav" id="bnav" aria-label="Sections">
@@ -2399,7 +2425,50 @@ function drawLand(){
     $('landW').innerHTML = `<b>${Math.round(c.temperature_2m)}°</b> · ${LABELS[c.weather_code] || ''}${current && current.name ? ` · ${esc(current.name)}` : ''}${there}`;
   }
 }
-setInterval(drawLand, 5000); setTimeout(drawLand, 0);   // right after startup (the river scene it may build is defined further down)
+setInterval(drawLand, 5000); setTimeout(drawLand, 0);
+
+/* ---------- scenery mode ---------- */
+let scnOn = false, scnLock = null, scnIdleT = 0;
+const scnFS = () => !phoneSize() && document.documentElement.requestFullscreen;
+async function scnWake(){ try{ if (scnOn && 'wakeLock' in navigator && !scnLock && !document.hidden){ scnLock = await navigator.wakeLock.request('screen'); scnLock.addEventListener('release', () => { scnLock = null; }); } }catch(e){} }
+function scnPoke(){ document.body.classList.remove('scn-idle'); clearTimeout(scnIdleT); if (scnOn) scnIdleT = setTimeout(() => document.body.classList.add('scn-idle'), 3500); }
+function scenic(on, fromLink){
+  on = !!on; if (on === scnOn) return; scnOn = on;
+  document.body.classList.toggle('scenic', on);
+  if (on){
+    $('scn').classList.toggle('min', !store.get('wx_scn_clock', true));
+    scrollTo(0, 0); drawScenic(); scnPoke(); scnWake();
+    if (!fromLink && scnFS() && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    clearTimeout(scnIdleT); document.body.classList.remove('scn-idle');
+    if (scnLock){ scnLock.release().catch(() => {}); scnLock = null; }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+}
+function scenicTap(){ const on = !store.get('wx_scn_clock', true); store.set('wx_scn_clock', on, true); $('scn').classList.toggle('min', !on); scnPoke(); }
+function drawScenic(){
+  if (!scnOn) return;
+  const n = new Date(), h = n.getHours(), m = String(n.getMinutes()).padStart(2, '0');
+  $('scnT').innerHTML = `${h % 12 || 12}:${m}<small>${h < 12 ? 'am' : 'pm'}</small>`;
+  $('scnD').textContent = n.toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
+  const d = lastData, al = $('scnAl');
+  if (!d || !d.current){ $('scnW').textContent = current && current.name ? current.name : ''; al.style.display = 'none'; return; }
+  const c = d.current;
+  $('scnW').innerHTML = `<b>${Math.round(c.temperature_2m)}°</b> · ${LABELS[c.weather_code] || ''}${current && current.name ? ` · ${esc(current.name)}` : ''}`;
+  let a = [];
+  try{ const key = c.time.slice(0, 13); let st = d.hourly.time.findIndex(t => t.slice(0, 13) >= key); if (st < 0) st = 0; a = weatherAlerts(d, st); }catch(e){}
+  if (a.length){
+    al.className = 'scn-al' + (a.some(x => x.lvl >= 2) ? '' : ' amber'); al.style.display = 'block';
+    al.innerHTML = `${a[0].icon} ${esc(a[0].t)}${a.length > 1 ? ` + ${a.length - 1} more` : ''}<small>From the forecast · tap “Show the weather” for details</small>`;
+  } else al.style.display = 'none';
+}
+setInterval(drawScenic, 5000);
+addEventListener('keydown', e => { if (!scnOn) return; if (e.key === 'Escape') scenic(false); else if (e.key === 'c' || e.key === 'C') scenicTap(); else scnPoke(); });
+['mousemove', 'pointerdown', 'touchstart'].forEach(t => addEventListener(t, () => { if (scnOn) scnPoke(); }, { passive: true }));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && scnOn && scnFS()) scenic(false); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) scnWake(); });
+if (/[?&]scenery\b/.test(location.search)) DOC_READY.then(() => scenic(true, true));
+   // right after startup (the river scene it may build is defined further down)
 addEventListener('resize', drawLand);
 addEventListener('orientationchange', () => setTimeout(drawLand, 200));
 // Straight-line distance from where you are to the place you're viewing
@@ -4931,6 +5000,7 @@ function moreHTML(){
     <button onclick="openCustomise()">${ic('<path d="M4 6h10M4 12h16M4 18h7"/><circle cx="17" cy="6" r="2"/><circle cx="14" cy="18" r="2"/>')}<span>Customise cards</span></button>
     <button onclick="openPlaces(true)">${ic('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>')}<span>Places</span></button>
     <button onclick="openAcct()">${ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>')}<span>Settings</span></button>
+    <button onclick="scenic(true)">${ic('<path d="M2.5 19.5l6-8 4 5 3-3.5 6 6.5z"/><circle cx="16.5" cy="6.5" r="2"/>')}<span>Scenery mode</span></button>
     <button onclick="setLandPref('clock', true)">${ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')}<span>Bedside clock</span></button>
   </section>`;
 }
@@ -5563,7 +5633,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.14-dev', APP_BUILT = '2026-12-02T01:49:40Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.15-dev', APP_BUILT = '2026-12-02T04:57:38Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
@@ -5809,7 +5879,7 @@ function checkForUpdate(){
   if (swReg) swReg.update().catch(()=>{});
   if (verChecking || !location.protocol.startsWith('http')) return; verChecking = true;
   fetch('index.html?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => {
-    const m = t.match(/APP_VERSION = '([\d.]+)'/); if (t) store.set('wx_upd_at', Date.now());
+    const m = t.match(/APP_VERSION = '4.15-dev'/); if (t) store.set('wx_upd_at', Date.now());
     if (m && m[1] !== APP_VERSION){ let tried = ''; try { tried = sessionStorage.getItem('wx_upd_try') || ''; } catch {} if (tried !== m[1]){ try { sessionStorage.setItem('wx_upd_try', m[1]); } catch {} offerUpdate(); } }
   }).catch(() => {}).finally(() => { verChecking = false; });
 }
@@ -5830,7 +5900,7 @@ function verHTML(msg){ return `${PREVIEW ? '<b class="pv-tag">PREVIEW · setting
 async function checkNow(btn){
   if (btn.disabled) return; btn.disabled = true; btn.classList.add('busy'); btn.innerHTML = verHTML('<i class="vspin"></i>Checking for updates…');
   try {
-    const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/APP_VERSION = '([\d.]+)'/); store.set('wx_upd_at', Date.now());
+    const t = await (await fetch('index.html?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/APP_VERSION = '4.15-dev'/); store.set('wx_upd_at', Date.now());
     if (m && m[1] !== APP_VERSION){ btn.innerHTML = verHTML(`<i class="vspin"></i>Updating to v${m[1]}…`); return applyUpdate(); }
     btn.innerHTML = verHTML('✓ You’re on the latest version');
   } catch { btn.innerHTML = verHTML('Couldn’t check — are you online?'); }

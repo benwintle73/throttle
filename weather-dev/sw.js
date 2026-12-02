@@ -1,5 +1,5 @@
 const PREFIX = self.registration.scope.includes('/weather-dev/') ? 'wxdev-v' : 'wx-v';
-const CACHE = PREFIX + '315';
+const CACHE = PREFIX + '316d1796187458';
 const SHELL = ['./', 'index.html', 'suncalc.js', 'quotes.js', 'fortunes.js', 'fun.js', 'saju.js', 'mind.js', 'movies.js', 'puzzle-words.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {
