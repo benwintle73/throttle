@@ -363,7 +363,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '7.0';
+const APP_VERSION = '7.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -459,7 +459,7 @@ async function login() {
   const verifier = rand(64), state = rand(16);
   store.set('verifier', verifier); store.set('state', state);
   const p = new URLSearchParams({ response_type: 'code', client_id: clientId, scope: SCOPES, redirect_uri: REDIRECT,
-    code_challenge_method: 'S256', code_challenge: await challenge(verifier), state });
+    code_challenge_method: 'S256', code_challenge: await challenge(verifier), state, show_dialog: 'true' }); // shows which Spotify account, with "Not you?" to switch
   location.href = 'https://accounts.spotify.com/authorize?' + p;
 }
 function saveTok(j) {
@@ -500,7 +500,8 @@ async function getToken() {
   if (Date.now() > tok.exp - 60000) await refresh();
   return tok.access;
 }
-function logout() { tok = null; store.del('token'); try { player?.disconnect(); } catch {} location.reload(); }
+function logout() { tok = null; store.del('token'); store.del('spBlocked'); spBlockedUntil = 0; // a Spotify pause belongs to the old account
+  try { player?.disconnect(); } catch {} location.reload(); }
 
 /* ---------- api ---------- */
 let spBlockedUntil = +(store.get('spBlocked') || 0);
