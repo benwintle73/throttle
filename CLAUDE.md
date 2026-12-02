@@ -16,5 +16,8 @@
 
 ## Deploying Weather
 
-- Preview first (`weather-dev/`, version `x.yy-dev`), test it in a real browser, then live (`weather/`) with `deploy-weather.sh`.
+- Preview first: edit `weather-dev/`, then `tools/weather-preview.sh X.YY "what changed"`; test it in a real browser;
+  then live with `tools/weather-release.sh X.YY "what changed"`.
 - Pull with rebase before pushing: this repo also gets commits from other projects (jukebox, santa…).
+
+Full handover (both repos, Supabase, data sources, Ben's preferences): **AGENTS.md**.
