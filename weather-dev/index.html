@@ -2552,7 +2552,7 @@ setInterval(drawLand, 5000); setTimeout(drawLand, 0);
    One scheduler for every theme. Each event says when it may happen (day/night, dry, calm…) and how rare it is.
    The first time you see one, a little "Spotted" note; the list lives in Settings › Appearance. ---------- */
 const LW_SVG = {
-  roo: `<svg viewBox="0 0 64 52"><g fill="#8A5634"><path d="M20 40c-5-10 0-24 13-25 7 0 11 4 13 9l3 5c2-3 4-6 5-10l2-5 2 1-1 4 3 1-3 2c-1 5-4 9-8 12l-4 5-3 5 9 2v2H31l-5-4z"/><path d="M21 38C13 42 6 47 0 50l1 2c7-2 14-6 21-10z"/><path d="M50 13l1-5 2 4zM53 12l3-5v5z"/></g><circle cx="54.6" cy="15" r=".9" fill="#2a1a10"/></svg>`,
+  roo: `<svg viewBox="0 0 64 52"><g fill="#A79A8E" stroke="#5E544C" stroke-width="1.2" stroke-linejoin="round"><path d="M20 40c-5-10 0-24 13-25 7 0 11 4 13 9l3 5c2-3 4-6 5-10l2-5 2 1-1 4 3 1-3 2c-1 5-4 9-8 12l-4 5-3 5 9 2v2H31l-5-4z"/><path d="M21 38C13 42 6 47 0 50l1 2c7-2 14-6 21-10z"/><path d="M50 13l1-5 2 4zM53 12l3-5v5z"/></g><circle cx="54.6" cy="15" r=".9" fill="#2a1a10"/></svg>`,
   cocky: `<svg viewBox="0 0 22 14"><path d="M1 8Q6 1 11 7Q16 1 21 8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="11" cy="7.6" r="2" fill="#fff"/><path d="M11.4 5.6l1.6-3 .3 2.6z" fill="#F7D046"/></svg>`,
   train: `<svg viewBox="0 0 150 34"><g fill="#3B2A26"><rect x="2" y="12" width="34" height="16" rx="2"/><rect x="26" y="4" width="12" height="24" rx="1.5"/><rect x="7" y="5" width="5" height="8"/><rect x="40" y="10" width="34" height="18" rx="2"/><rect x="77" y="10" width="34" height="18" rx="2"/><rect x="114" y="10" width="34" height="18" rx="2"/></g>
     <g fill="#F2D27A" opacity=".9"><rect x="44" y="14" width="6" height="5" rx="1"/><rect x="54" y="14" width="6" height="5" rx="1"/><rect x="64" y="14" width="6" height="5" rx="1"/><rect x="81" y="14" width="6" height="5" rx="1"/><rect x="91" y="14" width="6" height="5" rx="1"/><rect x="101" y="14" width="6" height="5" rx="1"/><rect x="118" y="14" width="6" height="5" rx="1"/><rect x="128" y="14" width="6" height="5" rx="1"/><rect x="138" y="14" width="6" height="5" rx="1"/><rect x="29" y="8" width="6" height="5" rx="1"/></g>
@@ -2600,7 +2600,7 @@ function lwFireworks(){
 function easterDate(y){ const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); }
 // the events. p = chance per 20-second check while the scene is on screen (1/30 ≈ every 10 min, 1/540 ≈ every 3 h)
 const LW_EVENTS = [
-  { id: 'roo', th: ['gold', 'classic', 'wild'], p: 1 / 45, ok: c => !c.wet && c.night < .6 && c.calm, run: () => { const d = Math.random() < .5 ? 1 : -1; lwRun('roo', { svg: LW_SVG.roo, w: 46, bottom: theme === 'gold' ? 30 : 34, dur: 9000, dir: d, hop: 9, tap: el => { el.getAnimations().forEach(a => { a.playbackRate = 2.2; }); } }); } },
+  { id: 'roo', th: ['gold', 'classic', 'wild'], p: 1 / 45, ok: c => !c.wet && c.night < .6 && c.calm, run: () => { const d = Math.random() < .5 ? 1 : -1; lwRun('roo', { svg: LW_SVG.roo, w: 58, bottom: theme === 'gold' ? 30 : 34, dur: 9000, dir: d, hop: 9, tap: el => { el.getAnimations().forEach(a => { a.playbackRate = 2.2; }); } }); } },
   { id: 'cocky', th: ['gold', 'classic', 'wild', 'murray'], p: 1 / 35, ok: c => !c.wet && c.night < .4, run: () => { const d = Math.random() < .5 ? 1 : -1, n = 3 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) setTimeout(() => lwRun('cocky', { svg: LW_SVG.cocky, w: 22, top: 20 + Math.random() * 60, dur: 11000 + Math.random() * 2000, dir: d, bob: 2, flap: 1 }), i * 380); } },
   { id: 'train', th: ['gold'], p: 1 / 240, ok: c => true, run: () => lwRun('train', { svg: LW_SVG.train, w: 170, bottom: 33, dur: 22000, dir: Math.random() < .5 ? 1 : -1 }) },
   { id: 'duck', th: ['murray'], p: 1 / 40, ok: c => c.night < .5, run: () => { const d = Math.random() < .5 ? 1 : -1; for (let i = 0; i < 4; i++) setTimeout(() => lwRun('duck', { svg: LW_SVG.duck, w: i ? 16 : 24, bottom: 12, dur: 40000, dir: d, bob: 6 }), i * 1200); } },
@@ -6106,7 +6106,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:09:48Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:12:27Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
