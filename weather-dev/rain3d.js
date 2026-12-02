@@ -1074,7 +1074,7 @@
       tickFlight(dt); tickPlanes(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);
-      if (sheet) sheet.material.opacity = .62 * visU.value * Math.min(1, deckU.value * 1.5);
+      if (sheet){ const above = Math.min(1, Math.max(0, (cam.position.y - sheet.position.y + 1) / 5)); sheet.material.opacity = .62 * visU.value * Math.min(1, deckU.value * 1.5) * above; sheet.visible = above > .01; }   // the sheet only shows when you're looking down on it
       cGeo.setDrawRange(0, deckU.value < .02 ? zone.length * 2 : cN);   // no cloud deck reported: skip its points entirely
       if (mode === 'orbit' && (closeT -= dt) < 0){ closeT = .6;   // zoomed in close: load sharp photos around the spot you're looking at
         const tx = orb.follow ? fc.x : orb.x, tz = orb.follow ? fc.z : orb.z, near = Math.hypot(cam.position.x - tx, cam.position.y - hAt(tx, tz), cam.position.z - tz) * cellKm;
