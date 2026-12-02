@@ -479,13 +479,13 @@
     deckPts.forEach(([x, z], k) => { const n2 = zone.length * 2 + k, cv = cover(x, z); cPos.set([x, TOP + .2 + (1 - cv) * 1.3 + Math.random() * .6, z], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = 1; cCov[n2] = cv; });
     const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1)); cGeo.setAttribute('cov', new THREE.BufferAttribute(cCov, 1)); const cLoc = new Float32Array(cN).fill(1), locAttr = new THREE.BufferAttribute(cLoc, 1); cGeo.setAttribute('loc', locAttr);
     const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };
-    const deckU = { value: 0 }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
+    const deckU = { value: 0 }, satU = { value: 0 }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { vis: visU, lit: litU, deck: deckU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
-      vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; attribute float loc; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
+      uniforms: { vis: visU, lit: litU, deck: deckU, sat: satU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; attribute float loc; uniform float sat; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd;
           float dl = deck * loc;   // loc: how cloudy the forecast is at this spot (nearby towns), deck: fades it in
-          float th = dl * .55;   // the cloudier it is, the more of the pattern fills in, but always broken up with gaps
+          float th = dl * mix(.55, .95, sat);   // the cloudier it is, the more of the pattern fills in (with satellite pictures, it follows them closely)
           float D = dl * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(${(half * .85).toFixed(1)}, ${(half * 1.35).toFixed(1)}, length(position.xz)));
           float C = dk > .5 ? D * .3 : I; vC = C;   // deck puffs follow the cloud cover; rain puffs follow the radar (full overcast stays a touch see-through)
           vec3 p = position; p.y += I * 1.6 + rnd * .4;
@@ -1050,17 +1050,47 @@
     // cloud cover across the whole area: forecasts on a 5 x 5 grid of spots, blended smoothly, so it's overcast where the towns around are overcast
     const cc01 = v => Math.max(0, Math.min(1, (v - 15) / 80));   // 15% or less: clear; 95%+: full cover
     let cloudField = null;
-    const getCloudField = () => { const [[s0, w0], [n0, e0]] = bom.bounds, N = 5, la = [], lo = [];
+    // real clouds from the weather satellites (NASA GIBS, infrared, every 10 minutes): Himawari over Asia-Pacific and Australia, GOES over the Americas.
+    // Colder (brighter) than the clear ground around it = cloud; the coloured very cold tops of storms = full cloud.
+    const SAT = lon => (lon >= 70 || lon < -175) ? ['Himawari_AHI_Band13_Clean_Infrared', 'Himawari-9'] : lon < -110 ? ['GOES-West_ABI_Band13_Clean_Infrared', 'GOES-West'] : lon < -30 ? ['GOES-East_ABI_Band13_Clean_Infrared', 'GOES-East'] : null;
+    let satName = null;
+    async function satField(){
+      const [[s0, w0], [n0, e0]] = bom.bounds, cy = (s0 + n0) / 2, cx = (w0 + e0) / 2, sat = SAT(cx); if (!sat) return null;
+      const hl = (n0 - s0) * .75, hw = (e0 - w0) * .75, b = [cy - hl, cx - hw, cy + hl, cx + hw], N = 192;   // a bit past the radar, where the deck thins out
+      const r = await fetch(`https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${sat[0]}&CRS=EPSG:4326&BBOX=${b.map(v => v.toFixed(3))}&WIDTH=${N}&HEIGHT=${N}&FORMAT=image/png&STYLES=`);
+      if (!r.ok) throw 0; const bmp = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = N;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); const d = x.getImageData(0, 0, N, N).data;
+      const vals = []; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && Math.abs(d[i] - d[i + 1]) + Math.abs(d[i] - d[i + 2]) < 7) vals.push(d[i]);
+      if (vals.length < N * N * .3) return null;   // mostly missing: don't trust it
+      vals.sort((a, b2) => a - b2); const lo = Math.max(85, Math.min(130, vals[Math.floor(vals.length * .15)] + 16)), hi = lo + 50;   // clear-ground brightness from the scene itself (warm by day, cooler at night)
+      const f = new Float32Array(N * N).fill(-1);
+      for (let i = 0, k = 0; i < d.length; i += 4, k++){ if (d[i + 3] <= 128) continue; const col = Math.abs(d[i] - d[i + 1]) + Math.abs(d[i] - d[i + 2]) >= 7;
+        f[k] = col ? 1 : Math.max(0, Math.min(1, (d[i] - lo) / (hi - lo))); }
+      satName = sat[1];
+      return (lat, lon) => { const u = (lon - b[1]) / (b[3] - b[1]) * (N - 1), v = (b[2] - lat) / (b[2] - b[0]) * (N - 1); if (u < 0 || v < 0 || u > N - 1 || v > N - 1) return -1;
+        const i = Math.min(N - 2, Math.floor(u)), j = Math.min(N - 2, Math.floor(v)), a = u - i, c2 = v - j, g = (xx, yy) => f[yy * N + xx];
+        const q = [g(i, j), g(i + 1, j), g(i, j + 1), g(i + 1, j + 1)]; if (q.some(z => z < 0)) return Math.max(...q);
+        return (q[0] * (1 - a) + q[1] * a) * (1 - c2) + (q[2] * (1 - a) + q[3] * a) * c2; };
+    }
+    const getCloudField = async () => { const [[s0, w0], [n0, e0]] = bom.bounds, N = 5, la = [], lo = [];
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ la.push((n0 - (n0 - s0) * j / (N - 1)).toFixed(3)); lo.push((w0 + (e0 - w0) * i / (N - 1)).toFixed(3)); }
-      fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=cloud_cover&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(arr => {
-        if (!st || !Array.isArray(arr) || arr.length !== N * N) return; const f = arr.map(o => o.current && o.current.cloud_cover != null ? cc01(o.current.cloud_cover) : null);
-        if (f.some(v => v == null)) return; cloudField = f;
-        const at = (u, v) => { u = Math.max(0, Math.min(N - 1.0001, u * (N - 1))); v = Math.max(0, Math.min(N - 1.0001, v * (N - 1))); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (x, y) => f[y * N + x];
-          return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
-        for (let k = zone.length * 2; k < cN; k++) cLoc[k] = at((cPos[k * 3] + half) / G, (cPos[k * 3 + 2] + half) / G);
-        locAttr.needsUpdate = true; deckGo.to = 1;
-      }).catch(() => {}); };
-    getCloudField(); const cloudTimer = setInterval(() => { if (st) getCloudField(); else clearInterval(cloudTimer); }, 30 * 60e3);
+      const [om, sf] = await Promise.allSettled([
+        fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=cloud_cover&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }),
+        satField() ]);
+      if (!st) return;
+      let f = null; const arr = om.status === 'fulfilled' ? om.value : null;
+      if (Array.isArray(arr) && arr.length === N * N){ f = arr.map(o => o.current && o.current.cloud_cover != null ? cc01(o.current.cloud_cover) : null); if (f.some(v => v == null)) f = null; }
+      const satAt = sf.status === 'fulfilled' ? sf.value : null;
+      if (!f && !satAt) return; if (f) cloudField = f;
+      const at = (u, v) => { if (!f) return 0; u = Math.max(0, Math.min(N - 1.0001, u * (N - 1))); v = Math.max(0, Math.min(N - 1.0001, v * (N - 1))); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, g = (x, y) => f[y * N + x];
+        return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
+      for (let k = zone.length * 2; k < cN; k++){ const u = (cPos[k * 3] + half) / G, v = (cPos[k * 3 + 2] + half) / G, fc0 = at(u, v);
+        const sv = satAt ? satAt(n0 - v * (n0 - s0), w0 + u * (e0 - w0)) : -1;
+        cLoc[k] = sv >= 0 ? Math.max(sv, fc0 * .6) : fc0; }   // satellite where we have it (low warm cloud it can miss comes from the forecast)
+      satU.value = satAt ? 1 : 0; locAttr.needsUpdate = true; deckGo.to = 1;
+      try { const cr = document.getElementById('r3Credit'); if (cr && satAt && !cr.textContent.includes('Clouds:')) cr.textContent += ` · Clouds: ${satName} via NASA GIBS`; } catch {}
+    };
+    getCloudField(); const cloudTimer = setInterval(() => { if (st) getCloudField(); else clearInterval(cloudTimer); }, 10 * 60e3);   // satellites send a new picture every 10 minutes
     startClock(null, guessOff);
     // -- the local time where you're looking (handy when you've flown somewhere in another time zone)
     function startClock(tz, off){
