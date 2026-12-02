@@ -8,7 +8,7 @@ V="${1:?version like 4.15}"; MSG="${2:?short description}"
 git pull -q --rebase --autostash origin main
 cp weather-dev/* weather/
 for f in weather/*; do [ -e "weather-dev/$(basename "$f")" ] || { echo "removing weather/$(basename "$f") (not in weather-dev)"; git rm -q "$f"; }; done
-sed -i.bak "s/APP_VERSION = '[^']*'/APP_VERSION = '$V'/; s/APP_BUILT = '[^']*'/APP_BUILT = '$(date -u +%Y-%m-%dT%H:%M:%SZ)'/" weather/index.html
+sed -i.bak "s/^const APP_VERSION = '[^']*'/const APP_VERSION = '$V'/; s/APP_BUILT = '[^']*'/APP_BUILT = '$(date -u +%Y-%m-%dT%H:%M:%SZ)'/" weather/index.html
 sed -i.bak "s/const CACHE = PREFIX + '[^']*'/const CACHE = PREFIX + '$(( ${V/./} - 99 ))'/" weather/sw.js
 rm -f weather/*.bak
 node tools/check-weather.mjs weather

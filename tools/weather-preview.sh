@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 V="${1:?version like 4.15}"; MSG="${2:?short description}"
 [[ "$V" =~ ^[0-9]+\.[0-9]+$ ]] || { echo "version must look like 4.15"; exit 1; }
-sed -i.bak "s/APP_VERSION = '[^']*'/APP_VERSION = '$V-dev'/; s/APP_BUILT = '[^']*'/APP_BUILT = '$(date -u +%Y-%m-%dT%H:%M:%SZ)'/" weather-dev/index.html
+sed -i.bak "s/^const APP_VERSION = '[^']*'/const APP_VERSION = '$V-dev'/; s/APP_BUILT = '[^']*'/APP_BUILT = '$(date -u +%Y-%m-%dT%H:%M:%SZ)'/" weather-dev/index.html
 sed -i.bak "s/const CACHE = PREFIX + '[^']*'/const CACHE = PREFIX + '$(( ${V/./} - 99 ))d$(date +%s)'/" weather-dev/sw.js
 rm -f weather-dev/*.bak
 node tools/check-weather.mjs weather-dev
