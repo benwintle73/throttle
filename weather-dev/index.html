@@ -1722,6 +1722,7 @@
 
 
 
+  .aq-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
   .bomw{margin:12px 0 0;border-radius:18px;background:rgba(150,105,10,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;text-shadow:none;overflow:hidden}
   .bomw.sev{background:rgba(175,45,30,.7)}
   .bw-head{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:0;color:inherit;text-align:left;cursor:pointer;font:inherit;min-height:48px}
@@ -2274,6 +2275,7 @@ function render(d){
         <div class="s">Sunset ${fmtTime(dy.sunset[0])}</div>
       </div>
       ${goldenTiles()}
+      ${aqTileHTML()}
       <div class="card stat">
         <h2>Moon</h2>
         <div class="moon-ico">${moonSVG(moonPhase().f, current.lat)}</div>
@@ -2320,7 +2322,7 @@ function render(d){
   buildClouds(kind(c.weather_code));
   updateSky();
   if (extrasState !== 'ready') loadExtras().then(refreshExtras);
-  loadBomW();
+  loadBomW(); loadAQ();
 }
 
 /* ---------- living sky ---------- */
@@ -2532,6 +2534,25 @@ setInterval(drawLand, 5000); setTimeout(drawLand, 0);
 
 
 
+
+/* ---------- air quality (modelled, CAMS via Open-Meteo): a tile in "Wind, UV & more" ---------- */
+let aq = { k: '', at: 0, v: null };
+const aqLabel = a => a <= 50 ? ['Good', '#4CD07D'] : a <= 100 ? ['Moderate', '#F2C94C'] : a <= 150 ? ['Poor for sensitive groups', '#F2994A'] : a <= 200 ? ['Unhealthy', '#EB5757'] : a <= 300 ? ['Very unhealthy', '#9B51E0'] : ['Hazardous', '#7E0023'];
+function aqTileHTML(){
+  const v = aq.k === `${current.lat},${current.lon}` ? aq.v : null;
+  if (!v) return `<div class="card stat" id="aqTile"><h2>Air quality</h2><div class="v" style="font-size:20px">${aq.err ? '—' : '…'}</div><div class="s">${aq.err ? 'Not available here' : 'Checking'}</div></div>`;
+  const [lbl, col] = aqLabel(v.aqi);
+  return `<div class="card stat" id="aqTile"><h2>Air quality</h2><div class="v">${r0(v.aqi)}<small>AQI</small></div><div class="s"><i class="aq-dot" style="background:${col}"></i>${lbl}</div><div class="s" style="opacity:.7;font-size:11.5px">PM2.5 ${v.pm25 != null ? r0(v.pm25) + ' µg/m³' : '—'} · modelled</div></div>`;
+}
+async function loadAQ(){
+  const k = `${current.lat},${current.lon}`; if (aq.k === k && Date.now() - aq.at < 30 * 60e3) return;
+  try {
+    const r = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${current.lat}&longitude=${current.lon}&current=us_aqi,pm2_5&timezone=auto`);
+    const j = await r.json(); if (!r.ok || !j.current || j.current.us_aqi == null) throw 0;
+    aq = { k, at: Date.now(), v: { aqi: j.current.us_aqi, pm25: j.current.pm2_5 } };
+  } catch { aq = { k, at: Date.now() - 20 * 60e3, v: null, err: true }; }
+  const el = $('aqTile'); if (el) el.outerHTML = aqTileHTML();
+}
 /* ---------- official warnings: the Bureau of Meteorology's current warnings for the state (via the weather-warnings function) ---------- */
 let bomW = { st: null, items: null, at: 0, err: false }, bomOpen = false;
 async function loadBomW(force){
@@ -5988,7 +6009,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T06:03:31Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T06:06:00Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
