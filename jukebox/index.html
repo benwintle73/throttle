@@ -368,7 +368,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '8.4';
+const APP_VERSION = '8.5';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
