@@ -5154,6 +5154,7 @@ function skyviewLib(){
       store, supabaseUrl: SB_URL, placeName,
       favs: () => saved, favsChanged: () => { store.set('wx_saved', saved); renderChips(); renderSave(); },
       openWeather: p => { load({ name: p.name, sub: '', lat: p.lat, lon: p.lon }); scrollTo(0, 0); },   // SkyView › town › Full forecast
+      closeLabel: 'Back to the weather',   // Settings › bottom button
       standaloneUrl: PREVIEW ? 'https://skyview360.github.io/preview/' : 'https://skyview360.github.io/',   // the ↗ button in SkyView opens the standalone app
       onMount: el => { watchOverlay(el); const mo = new MutationObserver(() => requestAnimationFrame(coverCheck)); mo.observe(el, { attributes: true, attributeFilter: ['class'] }); }
     });
@@ -6136,7 +6137,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.18', APP_BUILT = '2026-12-02T06:40:38Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.19', APP_BUILT = '2026-12-02T07:38:58Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
