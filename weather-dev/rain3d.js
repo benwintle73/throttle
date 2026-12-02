@@ -4,6 +4,28 @@
   const LEVELS = ['#F5F5FF','#B4B4FF','#7878FF','#1414FF','#00D8C3','#009690','#006666','#FFFF00','#FFC800','#FF9600','#FF6400','#FF0000','#C80000','#780000','#280000']
     .map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
   const G = 128;            // grid cells across the radar picture (1 km cells at 128 km)
+  // a tiling block of 3D noise for the clouds (billowing cells for the shape, finer cells for the wispy edges); made once
+  let cloudNz = null;
+  function cloudNoise3(){
+    if (cloudNz) return cloudNz; const N = 32, d = new Uint8Array(N * N * N * 4), fr = v => v - Math.floor(v);
+    const h3 = (x, y, z, s2) => fr(Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + s2 * 19.19) * 43758.5453);
+    const wr = (i, P) => ((i % P) + P) % P;
+    const vno = (x, y, z, P) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), sz = fz * fz * (3 - 2 * fz);
+      const g = (a, b, c) => h3(wr(ix + a, P), wr(iy + b, P), wr(iz + c, P), 1), l = (a, b, u) => a + (b - a) * u;
+      return l(l(l(g(0, 0, 0), g(1, 0, 0), sx), l(g(0, 1, 0), g(1, 1, 0), sx), sy), l(l(g(0, 0, 1), g(1, 0, 1), sx), l(g(0, 1, 1), g(1, 1, 1), sx), sy), sz); };
+    const wor = (x, y, z, P) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z); let m = 9;
+      for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++){ const X = ix + a, Y = iy + b, Z = iz + c, wx = wr(X, P), wy = wr(Y, P), wz = wr(Z, P);
+        const dx = X + h3(wx, wy, wz, 2) - x, dy = Y + h3(wx, wy, wz, 3) - y, dz = Z + h3(wx, wy, wz, 4) - z, q = dx * dx + dy * dy + dz * dz; if (q < m) m = q; }
+      return Math.min(1, Math.sqrt(m)); };
+    for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){ const u = x / N, v = y / N, w = z / N, k = ((z * N + y) * N + x) * 4;
+      const pf = (vno(u * 4, v * 4, w * 4, 4) * .55 + vno(u * 8, v * 8, w * 8, 8) * .3 + vno(u * 16, v * 16, w * 16, 16) * .15);
+      const w1 = 1 - wor(u * 3, v * 3, w * 3, 3), w2 = 1 - wor(u * 6, v * 6, w * 6, 6), w3 = 1 - wor(u * 12, v * 12, w * 12, 12), wf = w1 * .62 + w2 * .26 + w3 * .12;
+      const pw = Math.min(1, Math.max(0, (pf - (wf - 1)) / (2 - wf))), shape = Math.min(1, Math.max(0, (pw * .45 + wf * .75 - .18) * 1.15));
+      const det = w2 * .55 + w3 * .3 + (1 - wor(u * 16, v * 16, w * 16, 16)) * .15;
+      d[k] = Math.round(shape * 255); d[k + 1] = Math.round(det * 255); d[k + 3] = 255; }
+    const t = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+    return (cloudNz = t);
+  }
   const TOP = 8;            // cloud base height in scene units (heights are stretched so rain is easy to see)
   let THREE = null, st = null;
 
@@ -512,6 +534,81 @@
           col *= vec3(1.0, .99, .97) * (.3 + .7 * lit); col = mix(col, vec3(.9,.93,1.0) * 2.4, clamp(vF * 1.2, 0.0, 1.0));
           float f = clamp((vD - fogN) / (fogF - fogN), 0.0, 1.0); gl_FragColor = vec4(mix(col, fogC, f), a * 1.25 * (1.0 - f) * vis); }` });
     const clouds = new THREE.Points(cGeo, cloudMat); clouds.frustumCulled = false; clouds.renderOrder = 2; scene.add(clouds);
+
+    // ---- real 3D cloud: light is traced through a block of sky, so clouds have solid sunlit tops, flat grey bases,
+    // soft wispy edges and shade themselves. The forecast/satellite cover decides where (and how high) cloud forms;
+    // a tiling 3D noise gives it its billowing shape; rain cells grow tall, dark storm cloud.
+    const volOn = !!(renderer.capabilities.isWebGL2 && localStorage.getItem('wx_vol') !== '0');
+    const VS = 128, VE = G * 1.45, vD = new Uint8Array(VS * VS * 4), vAcc = new Float32Array(VS * VS * 3);
+    const volT = new THREE.DataTexture(vD, VS, VS, THREE.RGBAFormat); volT.magFilter = volT.minFilter = THREE.LinearFilter; volT.needsUpdate = true;
+    const volU = { vol: { value: volT }, nz: { value: null }, VE: { value: VE }, yR: { value: new THREE.Vector2(TOP - 1, TOP + 8) }, steps: { value: /Mobi|iPhone|iPad|Android/.test(navigator.userAgent) ? 30 : 44 },
+      sun: { value: new THREE.Vector3(0, 1, 0) }, t: { value: 0 }, deck: deckU, sat: satU, fadeR: fadeRU, lit: litU, vis: visU, wind: windU,
+      fogC: cloudMat.uniforms.fogC, fogN: cloudMat.uniforms.fogN, fogF: cloudMat.uniforms.fogF, flP: cloudMat.uniforms.flP, flA: cloudMat.uniforms.flA, ...fieldU };
+    let volMesh = null;
+    function buildVol(){
+      if (!volMesh) return; vAcc.fill(0); let lo = 1e9, hi = -1e9; const sc = VS / (2 * VE);
+      for (let k = zone.length * 2; k < cN; k++){ const am = cLoc[k]; const x = cPos[k * 3], y = cPos[k * 3 + 1] - cRnd[k] * .6, z = cPos[k * 3 + 2];
+        const fx = (x + VE) * sc - .5, fz = (z + VE) * sc - .5, ix = Math.round(fx), iz = Math.round(fz);
+        for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++){ const X = ix + dx, Z = iz + dz; if (X < 0 || Z < 0 || X >= VS || Z >= VS) continue;
+          const w = Math.exp(-((X - fx) ** 2 + (Z - fz) ** 2) / 1.6), i = (Z * VS + X) * 3; vAcc[i] += w * am; vAcc[i + 1] += w * y; vAcc[i + 2] += w; } }
+      for (let i = 0; i < VS * VS; i++){ const w = vAcc[i * 3 + 2], am = w > .05 ? vAcc[i * 3] / w : 0, b = w > .05 ? vAcc[i * 3 + 1] / w : TOP + 1;
+        vD[i * 4] = Math.round(Math.min(1, am) * 255); vD[i * 4 + 1] = Math.round(Math.min(1, Math.max(0, b / 64)) * 255); vD[i * 4 + 3] = 255;
+        if (am > .03){ lo = Math.min(lo, b); hi = Math.max(hi, b); } }
+      volT.needsUpdate = true; if (lo > hi){ lo = TOP; hi = TOP + 1; }
+      const y0 = Math.max(.5, lo - 2.5), y1 = hi + 6.5 + (zone.length ? 7.5 : 0); volU.yR.value.set(y0, y1); volMesh.position.y = (y0 + y1) / 2; volMesh.scale.y = y1 - y0;
+    }
+    if (volOn){
+      volU.nz.value = cloudNoise3();
+      volMesh = new THREE.Mesh(new THREE.BoxGeometry(2 * VE, 1, 2 * VE), new THREE.ShaderMaterial({ uniforms: volU, transparent: true, depthWrite: false, premultipliedAlpha: true, side: THREE.FrontSide,
+        vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+        fragmentShader: FIELD + `
+          precision highp sampler3D;
+          uniform sampler2D vol; uniform sampler3D nz; uniform float VE; uniform vec2 yR; uniform float steps; uniform vec3 sun; uniform float t; uniform float deck; uniform float sat; uniform vec2 fadeR;
+          uniform float lit; uniform float vis; uniform vec2 wind; uniform vec3 fogC; uniform float fogN; uniform float fogF; uniform vec3 flP; uniform float flA;
+          varying vec3 vW; float gH; float gI;
+          float dens(vec3 p){
+            vec4 m = texture2D(vol, (p.xz + VE) / (2.0 * VE));
+            float I = (abs(p.x) < halfG && abs(p.z) < halfG) ? rainAt(p.xz) : 0.0; gI = I;
+            float amt = m.r * deck * (1.0 - smoothstep(fadeR.x, fadeR.y, length(p.xz)));
+            float st = smoothstep(.05, .55, I); amt = max(amt, st);
+            if (amt < .025) { gH = -1.0; return 0.0; }
+            float base = m.g * 64.0 - st * 1.5, th = mix(2.2, 5.5, amt) + st * 7.5, h = (p.y - base) / th; gH = h;
+            if (h < 0.0 || h > 1.0) return 0.0;
+            float prof = smoothstep(0.0, .07, h) * smoothstep(1.0, .4, h);   // flat base, rounded billowing top
+            vec3 q = vec3(p.x * .05, p.y * .085, p.z * .05) + vec3(wind.x, 0.0, wind.y) * t * .01;
+            float n = texture(nz, q).r, c = clamp(amt * mix(.9, 1.08, sat), 0.0, 1.0);
+            float s = clamp((n * prof - (1.0 - c)) / max(c, .06), 0.0, 1.0); if (s <= 0.0) return 0.0;
+            float dn = texture(nz, q * 3.3 + vec3(.31, .17, .73)).g, er = (1.0 - dn) * .4 * (1.0 - h * .4);   // the edges eaten into wisps
+            return clamp((s - er) / (1.0 - er), 0.0, 1.0);
+          }
+          float hg(float c, float g){ float g2 = g * g; return (1.0 - g2) / pow(1.0 + g2 - 2.0 * g * c, 1.5); }
+          void main(){
+            vec3 ro = cameraPosition, rd = normalize(vW - ro), iv = 1.0 / rd;
+            vec3 a0 = (vec3(-VE, yR.x, -VE) - ro) * iv, a1 = (vec3(VE, yR.y, VE) - ro) * iv, tn = min(a0, a1), tx = max(a0, a1);
+            float ta = max(max(tn.x, tn.y), max(tn.z, 0.0)), tb = min(min(tx.x, tx.y), tx.z);
+            if (tb <= ta) discard; tb = min(tb, ta + fogF);
+            float dt0 = max((tb - ta) / steps, .22), jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            float cs = dot(rd, sun), ph = mix(hg(cs, .6), hg(cs, -.25), .35) * .55 + .25;
+            vec3 sunC = vec3(1.0, .95, .86) * (.25 + 2.1 * lit * smoothstep(-.05, .15, sun.y)), skyC = mix(vec3(.18, .21, .3), vec3(.62, .7, .86), lit);
+            float T = 1.0, fh = -1.0, tt = ta + dt0 * jit; vec3 L = vec3(0.0);
+            for (int i = 0; i < 120; i++){
+              if (tt > tb || T < .02 || float(i) > steps * 2.2) break;
+              vec3 p = ro + rd * tt; float d = dens(p);
+              if (d > .002){
+                if (fh < 0.0) fh = tt; float h = gH, I = gI, sig = d * 1.7;
+                float ld = 0.0; for (int j = 1; j <= 3; j++) ld += dens(p + sun * (float(j) * 1.1));
+                float Tl = exp(-ld * 1.1 * 1.7), pw = 1.0 - exp(-d * 5.0), dark = smoothstep(.15, .85, I);
+                vec3 S = sunC * Tl * ph * (.6 + .8 * pw) + skyC * (.45 + .55 * clamp(h, 0.0, 1.0));   // sunlit tops, sky-lit sides, grey bases
+                S *= mix(1.0, .32, dark); S += vec3(.9, .93, 1.0) * 3.0 * flA * exp(-dot(p.xz - flP.xz, p.xz - flP.xz) / 40.0);
+                float a = exp(-sig * dt0); L += T * (1.0 - a) * S; T *= a; tt += dt0;
+              } else tt += gH < 0.0 ? dt0 * 2.5 : dt0 * 1.4;   // clear sky: hurry on
+            }
+            if (T > .996) discard;
+            float f = fh < 0.0 ? 0.0 : clamp((fh - fogN) / (fogF - fogN), 0.0, 1.0), al = (1.0 - T) * vis;
+            gl_FragColor = vec4(mix(min(L, vec3(1.4)), fogC * (1.0 - T), f) * vis, al);
+          }` }));
+      volMesh.frustumCulled = false; volMesh.renderOrder = 2; scene.add(volMesh); clouds.visible = false; buildVol();
+    }
 
     // rain: streaks spread over the zone; each one shows when the field under it is wet enough
     const per = Math.max(2, Math.min(16, Math.floor(80000 / Math.max(1, zone.length))));
@@ -1090,7 +1187,7 @@
       tickFlight(dt); tickPlanes(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);
-      if (sheet){ const above = Math.min(1, Math.max(0, (cam.position.y - sheet.position.y + 1) / 5)); sheet.material.opacity = .62 * visU.value * Math.min(1, deckU.value * 1.5) * above; sheet.visible = above > .01; }   // the sheet only shows when you're looking down on it
+      if (sheet){ const above = Math.min(1, Math.max(0, (cam.position.y - sheet.position.y + 1) / 5)); sheet.material.opacity = .62 * visU.value * Math.min(1, deckU.value * 1.5) * above; sheet.visible = above > .01 && !volMesh; }   // the sheet only shows when you're looking down on it
       cGeo.setDrawRange(0, deckU.value < .02 ? zone.length * 2 : cN);   // no cloud deck reported: skip its points entirely
       if (mode === 'orbit' && (closeT -= dt) < 0){ closeT = .6;   // zoomed in close: load sharp photos around the spot you're looking at
         const tx = orb.follow ? fc.x : orb.x, tz = orb.follow ? fc.z : orb.z, near = Math.hypot(cam.position.x - tx, cam.position.y - hAt(tx, tz), cam.position.z - tz) * cellKm;
@@ -1098,7 +1195,8 @@
       // keep it smooth on phones: if frames come slowly, draw at a lower resolution
       perf.n++; perf.t += (now - perf.last) / 1000; perf.last = now;
       if (pageEl.classList.contains('flying')){ perf.n = 0; perf.t = 0; } else if (perf.t > 2){ const fps = perf.n / perf.t; perf.n = 0; perf.t = 0; const pr = renderer.getPixelRatio();
-        if (fps < 45 && pr > .61){ renderer.setPixelRatio(Math.max(.6, pr - .25)); renderer.setSize(host.clientWidth, host.clientHeight); } }
+        if (volMesh && fps < 45 && volU.steps.value > 18) volU.steps.value -= 6; else if (volMesh && fps > 57 && volU.steps.value < 44) volU.steps.value += 4;
+        else if (fps < 45 && pr > .61){ renderer.setPixelRatio(Math.max(.6, pr - .25)); renderer.setSize(host.clientWidth, host.clientHeight); } }
       if (mode === 'map'){ if (rideK) rideHide(); mapCam(dt); }
       else {
         mT += dt; if (orbA === null) orbA = Math.atan2(dir.z, dir.x) + Math.PI; if (!flight && !pts.size){ orb.spin += ((rideOn() || window.r3Hold ? 0 : (orb.spinT ?? .12)) - orb.spin) * Math.min(1, dt * 1.5); orbA += dt * orb.spin; }   // speed changes ease in, never a sudden whirl
@@ -1114,6 +1212,8 @@
       scene.fog.far = 170 + cam.position.y * 2; scene.fog.near = 60 + cam.position.y;
       cloudMat.uniforms.fogN.value = mat.uniforms.fogN.value = scene.fog.near; cloudMat.uniforms.fogF.value = mat.uniforms.fogF.value = scene.fog.far;
       cloudMat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
+      if (volMesh){ volU.t.value = now / 1000; volU.sun.value.copy(sunV); const cp = cam.position, inside = Math.abs(cp.x) < VE && Math.abs(cp.z) < VE && cp.y > volU.yR.value.x - cam.near * 2 && cp.y < volU.yR.value.y + cam.near * 2;
+        const sd = inside ? THREE.BackSide : THREE.FrontSide; if (volMesh.material.side !== sd){ volMesh.material.side = sd; volMesh.material.needsUpdate = true; } }
       mat.uniforms.t.value = now / 1000; dot.position.y = TOP + 2.2 + Math.sin(now / 400) * .2;
       // while the globe flight covers this view, draw it only now and then (enough to have everything loaded onto the graphics chip) so the flight gets the phone's full attention
       const hidden = pageEl.classList.contains('flying'); hidN = hidden ? hidN + 1 : 0;
@@ -1248,7 +1348,7 @@
     const getWx = (tries) => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&wind_speed_unit=kmh&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
       if (j.timezone){ placeTZ = j.timezone; lastLabel = ''; startClock(j.timezone, j.utc_offset_seconds); }   // redraw the timeline in local time
       const c = j.current; if (!c) return; wKmh = c.wind_speed_10m;
-      if (c.cloud_cover != null && !cloudField && !satU.value){ cLoc.fill(1, zone.length * 2); locAttr.needsUpdate = true; deckGo.to = cc01(c.cloud_cover); }   // until the area forecast arrives: this town's cover everywhere
+      if (c.cloud_cover != null && !cloudField && !satU.value){ cLoc.fill(1, zone.length * 2); locAttr.needsUpdate = true; deckGo.to = cc01(c.cloud_cover); buildVol(); }   // until the area forecast arrives: this town's cover everywhere
       const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
       windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
       const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
@@ -1323,7 +1423,7 @@
         cPos[k * 3 + 1] = hkm > 0 ? Math.max(hAt(x0, z0) + 1.2, hAt(x0, z0) + (hkm * 1000 - 250 * (1 + cRnd[k])) / (2000 / TOP)) + cRnd[k] * .6 : cY0[k]; }
       cGeo.attributes.position.needsUpdate = true; cGeo.computeBoundingSphere();   // satellite where we have it (low warm cloud it can miss comes from the forecast, inside the radar)
       if (satF) try { buildSheet(satF); } catch (err){ r3Report(err); }
-      satU.value = satAt ? 1 : 0; fadeRU.value.set(satAt ? G * 1.25 : half * .85, satAt ? G * 1.45 : half * 1.35); locAttr.needsUpdate = true; deckGo.to = 1;   // with a satellite picture the cloud carries on past the radar
+      satU.value = satAt ? 1 : 0; fadeRU.value.set(satAt ? G * 1.25 : half * .85, satAt ? G * 1.45 : half * 1.35); locAttr.needsUpdate = true; deckGo.to = 1; buildVol();   // with a satellite picture the cloud carries on past the radar
       try { const cr = document.getElementById('r3Credit'); if (cr && satAt && !cr.textContent.includes('Clouds:')) cr.textContent += ` · Clouds: ${satName} via NASA GIBS`; } catch {}
     };
     getCloudField(); const cloudTimer = setInterval(() => { if (st) getCloudField(); else clearInterval(cloudTimer); }, 10 * 60e3);   // satellites send a new picture every 10 minutes
