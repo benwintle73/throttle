@@ -578,7 +578,7 @@
             vec3 q = vec3(p.x * .05, p.y * .085, p.z * .05) + vec3(wind.x, 0.0, wind.y) * t * .01;
             float n = texture(nz, q).r, c = clamp(amt * mix(.9, 1.08, sat), 0.0, 1.0);
             float s = clamp((n * prof - (1.0 - c)) / max(c, .06), 0.0, 1.0); if (s <= 0.0) return 0.0;
-            float dn = texture(nz, q * 3.3 + vec3(.31, .17, .73)).g, er = (1.0 - dn) * .4 * (1.0 - h * .4);   // the edges eaten into wisps
+            float dn = texture(nz, q * 2.4 + vec3(.31, .17, .73)).g, er = (1.0 - dn) * .3 * (1.0 - h * .5);   // the edges eaten into wisps
             return clamp((s - er) / (1.0 - er), 0.0, 1.0);
           }
           float hg(float c, float g){ float g2 = g * g; return (1.0 - g2) / pow(1.0 + g2 - 2.0 * g * c, 1.5); }
@@ -587,17 +587,18 @@
             vec3 a0 = (vec3(-VE, yR.x, -VE) - ro) * iv, a1 = (vec3(VE, yR.y, VE) - ro) * iv, tn = min(a0, a1), tx = max(a0, a1);
             float ta = max(max(tn.x, tn.y), max(tn.z, 0.0)), tb = min(min(tx.x, tx.y), tx.z);
             if (tb <= ta) discard; tb = min(tb, ta + fogF);
-            float dt0 = max((tb - ta) / steps, .22), jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            float qs = 40.0 / steps, jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));   // smooth dither, no grain
             float cs = dot(rd, sun), ph = mix(hg(cs, .6), hg(cs, -.25), .35) * .55 + .25;
             vec3 sunC = vec3(1.0, .95, .86) * (.25 + 2.1 * lit * smoothstep(-.05, .15, sun.y)), skyC = mix(vec3(.18, .21, .3), vec3(.62, .7, .86), lit);
-            float T = 1.0, fh = -1.0, tt = ta + dt0 * jit; vec3 L = vec3(0.0);
-            for (int i = 0; i < 120; i++){
-              if (tt > tb || T < .02 || float(i) > steps * 2.2) break;
+            float T = 1.0, fh = -1.0, tt = ta + clamp(ta * .01, .22, 2.0) * qs * jit; vec3 L = vec3(0.0);
+            for (int i = 0; i < 160; i++){
+              if (tt > tb || T < .02) break;
+              float dt0 = clamp(tt * .01, .22, 2.0) * qs;   // finer steps up close, longer ones far away
               vec3 p = ro + rd * tt; float d = dens(p);
               if (d > .002){
-                if (fh < 0.0) fh = tt; float h = gH, I = gI, sig = d * 1.7;
+                if (fh < 0.0) fh = tt; float h = gH, I = gI, sig = d * 3.2;
                 float ld = 0.0; for (int j = 1; j <= 3; j++) ld += dens(p + sun * (float(j) * 1.1));
-                float Tl = exp(-ld * 1.1 * 1.7), pw = 1.0 - exp(-d * 5.0), dark = smoothstep(.15, .85, I);
+                float Tl = exp(-ld * 1.1 * 2.4), pw = 1.0 - exp(-d * 6.0), dark = smoothstep(.15, .85, I);
                 vec3 S = sunC * Tl * ph * (.6 + .8 * pw) + skyC * (.45 + .55 * clamp(h, 0.0, 1.0));   // sunlit tops, sky-lit sides, grey bases
                 S *= mix(1.0, .32, dark); S += vec3(.9, .93, 1.0) * 3.0 * flA * exp(-dot(p.xz - flP.xz, p.xz - flP.xz) / 40.0);
                 float a = exp(-sig * dt0); L += T * (1.0 - a) * S; T *= a; tt += dt0;
