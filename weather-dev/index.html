@@ -2544,9 +2544,10 @@ function btScore(a, d, i){
   const W = Math.max(w, gu * .75), [w1, w2] = a.wind; if (W > w1){ s *= clamp01(1 - (W - w1) / (w2 - w1)); why.push(W > w2 ? 'very windy' : 'breezy'); } else if (a.dry && w >= 8) { why.push('good breeze'); } else if (w < 12) why.push('light wind');
   if (a.uv && uv >= 8){ s *= .65; why.push(`UV ${Math.round(uv)}`); }
   if (a.hum && hu > 80 && T > 18){ s *= .75; why.push('muggy'); }
-  if (a.dry){ s *= clamp01(1 - Math.max(0, hu - 55) / 45) * (T >= 18 ? 1 : .85); if (hu > 75) why.push('humid'); }
+  if (a.dry){ s *= clamp01(1 - Math.max(0, hu - 55) / 45) * (T >= 18 ? 1 : .85) * (hr >= 8 && hr <= 15 ? 1 : hr <= 17 ? .7 : .3); if (hu > 75) why.push('humid'); }
   if (a.wet){ let r = 0; for (let k = Math.max(0, i - 3); k < i; k++) r += h.precipitation[k] || 0; if (r > .5){ s *= .3; why.push('grass wet'); } }
   if (a.after){ let r = 0; for (let k = i + 1; k < Math.min(h.time.length, i + 24); k++) r = Math.max(r, h.precipitation_probability[k] || 0); if (r >= 50){ s *= .35; why.push('rain due after'); } }
+  if (a.day && !a.dry){ const ss = +(d.daily.sunset[0] || 'T19').slice(11, 13); if (hr >= ss) s *= .6; }
   if (a.eve){ s *= hr >= 16 && hr <= 20 ? 1 : hr >= 11 && hr <= 14 ? .7 : .25; }
   if (a.dawn){ const dd = d.daily, sr = +(dd.sunrise[0] || 'T06').slice(11, 13), ss = +(dd.sunset[0] || 'T19').slice(11, 13); s *= Math.abs(hr - sr) <= 1 || Math.abs(hr - ss) <= 1 ? 1 : day ? .6 : .2; }
   if (a.golden){ const ss = +(d.daily.sunset[0] || 'T19').slice(11, 13), sr = +(d.daily.sunrise[0] || 'T06').slice(11, 13), gold = hr === ss - 1 || hr === ss || hr === sr; s *= gold ? 1 : day ? .45 : .05; if (gold) why.push('golden light'); if (cl >= 20 && cl <= 70) s *= 1; else if (cl > 90) s *= .6; }
@@ -2568,7 +2569,7 @@ function btWhen(d, l, r){
   const h = d.hourly, day0 = (d.current.time || h.time[0]).slice(0, 10), dl = h.time[l].slice(0, 10);
   const dn = dl === day0 ? 'today' : Date.parse(dl) - Date.parse(day0) === 864e5 ? 'tomorrow' : new Date(dl + 'T12:00').toLocaleDateString('en-AU', { weekday: 'long' });
   const end = h.time[Math.min(r + 1, h.time.length - 1)];
-  return `${fmtHour(h.time[l])}–${fmtHour(end)} ${dn}`;
+  return `${fmtHour(h.time[l])}–${fmtHour(end)} ${dn}${+h.time[l].slice(11, 13) >= 19 && dn !== 'today' ? ' night' : +h.time[l].slice(11, 13) >= 19 ? ' (tonight)' : ''}`.replace('today (tonight)', 'tonight');
 }
 const btRate = s => s >= .8 ? ['Great', 'g'] : s >= .62 ? ['Good', 'o'] : s >= .45 ? ['Fair', 'f'] : ['Poor', 'p'];
 function bestCard(d, start){
@@ -5886,7 +5887,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:49:47Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.17-dev', APP_BUILT = '2026-12-02T05:51:59Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
