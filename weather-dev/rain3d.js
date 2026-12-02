@@ -474,24 +474,27 @@
     const deckPts = [], R = half * 1.4;
     for (let z = -R; z <= R; z += 1.7) for (let x = -R; x <= R; x += 1.7){ const r = Math.hypot(x, z); if (r > R) continue; 
       deckPts.push([x + (Math.random() - .5) * 1.4, z + (Math.random() - .5) * 1.4]); }
+    // past the radar, out to the edge of the wider map: shown only when there's a satellite picture to say where the cloud is (sparser, bigger puffs)
+    const R1 = G * 1.45, farFrom = deckPts.length;
+    for (let z = -R1; z <= R1; z += 3.2) for (let x = -R1; x <= R1; x += 3.2){ const r = Math.hypot(x, z); if (r <= R || r > R1) continue; deckPts.push([x + (Math.random() - .5) * 2.6, z + (Math.random() - .5) * 2.6]); }
     const cN = zone.length * 2 + deckPts.length, cPos = new Float32Array(cN * 3), cRnd = new Float32Array(cN), cDk = new Float32Array(cN), cCov = new Float32Array(cN);
     zone.forEach((i, k) => { for (let j = 0; j < 2; j++){ const n2 = k * 2 + j; cPos.set([i % G - half + Math.random(), TOP + Math.random() * .8, Math.floor(i / G) - half + Math.random()], n2 * 3); cRnd[n2] = Math.random(); } });
-    deckPts.forEach(([x, z], k) => { const n2 = zone.length * 2 + k, cv = cover(x, z); cPos.set([x, TOP + .2 + (1 - cv) * 1.3 + Math.random() * .6, z], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = 1; cCov[n2] = cv; });
+    deckPts.forEach(([x, z], k) => { const n2 = zone.length * 2 + k, cv = cover(x, z); cPos.set([x, TOP + .2 + (1 - cv) * 1.3 + Math.random() * .6, z], n2 * 3); cRnd[n2] = Math.random(); cDk[n2] = k >= farFrom ? 2 : 1; cCov[n2] = cv; });
     const cGeo = new THREE.BufferGeometry(); cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3)); cGeo.setAttribute('rnd', new THREE.BufferAttribute(cRnd, 1)); cGeo.setAttribute('dk', new THREE.BufferAttribute(cDk, 1)); cGeo.setAttribute('cov', new THREE.BufferAttribute(cCov, 1)); const cLoc = new Float32Array(cN).fill(1), locAttr = new THREE.BufferAttribute(cLoc, 1); cGeo.setAttribute('loc', locAttr);
     const litU = { value: 1 }, windU = { value: new THREE.Vector2() }, visU = { value: 1 }, visGo = { to: 1, rate: 1, wait: 0 };
-    const deckU = { value: 0 }, satU = { value: 0 }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
+    const deckU = { value: 0 }, satU = { value: 0 }, fadeRU = { value: new THREE.Vector2(half * .85, half * 1.35) }, deckGo = { to: 0 };   // 0..1 from the reported cloud cover: overcast fills the sky even where the radar shows no rain   // clouds and rain fade in and out gently around flights
     const cloudMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
-      uniforms: { vis: visU, lit: litU, deck: deckU, sat: satU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
-      vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; attribute float loc; uniform float sat; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
+      uniforms: { vis: visU, lit: litU, deck: deckU, sat: satU, fadeR: fadeRU, ...fieldU, puff: { value: puffT }, scale: { value: 1 }, flP: { value: new THREE.Vector3(0, -99, 0) }, flA: { value: 0 }, fogC: { value: new THREE.Color('#46597A') }, fogN: { value: 60 }, fogF: { value: 170 } },
+      vertexShader: FIELD + `attribute float rnd; attribute float dk; attribute float cov; attribute float loc; uniform float sat; uniform vec2 fadeR; uniform float scale; uniform vec3 flP; uniform float flA; uniform float deck; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ float I = rainAt(position.xz); vI = I; vR = rnd;
           float dl = deck * loc;   // loc: how cloudy the forecast is at this spot (nearby towns), deck: fades it in
           float th = dl * mix(.55, .95, sat);   // the cloudier it is, the more of the pattern fills in (with satellite pictures, it follows them closely)
-          float D = dl * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(${(half * .85).toFixed(1)}, ${(half * 1.35).toFixed(1)}, length(position.xz)));
+          float D = dl * smoothstep(th + .06, th - .06, cov) * (1.0 - smoothstep(fadeR.x, fadeR.y, length(position.xz)));
           float C = dk > .5 ? D * .3 : I; vC = C;   // deck puffs follow the cloud cover; rain puffs follow the radar (full overcast stays a touch see-through)
           vec3 p = position; p.y += I * 1.6 + rnd * .4;
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; vD = -mv.z;
           vec3 dd = position - flP; vF = flA * exp(-dot(dd.xz, dd.xz) / 40.0);
-          gl_PointSize = C < .03 ? 0.0 : min(900.0, (dk > .5 ? 3.0 + rnd * 1.4 + (1.0 - cov) * 1.8 : 2.2 + C * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
+          gl_PointSize = C < .03 ? 0.0 : min(900.0, (dk > .5 ? (3.0 + rnd * 1.4 + (1.0 - cov) * 1.8) * (dk > 1.5 ? 1.9 : 1.0) : 2.2 + C * 3.4 + rnd * 1.2) * scale / max(.5, vD)); }`,
       fragmentShader: `uniform float vis; uniform float lit; uniform float deck; uniform sampler2D puff; uniform vec3 fogC; uniform float fogN; uniform float fogF; varying float vI; varying float vD; varying float vR; varying float vF; varying float vC;
         void main(){ vec2 uv = gl_PointCoord; float c = cos(vR * 6.28), s2 = sin(vR * 6.28); uv = mat2(c, -s2, s2, c) * (uv - .5) + .5;
           float a = texture2D(puff, uv).a * smoothstep(.03, .18, vC); if (a < .01) discard;
@@ -1040,7 +1043,7 @@
     const getWx = (tries) => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${here.lat.toFixed(3)}&longitude=${here.lon.toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover&wind_speed_unit=kmh&timezone=auto`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => {
       if (j.timezone){ placeTZ = j.timezone; lastLabel = ''; startClock(j.timezone, j.utc_offset_seconds); }   // redraw the timeline in local time
       const c = j.current; if (!c) return; wKmh = c.wind_speed_10m;
-      if (c.cloud_cover != null && !cloudField){ cLoc.fill(1, zone.length * 2); locAttr.needsUpdate = true; deckGo.to = cc01(c.cloud_cover); }   // until the area forecast arrives: this town's cover everywhere
+      if (c.cloud_cover != null && !cloudField && !satU.value){ cLoc.fill(1, zone.length * 2); locAttr.needsUpdate = true; deckGo.to = cc01(c.cloud_cover); }   // until the area forecast arrives: this town's cover everywhere
       const to = (c.wind_direction_10m + 180) * Math.PI / 180; wv.set(Math.sin(to), -Math.cos(to));
       windU.value.copy(wv).multiplyScalar(Math.min(.12, wKmh / 400)); wLines.material.opacity = Math.min(.32, .08 + wKmh / 140);
       const pts = ['N','NE','E','SE','S','SW','W','NW'][Math.round(c.wind_direction_10m / 45) % 8];
@@ -1056,7 +1059,7 @@
     let satName = null;
     async function satField(){
       const [[s0, w0], [n0, e0]] = bom.bounds, cy = (s0 + n0) / 2, cx = (w0 + e0) / 2, sat = SAT(cx); if (!sat) return null;
-      const hl = (n0 - s0) * .75, hw = (e0 - w0) * .75, b = [cy - hl, cx - hw, cy + hl, cx + hw], N = 192;   // a bit past the radar, where the deck thins out
+      const hl = (n0 - s0) * 1.5, hw = (e0 - w0) * 1.5, b = [cy - hl, cx - hw, cy + hl, cx + hw], N = 256;   // out to the edge of the wider map around the radar
       const r = await fetch(`https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${sat[0]}&CRS=EPSG:4326&BBOX=${b.map(v => v.toFixed(3))}&WIDTH=${N}&HEIGHT=${N}&FORMAT=image/png&STYLES=`);
       if (!r.ok) throw 0; const bmp = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = N;
       const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0); const d = x.getImageData(0, 0, N, N).data;
@@ -1086,8 +1089,8 @@
         return (g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b; };
       for (let k = zone.length * 2; k < cN; k++){ const u = (cPos[k * 3] + half) / G, v = (cPos[k * 3 + 2] + half) / G, fc0 = at(u, v);
         const sv = satAt ? satAt(n0 - v * (n0 - s0), w0 + u * (e0 - w0)) : -1;
-        cLoc[k] = sv >= 0 ? Math.max(sv, fc0 * .6) : fc0; }   // satellite where we have it (low warm cloud it can miss comes from the forecast)
-      satU.value = satAt ? 1 : 0; locAttr.needsUpdate = true; deckGo.to = 1;
+        const far = cDk[k] > 1.5; cLoc[k] = sv >= 0 ? (far ? sv : Math.max(sv, fc0 * .6)) : far ? 0 : fc0; }   // satellite where we have it (low warm cloud it can miss comes from the forecast, inside the radar)
+      satU.value = satAt ? 1 : 0; fadeRU.value.set(satAt ? G * 1.25 : half * .85, satAt ? G * 1.45 : half * 1.35); locAttr.needsUpdate = true; deckGo.to = 1;   // with a satellite picture the cloud carries on past the radar
       try { const cr = document.getElementById('r3Credit'); if (cr && satAt && !cr.textContent.includes('Clouds:')) cr.textContent += ` · Clouds: ${satName} via NASA GIBS`; } catch {}
     };
     getCloudField(); const cloudTimer = setInterval(() => { if (st) getCloudField(); else clearInterval(cloudTimer); }, 10 * 60e3);   // satellites send a new picture every 10 minutes
