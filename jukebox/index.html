@@ -311,6 +311,7 @@ body.party .arch{width:min(100%,30vh,340px)}
   <button class="icon-btn host-only" id="fsBtn" title="Full screen"><svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg></button>
   <button class="icon-btn host-only" id="settingsBtn" title="Settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></button>
   <span class="pill hidden" id="timeLeft"></span>
+  <button class="icon-btn guest-only" id="inviteBtn" title="Invite friends" aria-label="Show the QR code so friends can join"><svg viewBox="0 0 24 24"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-5 0h3v3h-3v-3zm3 3h2v2h-2v-2zm-3 3h3v2h-3v-2zm5 0h3v2h-3v-2zm0-3h3v2h-3v-2z"/></svg></button>
   <button class="icon-btn" id="lockBtn" title="Party lock"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6A5 5 0 0 0 7 6v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zm-6 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm3.1-9H8.9V6a3.1 3.1 0 0 1 6.2 0v2z"/></svg></button>
 </header>
 
@@ -363,7 +364,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '7.1';
+const APP_VERSION = '7.2';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1180,6 +1181,21 @@ $('#fsBtn').onclick = async () => {
 
 /* ---------- party lock ---------- */
 function setLocked(on) { document.body.classList.toggle('locked', on); store.set('locked', on); }
+// guests can show the party QR so a friend scans it off their phone and joins in
+$('#inviteBtn').onclick = async () => {
+  if (document.querySelector('.backdrop')) return;
+  const url = GUEST_BASE + '?party=' + PARTY_CODE;
+  const bd = sheet(`<h2 style="text-align:center">Get your friends picking songs</h2>
+    <p style="text-align:center;color:var(--dim);margin:-4px 0 14px">Have them scan this with their phone camera</p>
+    <div class="qr-big">${await qrSvg(url).catch(() => '')}</div>
+    <button class="btn" id="shareI" style="width:100%;margin-bottom:8px">Send the link instead</button>
+    <button class="btn ghost" id="closeI" style="width:100%">Done</button>`);
+  bd.querySelector('#closeI').onclick = () => bd.remove();
+  bd.querySelector('#shareI').onclick = async () => {
+    try { if (navigator.share) { await navigator.share({ title: 'JUKEBOX247', text: 'Pick a song on the gym jukebox 🎵', url }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url); }
+  };
+};
 $('#lockBtn').onclick = () => {
   const locked = document.body.classList.contains('locked');
   const bd = sheet(`<h2>${locked ? 'Unlock' : 'Party lock'}</h2>
