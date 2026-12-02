@@ -1767,6 +1767,9 @@
   .btp-grid label{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:rgba(255,255,255,.07);cursor:pointer;font-size:14px;min-height:44px}
   .btp-grid input{width:18px;height:18px;accent-color:#4FC3F7}
 
+
+  /* keyboard focus: a clear ring on anything you can tab to (mouse and touch don't show it) */
+  :where(button,a[href],input,select,textarea,[role=button],[tabindex]):focus-visible{outline:2.5px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px rgba(0,0,0,.35)}
   .rp-ring{color:#1C3550;font:700 11px/16px 'Outfit',system-ui,sans-serif;text-align:center;text-shadow:0 0 3px #fff,0 0 3px #fff;pointer-events:none}
   .rp-pop .leaflet-popup-content{font:500 13.5px/1.4 'Outfit',system-ui,sans-serif;margin:10px 14px}
   .rp-go{margin-top:8px;min-height:36px;padding:0 12px;border-radius:10px;border:0;background:#1E88E5;color:#fff;font:600 13px/1 'Outfit',system-ui,sans-serif;cursor:pointer}
@@ -1871,7 +1874,7 @@
 <div class="sheet" id="sheet">
   <div class="panel">
     <form class="search" id="searchForm">
-      <input id="q" type="search" placeholder="Search a town or city" autocomplete="off" enterkeyhint="search">
+      <input id="q" type="search" aria-label="Search a town or city" placeholder="Search a town or city" autocomplete="off" enterkeyhint="search">
       <button type="button" class="icon-btn" id="closeSearch" aria-label="Close">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -1922,7 +1925,7 @@
 <div class="tp eb" id="ebPage">
   <div class="tp-in">
     <div class="pz-head"><h3>Magic 8-ball</h3><button class="icon-btn" id="ebClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <input id="ebQ" maxlength="80" placeholder="Ask a yes-or-no question…" autocomplete="off">
+    <input id="ebQ" aria-label="Your yes-or-no question" maxlength="80" placeholder="Ask a yes-or-no question…" autocomplete="off">
     <div class="ballwrap" id="ball"><svg viewBox="0 0 300 300" aria-label="Magic 8-ball">
       <defs>
         <radialGradient id="gBody" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#4a4a52"/><stop offset=".28" stop-color="#1b1b20"/><stop offset=".7" stop-color="#060608"/><stop offset="1" stop-color="#000"/></radialGradient>
@@ -1973,7 +1976,7 @@
     <div class="rp-ctl">
       <button id="rpPlay" aria-label="Play">▶</button>
       <button id="rpSpeed" class="rp-spd" aria-label="Playback speed">1×</button>
-      <input type="range" id="rpSlider" min="0" max="0" value="0">
+      <input type="range" id="rpSlider" aria-label="Radar time" min="0" max="0" value="0">
     </div>
     <div class="rp-key"><span>Light</span><i></i><span>Heavy</span></div>
     <p class="rp-credit" id="rpCredit"></p>
@@ -6126,7 +6129,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:25:47Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.18-dev', APP_BUILT = '2026-12-02T06:28:00Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
