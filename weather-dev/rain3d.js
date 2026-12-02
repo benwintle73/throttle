@@ -1624,22 +1624,22 @@
     const geo = new THREE.SphereGeometry(RE, 128, 64); geo.rotateY(-Math.PI / 2);   // texture's 0° longitude lines up with our map maths
     const earth = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { day: dayU, night: nightU, sun: sunU },
       vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform sampler2D day; uniform sampler2D night; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ float d = dot(vN, sun); vec3 dc = texture2D(day, vUv).rgb * (0.08 + 1.05 * smoothstep(-0.05, 0.35, d)); vec3 nc = texture2D(night, vUv).rgb * vec3(1.0, 0.85, 0.6) * 1.6 * (1.0 - smoothstep(-0.12, 0.05, d)); gl_FragColor = vec4(dc + nc, 1.0); }' }));
+      fragmentShader: 'uniform sampler2D day; uniform sampler2D night; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ float d = dot(vN, sun); vec3 dc = (texture2D(day, vUv).rgb * 1.25 + vec3(0.0, 0.015, 0.04)) * (0.06 + 1.1 * smoothstep(-0.05, 0.35, d)); vec3 nc = texture2D(night, vUv).rgb * vec3(1.0, 0.85, 0.6) * 1.6 * (1.0 - smoothstep(-0.12, 0.05, d)); gl_FragColor = vec4(dc + nc, 1.0); }' }));
     scene.add(earth);
     const cgeo = new THREE.SphereGeometry(RE * 1.004, 128, 64); cgeo.rotateY(-Math.PI / 2);
     scene.add(new THREE.Mesh(cgeo, new THREE.ShaderMaterial({ uniforms: { cl: cloudU, sun: sunU }, transparent: true, depthWrite: false,
       vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform sampler2D cl; uniform vec3 sun; varying vec2 vUv; varying vec3 vN; void main(){ float a = texture2D(cl, vUv).a; float d = dot(vN, sun); gl_FragColor = vec4(vec3(1.0) * (0.06 + 0.98 * smoothstep(-0.08, 0.3, d)), a * 0.92); }' })));
     // thin blue atmosphere on the edge of the planet
-    scene.add(new THREE.Mesh(new THREE.SphereGeometry(RE * 1.025, 96, 48), new THREE.ShaderMaterial({ uniforms: { sun: sunU }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(RE * 1.012, 96, 48), new THREE.ShaderMaterial({ uniforms: { sun: sunU }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 3.0); gl_FragColor = vec4(0.35, 0.6, 1.0, 1.0) * f * 1.4; }' })));
+      fragmentShader: 'varying vec3 vN; varying vec3 vV; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 5.0); gl_FragColor = vec4(0.35, 0.6, 1.0, 1.0) * f * 0.55; }' })));
     canvasTex(wms('BlueMarble_NextGeneration', 4096, 2048)).then(t => { dayU.value = t; }).catch(() => {});
     canvasTex(wms('VIIRS_Black_Marble', 2048, 1024)).then(t => { nightU.value = t; }).catch(() => {});
     const loadClouds = () => canvasTex(wms('Himawari_AHI_Band13_Clean_Infrared,GOES-West_ABI_Band13_Clean_Infrared,GOES-East_ABI_Band13_Clean_Infrared', 4096, 2048, 'image/png'), (x, w, h) => {
       const im = x.getImageData(0, 0, w, h), d = im.data;   // infrared: colder (brighter) = cloud; the coloured storm tops = thick cloud
       for (let i = 0; i < d.length; i += 4){ if (d[i + 3] < 128){ d[i + 3] = 0; continue; } const col = Math.abs(d[i] - d[i + 1]) + Math.abs(d[i] - d[i + 2]) > 7, v = d[i];
-        const a = col ? 1 : Math.max(0, Math.min(1, (v - 112) / 70)); d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(Math.pow(a, .85) * 255); }
+        const a = col ? 1 : Math.max(0, Math.min(1, (v - 128) / 62)); d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = Math.round(Math.pow(a, .85) * 255); }
       x.putImageData(im, 0, 0); }).then(t => { cloudU.value = t; }).catch(() => {});
     loadClouds(); const cloudTimer = setInterval(loadClouds, 10 * 60e3);
     // the spacecraft: real orbit from its published orbital elements
