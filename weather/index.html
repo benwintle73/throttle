@@ -1956,6 +1956,16 @@ function uvLabel(u){ return u<3?'Low':u<6?'Moderate':u<8?'High':u<11?'Very high'
 
 
 /* ---------- data ---------- */
+// Forecasts: Open-Meteo directly; if it fails (down, or this connection's free daily limit is used up), the same request goes
+// through our weather-forecast function, which tries Open-Meteo from the server and then MET Norway (credited in the footer).
+async function wxFetch(url, ms = 12000){
+  const go = async u => { const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms); try { return await fetch(u, { signal: ac.signal }); } finally { clearTimeout(to); } };
+  let res = null; try { res = await go(url); } catch {}
+  if (res && (res.ok || res.headers.get('x-wx-from-cache'))) return res;
+  const backup = await go(`${SB_URL}/functions/v1/weather-forecast?q=${encodeURIComponent(url.split('?')[1] || '')}`).catch(() => null);
+  if (backup && backup.ok) return backup;
+  if (res) return res; throw new Error('Weather unavailable');
+}
 async function getWeather(p){
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}`
    + `&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation`
@@ -1963,10 +1973,9 @@ async function getWeather(p){
    + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max`
    + `&minutely_15=precipitation&forecast_minutely_15=10`
    + `&timezone=auto&forecast_days=7`;
-  const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);   // a hung connection can't freeze refreshes
-  let res; try { res = await fetch(url, { signal: ac.signal }); } finally { clearTimeout(to); }
+  const res = await wxFetch(url, 12000);
   if(!res.ok) throw new Error('Weather unavailable');
-  const d = tidyCodes(await res.json());
+  const d = tidyCodes(await res.json()); d.__src = res.headers.get('x-wx-source') || 'open-meteo';
   if (res.headers.get('x-wx-from-cache')){ d.__at = +res.headers.get('x-wx-at') || 0; const e = new Error('offline copy'); e.cached = d; throw e; }   // offline: the saved copy is shown, labelled as such
   return d;
 }
@@ -2134,7 +2143,7 @@ function render(d){
       <div class="card stat">
         <h2>Rain today</h2>
         <div class="v">${(dy.precipitation_sum[0]??0).toFixed(1)}<small>mm</small></div>
-        <div class="s">${dy.precipitation_probability_max[0] ?? 0}% chance</div>
+        <div class="s">${dy.precipitation_probability_max[0] == null ? 'Chance not given' : dy.precipitation_probability_max[0] + '% chance'}</div>
       </div>
       <div class="card stat">
         <h2>Sunrise</h2>
@@ -2170,7 +2179,7 @@ function render(d){
 
     <div class="refresh-wrap"><button class="refresh ${refState === 'spin' ? 'spinning' : refState}" id="refreshBtn" onclick="refreshNow()">${refBtnHTML()}</button></div>
     ${store.get('wx_arrange', false) ? '<p class="foot" style="margin-top:10px">Tip: hold a card to rearrange</p>' : ''}
-    <p class="foot"><span id="updAgo">${updAgo()}</span> · Data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a></p>
+    <p class="foot"><span id="updAgo">${updAgo()}</span> · Data by ${d.__src === 'met-norway' ? '<a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (backup source, CC BY 4.0)' : '<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>'}</p>
   `;
   // refreshes only swap what actually changed, so scroll, open cards, half-scrolled hour strips and animations carry on undisturbed
   const sig = [cols, navOn(), editLayout, layoutOrder().join(), JSON.stringify(store.get('wx_hidden', [])), theme, !!store.get('wx_daily_open', false), navView === 'forecast', !!alertsHTML(d, start), store.get('wx_arrange', false), JSON.stringify(store.get('wx_cols', {}))].join('|');
@@ -5554,7 +5563,7 @@ function setUser(u){
 }
 const X_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const APP_VERSION = '4.13', APP_BUILT = '2026-12-02T03:53:28Z';   // keep in step with the cache name in sw.js
+const APP_VERSION = '4.14', APP_BUILT = '2026-12-02T04:03:25Z';   // keep in step with the cache name in sw.js
 function addVersion(){ $('acctBody').insertAdjacentHTML('beforeend', `<button class="ver" onclick="checkNow(this)">${verHTML()}</button>`); }
 function appearanceHTML(){
   return `<div class="appear"><h4>Location</h4>
