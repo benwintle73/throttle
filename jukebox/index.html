@@ -363,7 +363,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.9';
+const APP_VERSION = '7.0';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1228,12 +1228,18 @@ async function partySync() {
   try {
     await getToken();
     if (document.hidden || Date.now() - stateAt > 5000) await poll(); // never send guests a stale song
-    const it = state?.item;
+    const it = state?.peek ? null : state?.item; // a song we only peeked at comes fresh from the server each time
     const now = it ? { ...slim(it), progress: Math.min(it.duration_ms, state.progress_ms + (state.is_playing ? Date.now() - stateAt : 0)), playing: !!state.is_playing, at: Date.now() } : null;
     const near = store.get('near', true);
     let loc;
     if (near) { loc = lastLoc || undefined; hostLoc().catch(() => {}); }
     const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc, paused_until: spBlockedUntil > Date.now() ? spBlockedUntil : 0 });
+    if (j.peek && Date.now() < spBlockedUntil && !(state?.item && !state.peek)) { // Spotify's paused the controls, but the account's still playing: show that song
+      const n = j.peek;
+      state = { peek: true, item: { id: n.uri.split(':')[2], uri: n.uri, name: n.name, artists: [{ name: n.artist }], album: { images: [{ url: n.big || n.art }, { url: n.art }] }, duration_ms: n.dur, explicit: n.explicit },
+        progress_ms: n.progress, is_playing: n.playing, device: { name: state?.device?.name || 'Spotify' } };
+      stateAt = Date.now(); renderNow();
+    }
     if (j.picks) { const changed = JSON.stringify(j.picks) !== JSON.stringify(hostPicks); hostPicks = j.picks; if (changed) { paintReq(); loadQueue(); } }
     for (const r of j.requests) await addTrack(toTrack(r), r.guest_name || 'A guest');
   } catch (e) {
