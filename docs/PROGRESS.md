@@ -35,7 +35,8 @@ Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. P
 ## Stage 4 — Graphics and Living Worlds
 - [ ] Audit every existing theme individually (keep all characters and jokes)
 - [ ] Central Goldfields, Murray River, Alien/UFO upgrades
-- [ ] Shared behaviour system (wildlife, characters, weather/time reactions, rare events, seasonal Easter eggs)
+- [x] Living Worlds visitors (4.18-dev): one scheduler for all themes, weather/time aware. Goldfields: grey kangaroo (tap to speed up), cockatoos, steam train past the station (rare). Murray: ducks, houseboat (rare), pelican. UFO: triangle lights, waving alien (tap). Seasonal: Halloween bats, Easter bunny, Santa's sleigh (24 Dec), NYE fireworks. "Spotted!" note on first sight; Settings › Appearance switch + list. Test with `lwTest('train')` in the console.
+- [ ] More per-theme visitors (beach, island, drop, wild, xmas, seoul, kstreet, retro, neon, pro)
 - [ ] Lighting, clouds, rain, wind, fog, frost, night sky improvements
 
 ## Stage 5 — Weather intelligence
@@ -43,7 +44,9 @@ Status at 2 Dec 2026: live Weather 4.14, engine 1.0.2, SkyView360 shell 1.1.0. P
 - [x] Official BoM warnings banner for the place's state (new `weather-warnings` function; marine warnings hidden; links to BoM), also shown in scenery mode
 - [x] Day summary under the temperature (4.17-dev): built only from forecast numbers (rain/storm timing, wind change, UV, frost/cold night, tomorrow, week standout); Settings → Layout toggle
 - [x] Best Time To card (4.17-dev): 12 activities, pick via Choose; per-activity scoring from hourly temp/feels, rain, wind/gusts, humidity, UV, cloud, moon; storms/damaging gusts score zero; warnings note; "Not safety advice"
-- [ ] Air quality, pollen, forecast uncertainty, historical comparisons
+- [x] Air quality tile (modelled US AQI + PM2.5 via Open-Meteo/CAMS, labelled modelled)
+- [ ] Pollen: no free source covers Australia (Open-Meteo pollen is Europe-only), left out
+- [ ] Forecast uncertainty (needs Open-Meteo ensemble calls; not yet)
 - [ ] Observed vs modelled vs forecast labelling; last-updated times everywhere
 - [x] Forecast-made alerts now say "From the forecast" on the banner (details already linked to BoM)
 
