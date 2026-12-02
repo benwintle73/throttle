@@ -363,7 +363,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '6.8';
+const APP_VERSION = '6.9';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -553,7 +553,7 @@ async function realWait() {
 }
 const fmtWait = ms => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
   return h ? `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s` : `${m}m ${String(s).padStart(2, '0')}s`; };
-const atTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const atTime = t => { const d = new Date(t), h = d.getHours(); return (h % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); }; // always 12-hour, e.g. 3:11pm
 function showSpBlocked() {
   // one quiet bar at the top instead of pop-ups (no requests go to Spotify while it shows)
   const bar = $('#spBar'); if (!bar || GUEST) return;
