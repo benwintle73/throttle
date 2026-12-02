@@ -689,6 +689,71 @@
       const up = k === 'balloon' ? .2 : .26, ca = camAng + yaw, cp = new THREE.Vector3(P.x + Math.cos(ca) * dist, P.y + dist * up, P.z + Math.sin(ca) * dist);
       return [cp, new THREE.Vector3(P.x + F.x * dist * .2, P.y - (k === 'balloon' ? .1 : 0) * dist + (k === 'balloon' ? .25 : 0), P.z + F.z * dist * .2)];
     }
+    // ===== live flights: real aircraft around the map from public ADS-B receivers (through our weather-flights proxy), every 10 seconds,
+    // moved smoothly between reports. Tap one for its details. The ✈ button in the bottom row turns them on and off.
+    const planes = new Map(); let planesAt = 0, planesBusy = false, planesSrc = '';
+    const pGeo = (() => { const g = []; const fus = new THREE.CylinderGeometry(.06, .035, 1, 10); fus.rotateX(Math.PI / 2); g.push(fus);
+      const nose = new THREE.ConeGeometry(.06, .18, 10); nose.rotateX(Math.PI / 2); nose.translate(0, 0, .59); g.push(nose);
+      const wing = new THREE.BoxGeometry(1.1, .02, .2); wing.translate(0, 0, .05); g.push(wing); const tail = new THREE.BoxGeometry(.4, .015, .1); tail.translate(0, .02, -.45); g.push(tail);
+      const fin = new THREE.BoxGeometry(.015, .18, .12); fin.translate(0, .09, -.45); g.push(fin); return g; })();
+    const pMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF }), pMatLow = new THREE.MeshBasicMaterial({ color: 0xFFD166 }), pFinMat = new THREE.MeshBasicMaterial({ color: 0x6FD3FF });
+    const toXZ = (lat, lon) => [(lon - w) / (e - w) * G - half, (n - lat) / (n - s) * G - half];
+    const cellKmP = 2 * bom.km / G, mPerUnit = 2000 / TOP;
+    function planeLabel(p){ const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 256; c.height = 64; x.font = '600 26px system-ui, -apple-system, sans-serif';
+      const t = p.cs || p.reg || p.hex.toUpperCase(), wdt = Math.min(250, x.measureText(t).width + 22); x.fillStyle = 'rgba(14,20,34,.78)'; x.beginPath(); x.roundRect(3, 12, wdt, 40, 20); x.fill();
+      x.fillStyle = '#fff'; x.fillText(t, 14, 42); const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, depthTest: false, transparent: true, sizeAttenuation: false })); sp.scale.set(.1, .025, 1); sp.center.set(.06, -.4); sp.renderOrder = 6; return sp; }
+    function makePlane(p){ const g = new THREE.Group(); pGeo.forEach((ge, i) => g.add(new THREE.Mesh(ge, i === 4 ? pFinMat : pMat))); g.userData.mats = g.children.map(m => m); scene.add(g);
+      const lb = planeLabel(p); scene.add(lb); return { ...p, g, lb, x: p.rx, z: p.rz, y: p.ry, seen: performance.now() }; }
+    function dropPlane(id, o){ scene.remove(o.g); scene.remove(o.lb); o.lb.material.map.dispose(); o.lb.material.dispose(); planes.delete(id); }
+    async function getPlanes(){
+      if (planesBusy || window.r3Planes === false || document.hidden) return; planesBusy = true;
+      try { const [[s0, w0], [n0, e0]] = bom.bounds, nm = Math.min(250, Math.round(bom.km * 1.45 / 1.852));
+        const r = await fetch(`https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/weather-flights?lat=${((s0 + n0) / 2).toFixed(3)}&lon=${((w0 + e0) / 2).toFixed(3)}&nm=${nm}`); if (!r.ok) throw 0;
+        const j = await r.json(); if (!st) return; planesSrc = j.src || ''; const now = performance.now(), seen = new Set();
+        for (const [hex, cs, lat, lon, alt, gs, trk, type, reg, gnd] of j.ac || []){
+          if (gnd || alt == null || alt < 300) continue; const [x, z] = toXZ(lat, lon); if (Math.abs(x) > G * 1.45 || Math.abs(z) > G * 1.45) continue;
+          const p = { hex, cs, type, reg, alt, gs: gs || 0, trk: trk ?? 0, rx: x, rz: z, ry: alt * .3048 / mPerUnit, t: now }; seen.add(hex);
+          const o = planes.get(hex); if (o) Object.assign(o, p, { seen: now }); else planes.set(hex, makePlane(p));
+          const o2 = planes.get(hex); if (o2.cs !== o2.lbCs){ o2.lbCs = o2.cs; } }
+        for (const [id, o] of planes) if (now - o.seen > 45000) dropPlane(id, o);
+      } catch {} finally { planesBusy = false; }
+    }
+    function tickPlanes(dt){
+      const on = window.r3Planes !== false;
+      if (!on){ if (planes.size) for (const [id, o] of planes) dropPlane(id, o); return; }
+      if ((planesAt -= dt) <= 0){ planesAt = 10; getPlanes(); }
+      const now = performance.now();
+      for (const o of planes.values()){
+        const v = o.gs * 1.852 / 3600 / cellKmP, a = o.trk * Math.PI / 180, dx = Math.sin(a), dz = -Math.cos(a), age = (now - o.t) / 1000;
+        const tx = o.rx + dx * v * age, tz = o.rz + dz * v * age;   // where the last report says it is by now
+        o.x += dx * v * dt + (tx - o.x) * Math.min(1, dt * .8); o.z += dz * v * dt + (tz - o.z) * Math.min(1, dt * .8);
+        o.y += (Math.max(o.ry, hAt(o.x, o.z) + .3) - o.y) * Math.min(1, dt * .8);
+        const sc = Math.max(.12, Math.min(3, cam.position.distanceTo(o.g.position) * .022));
+        o.g.position.set(o.x, o.y, o.z); o.g.rotation.set(0, Math.atan2(dx, dz), 0); o.g.scale.setScalar(sc);
+        const low = o.alt < 10000; o.g.children.forEach((m, i) => { if (i !== 4) m.material = low ? pMatLow : pMat; });
+        o.lb.position.set(o.x, o.y + sc * .25, o.z); o.lb.visible = cam.position.distanceTo(o.g.position) < 70;
+      }
+    }
+    function planeAt(x, y){ if (!planes.size) return null; const r = renderer.domElement.getBoundingClientRect(); let best = null, bd = 34;
+      for (const o of planes.values()){ const v = o.g.position.clone().project(cam); if (v.z > 1) continue; const d = Math.hypot((v.x + 1) / 2 * r.width - (x - r.left), (1 - v.y) / 2 * r.height - (y - r.top)); if (d < bd){ bd = d; best = o; } }
+      return best; }
+    function planeCard(o){
+      hidePop(); let c = document.getElementById('r3Info');
+      if (!c){ c = document.createElement('div'); c.id = 'r3Info'; c.className = 'r3-info'; document.getElementById('r3Page').appendChild(c);
+        c.addEventListener('click', ev => { const a = ev.target.closest('[data-a]'); if (!a) return; if (a.dataset.a === 'x') c.hidden = true;
+          if (a.dataset.a === 'wx' && window.r3OpenWeather && c._l) window.r3OpenWeather({ name: c._l.name, lat: c._l.lat, lon: c._l.lon }); }); }
+      c._l = null; c.hidden = false; const ft = Math.round(o.alt / 100) * 100, m = Math.round(o.alt * .3048 / 10) * 10;
+      const cmp = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(o.trk / 45) % 8];
+      c.innerHTML = `<button class="x" data-a="x" aria-label="Close">×</button><h4>✈️ ${esc(o.cs || o.reg || o.hex.toUpperCase())}</h4>
+        <div class="r3-info-grid">
+          <div><small>Altitude</small><b>${ft.toLocaleString('en-AU')} ft</b><span>${m.toLocaleString('en-AU')} m</span></div>
+          <div><small>Speed</small><b>${Math.round(o.gs * 1.852)} km/h</b><span>${o.gs} knots</span></div>
+          <div><small>Heading</small><b>${cmp}</b><span>${o.trk}°</span></div>
+          <div><small>Aircraft</small><b>${esc(o.type || '–')}</b></div><div><small>Registration</small><b>${esc(o.reg || '–')}</b></div><div><small>Code</small><b>${esc(o.hex.toUpperCase())}</b></div>
+        </div><div class="r3-info-load" style="padding:2px 0 8px;font-size:12px">Live position from ${esc(planesSrc || 'ADS-B')} receivers</div>
+        <div class="r3-pop-b"><button data-a="x">Close</button></div>`;
+    }
     const MODES = {
       orbit:  t => { if (rideOn()) return rideCam(); const a = orbA, up = flight ? flight.arc : 0;
         if (orb.follow){ orb.x = fc.x; orb.z = fc.z; const gl = hAt(fc.x, fc.z), cp = new THREE.Vector3(fc.x + Math.cos(a) * orb.R, Math.max(gl + .01, orb.Y + up), fc.z + Math.sin(a) * orb.R);
@@ -736,6 +801,7 @@
     const pts = new Map(); let downAt = null, prev2 = null;
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
     function tapAt(x, y){
+      { const pl = planeAt(x, y); if (pl){ planeCard(pl); return true; } }   // a plane under your finger: its details
       const r = el.getBoundingClientRect(); ndc.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam);
       const vis = labels.filter(l => l.sp.visible && l.sp.material.opacity > .3).map(l => l.sp);
       const hit = ray.intersectObjects(vis)[0];
@@ -883,7 +949,7 @@
       for (const m3 of edgeTexts){ const dd = cam.position.distanceTo(m3.geometry.boundingSphere ? m3.geometry.boundingSphere.center : (m3.geometry.computeBoundingSphere(), m3.geometry.boundingSphere.center)); const ta = Math.atan2(fc.z, fc.x), da = Math.abs(Math.atan2(Math.sin(m3.userData.mid - ta), Math.cos(m3.userData.mid - ta))), near = Math.hypot(fc.x, fc.z) > half * .6 ? Math.min(1, Math.max(0, (da - .35) / .2)) : 1;
         m3.material.opacity = Math.max(0, Math.min(1, (dd - 6) / 10)) * near;   // fades out when you're right up against it, or when it would sit on top of your town
         const out = cam.position.x * Math.cos(m3.userData.mid) + cam.position.z * Math.sin(m3.userData.mid) > half - 1.6, fl = out ? -1 : 1; if (m3.material.map.repeat.x !== fl){ m3.material.map.repeat.x = fl; m3.material.map.offset.x = out ? 1 : 0; } }
-      tickFlight(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
+      tickFlight(dt); tickPlanes(dt); tickLive(dt); if (pinBall) kmSync(pinBall, cam, renderer.domElement); tickAlt(dt); tickSky(dt); tickWind(dt); placeOrbs();
       if (visGo.wait > 0) visGo.wait -= dt; else visU.value += Math.max(-dt * visGo.rate, Math.min(dt * visGo.rate, visGo.to - visU.value));
       deckU.value += (deckGo.to - deckU.value) * Math.min(1, dt * .8);
       cGeo.setDrawRange(0, deckU.value < .02 ? zone.length * 2 : cN);   // no cloud deck reported: skip its points entirely
