@@ -251,6 +251,10 @@
     ]);
     // BoM pictures: the radar only sees inside its range circle. Anything outside it is the picture's caption and edge marks,
     // which otherwise show as a straight bar of cloud and rain along the edge
+    // RainViewer: its pictures are square, so rain and drizzle used to stop in a straight-edged square; thin it away in a soft, ragged circle instead
+    if (bom.rv){ const h = G / 2, hs = (a2, b2) => { const v = Math.sin(a2 * 12.9898 + b2 * 78.233) * 43758.5453; return v - Math.floor(v); };
+      for (let y = 0; y < G; y++) for (let x = 0; x < G; x++){ const r = Math.hypot(x + .5 - h, y + .5 - h) / h + (hs(x >> 2, y >> 2) - .5) * .14, t = Math.min(1, Math.max(0, (.97 - r) / .27)), k = t * t * (3 - 2 * t);
+        if (k < 1) for (const g of grids) g[y * G + x] = Math.round(g[y * G + x] * k); } }
     if (!bom.rv){ const h = G / 2, r2 = (h * .985) ** 2; for (const g of grids) for (let y = 0; y < G; y++) for (let x = 0; x < G; x++){ const dx = x + .5 - h, dy = y + .5 - h; if (dx * dx + dy * dy > r2 || y < 2 || y >= G - 2) g[y * G + x] = 0; } }
     try { matchTone(tex, outerTex); } catch {}   // the wider map's photos come from a different zoom level: match its colours to the radar area so it reads as one map
     const data = { grids, tex, outerTex, elev, places: null };
