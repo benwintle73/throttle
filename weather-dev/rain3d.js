@@ -1045,12 +1045,14 @@
     // approximate real altitude: the cloud base in SkyView stands for about 2,000 m (a typical rain-cloud base)
     const altM = y => Math.max(0, Math.round((y - hAt(fc.x, fc.z)) / TOP * 2000 / 50) * 50), fmtAlt = m => m.toLocaleString('en-AU') + ' m';
     const NAMES = { high: 'High', mid: 'Medium', low: 'Low' }, toFt = m => (Math.round(m * 3.281 / 100) * 100).toLocaleString('en-AU') + ' ft';
-    const htLabel = (b, m) => { b.innerHTML = `${NAMES[b.dataset.h]}<small>${fmtAlt(m)}<br>${toFt(m)}</small>`; };
+    const htLabel = (b, m) => {   // only touch the text when it changes (rewriting the buttons several times a second was swallowing taps)
+      if (!b._s){ b.innerHTML = `<span>${NAMES[b.dataset.h]}</span><small><i></i><br><i></i></small>`; b._s = b.querySelectorAll('i'); }
+      const a1 = fmtAlt(m), a2 = toFt(m); if (b._s[0].textContent !== a1) b._s[0].textContent = a1; if (b._s[1].textContent !== a2) b._s[1].textContent = a2; };
     let altT = 0;
     function tickAlt(dt){ if (!hts || (altT += dt) < .2) return; altT = 0;
       hts.querySelectorAll('button').forEach(b => { const live = b.classList.contains('on'); htLabel(b, live ? altM(cam.position.y) : Math.round(HTS[b.dataset.h][1] / TOP * 2000 / 50) * 50); }); }
     function setHeight(k){ const v = HTS[k]; if (!v) return; orb.follow = true; orb.tR = v[0]; orb.tY = v[1]; hts.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.h === k)); }
-    if (hts){ hts.onclick = e => { const b = e.target.closest('button'); if (b) setHeight(b.dataset.h); }; setHeight((hts.querySelector('.on') || {}).dataset?.h || 'mid'); }
+    if (hts){ hts.onclick = null; hts.onpointerdown = e => { const b = e.target.closest('button'); if (b){ e.preventDefault(); setHeight(b.dataset.h); } }; setHeight((hts.querySelector('.on') || {}).dataset?.h || 'mid'); }
     function zoomOrbit(f){ const g = orb.follow ? hAt(fc.x, fc.z) : hAt(orb.x, orb.z), R2 = Math.max(.03, Math.min(90, orb.R * f)), k = R2 / orb.R;
       orb.R = orb.tR = R2; orb.Y = orb.tY = g + Math.max(.015, Math.min(120, (orb.Y - g) * k)); }
     // let go and it goes straight back to circling, around whatever you were looking at, at the height you left it
