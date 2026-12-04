@@ -368,7 +368,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '8.5';
+const APP_VERSION = '8.6';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1313,7 +1313,7 @@ async function partySync() {
       if (!res && !(clean && r.explicit)) failedReqs.push(r.id); // didn't reach Spotify (e.g. while it's paused the jukebox): back in line for next time
     }
   } catch (e) {
-    if (e.status === 404) { party = null; store.del('party'); renderParty(); toast('Party ended'); }
+    if (e.status === 404) { party = null; store.del('party'); renderParty(); toast('Party mode is off'); }
   } finally { if (syncing === me) syncing = 0; }
 }
 async function startParty() {
@@ -1327,7 +1327,7 @@ async function startParty() {
 async function endParty() {
   if (!party) return;
   try { await fn('end', { code: party.code, host_key: party.key }); } catch {}
-  store.set('lastParty', party); party = null; store.del('party'); renderParty(); toast('Party ended');
+  store.set('lastParty', party); party = null; store.del('party'); renderParty(); toast('Party mode is off');
 }
 async function printPoster() {
   const svg = await qrSvg(partyUrl());
@@ -1353,10 +1353,11 @@ async function sharePartyLink() {
 $('#partyBtn').onclick = async () => {
   if (!party) {
     const bd = sheet(`<h2>Party mode</h2><p>Guests scan a QR code with their phone camera, search for a song and add it to the queue. No Spotify account or app needed. Guests can add up to 10 songs a day, and one person's songs play one at a time, with other picks or the playlist in between.</p>
-      <button class="btn" id="startP">Start party</button>`);
+      <p style="color:var(--dim)">Your party code stays the same, so your posters and QR codes keep working.</p>
+      <button class="btn" id="startP">Turn on party mode</button>`);
     bd.querySelector('#startP').onclick = async e => {
       e.target.textContent = 'Starting…';
-      try { await startParty(); bd.remove(); $('#partyBtn').click(); } catch (err) { toast(err.message); e.target.textContent = 'Start party'; }
+      try { await startParty(); bd.remove(); $('#partyBtn').click(); } catch (err) { toast(err.message); e.target.textContent = 'Turn on party mode'; }
     };
     return;
   }
@@ -1366,7 +1367,7 @@ $('#partyBtn').onclick = async () => {
     <button class="btn ghost" id="shareP" style="width:100%;margin-bottom:8px">Share link</button>
     <button class="btn ghost" id="copyP" style="width:100%;margin-bottom:8px">Copy link</button>
     <button class="btn ghost" id="moveP" style="width:100%;margin-bottom:8px">Run the party on another screen</button>
-    <button class="btn ghost" id="endP" style="width:100%">End party</button>`);
+    <button class="btn ghost" id="endP" style="width:100%">Turn off party mode</button>`);
   bd.querySelector('#printP').onclick = printPoster;
   bd.querySelector('#shareP').onclick = sharePartyLink;
   bd.querySelector('#copyP').onclick = () => navigator.clipboard?.writeText(partyUrl()).then(() => toast('Link copied'));
@@ -1378,7 +1379,14 @@ $('#partyBtn').onclick = async () => {
       <button class="btn" id="copyMove">Copy link</button>`);
     m.querySelector('#copyMove').onclick = () => navigator.clipboard?.writeText(link).then(() => toast('Link copied'));
   };
-  bd.querySelector('#endP').onclick = () => { bd.remove(); endParty(); };
+  bd.querySelector('#endP').onclick = () => {
+    bd.remove();
+    const c = sheet(`<h2>Turn off party mode?</h2><p>Guests won't be able to add songs until you turn it back on. Your party code (${esc(party.code)}) stays the same, so your posters still work when it's back on.</p>
+      <button class="btn" id="endYes" style="width:100%;margin-bottom:8px;background:#e5484d">Turn off</button>
+      <button class="btn ghost" id="endNo" style="width:100%">Keep it on</button>`);
+    c.querySelector('#endNo').onclick = () => c.remove();
+    c.querySelector('#endYes').onclick = () => { c.remove(); endParty(); };
+  };
 };
 $('#partyCard').onclick = () => { if (!document.body.classList.contains('locked')) $('#partyBtn').click(); };
 
