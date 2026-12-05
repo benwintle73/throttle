@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0d10">
+<title>ColourLens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0d10;--ink:#f4f5f7;--mut:#9aa3ad;--card:rgba(16,19,24,.82);--line:rgba(255,255,255,.12);--acc:#ffd23f}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+button,label.btn{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+video,img.src{display:none}
+.top{position:fixed;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px;pointer-events:none}
+.top>*{pointer-events:auto}
+.pill{background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.pill.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.sp{flex:1}
+#ret{position:fixed;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.45);pointer-events:none;display:none}
+#name{position:fixed;left:50%;top:calc(50% + 34px);transform:translateX(-50%);display:none;align-items:center;gap:8px;white-space:nowrap}
+#sw{width:18px;height:18px;border-radius:50%;border:2px solid #fff}
+.sheet{position:fixed;left:0;right:0;bottom:0;padding:14px 14px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.55) 30%);display:grid;gap:10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px;padding:4px;gap:4px}
+.seg button{min-height:48px;border-radius:12px;font-weight:600;font-size:14px;line-height:1.15;padding:4px}
+.seg button small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.seg button.on{background:var(--ink);color:#111}
+.seg button.on small{color:#444}
+.row{display:flex;gap:8px;align-items:center}
+.row .pill{flex:1;justify-content:center}
+.str{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px 14px;display:flex;align-items:center;gap:12px;font-size:14px}
+.str span{color:var(--mut);white-space:nowrap}
+.str b{min-width:3.2em;text-align:right}
+input[type=range]{flex:1;accent-color:var(--acc);height:32px}
+.hide{display:none!important}
+#intro{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 0%,#1a2030,var(--bg));z-index:5;overflow:auto}
+.card{max-width:440px;width:100%}
+.dots{display:flex;gap:8px;margin-bottom:22px}
+.dots i{width:34px;height:34px;border-radius:50%;display:block}
+h1{font-size:clamp(34px,9vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin-bottom:12px}
+.card p{color:var(--mut);margin-bottom:18px}
+.card ul{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:10px}
+.card li{display:flex;gap:12px;align-items:baseline}
+.card li b{min-width:92px}
+.big{display:flex;width:100%;justify-content:center;align-items:center;min-height:56px;border-radius:16px;background:var(--acc);color:#111!important;font-weight:800;font-size:17px;margin-bottom:10px}
+.ghost{display:flex;width:100%;justify-content:center;align-items:center;min-height:50px;border-radius:16px;border:1px solid var(--line)!important;font-weight:600}
+#err{color:#ff8f8f;margin-top:14px;font-size:14px}
+.note{font-size:13px;color:var(--mut);margin-top:18px}
+#tip{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translateX(-50%);font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+#tip.show{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<video id="vid" playsinline muted autoplay></video>
+
+<div id="intro">
+  <div class="card">
+    <div class="dots"><i style="background:#e63946"></i><i style="background:#2a9d4b"></i><i style="background:#1f6feb"></i><i style="background:#ffd23f"></i></div>
+    <h1>See colour the way it was meant to look.</h1>
+    <p>Point your camera at anything. ColourLens shifts the colours you struggle with into ones you can tell apart, live.</p>
+    <ul>
+      <li><b>Protan</b><span style="color:var(--mut)">Red-weak. Reds look dark or brownish.</span></li>
+      <li><b>Deutan</b><span style="color:var(--mut)">Green-weak. The most common type.</span></li>
+      <li><b>Tritan</b><span style="color:var(--mut)">Blue-weak. Blue/green and yellow/pink mix up.</span></li>
+    </ul>
+    <button class="big" id="start">Start camera</button>
+    <label class="ghost btn">Use a photo instead<input type="file" accept="image/*" id="file" hidden></label>
+    <div id="err"></div>
+    <p class="note">Everything runs on your phone. Nothing is uploaded.</p>
+  </div>
+</div>
+
+<div class="top hide" id="topbar">
+  <button class="pill" id="modeBtn">Correct</button>
+  <button class="pill" id="splitBtn">Compare</button>
+  <span class="sp"></span>
+  <button class="pill" id="freezeBtn">Freeze</button>
+  <button class="pill" id="flipBtn" aria-label="Flip camera">Flip</button>
+</div>
+<div class="pill" id="tip"></div>
+
+<div id="ret"></div>
+<div class="pill" id="name"><i id="sw"></i><span id="nm">—</span></div>
+
+<div class="sheet hide" id="sheet">
+  <div class="seg" id="types">
+    <button data-t="0">Protan<small>red-weak</small></button>
+    <button data-t="1">Deutan<small>green-weak</small></button>
+    <button data-t="2">Tritan<small>blue-weak</small></button>
+  </div>
+  <div class="str"><span id="strLbl">Strength</span><input type="range" id="str" min="0" max="2" step="0.05" value="1"><b id="strVal">100%</b></div>
+  <div class="row">
+    <button class="pill" id="nameBtn">Colour names</button>
+    <button class="pill" id="saveBtn">Save photo</button>
+    <label class="pill btn">Photo<input type="file" accept="image/*" id="file2" hidden></label>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('gl'),vid=$('vid');
+const gl=cv.getContext('webgl',{preserveDrawingBuffer:true,antialias:false});
+const MODES=['Correct','Simulate','Off'];
+let st={t:1,m:0,k:1,split:false,names:true};
+try{Object.assign(st,JSON.parse(localStorage.getItem('colourlens')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('colourlens',JSON.stringify(st))}catch(e){}};
+let facing='environment',stream=null,src=null,frozen=false;
+
+const VS=`attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}`;
+const FS=`precision mediump float;
+uniform sampler2D tx;uniform int ty,md;uniform float k,sp,mir;uniform vec2 sc,of;varying vec2 v;
+vec3 sim(vec3 c){
+ float L=dot(c,vec3(17.8824,43.5161,4.11935));
+ float M=dot(c,vec3(3.45565,27.1554,3.86714));
+ float S=dot(c,vec3(0.0299566,0.184309,1.46709));
+ if(ty==0)L=2.02344*M-2.52581*S;
+ else if(ty==1)M=0.494207*L+1.24827*S;
+ else S=-0.395913*L+0.801109*M;
+ return vec3(0.0809444479*L-0.130504409*M+0.116721066*S,
+  -0.0102485335*L+0.0540193266*M-0.113614708*S,
+  -0.000365296938*L-0.00412161469*M+0.693511405*S);}
+void main(){
+ vec2 p=v;if(mir>.5)p.x=1.-p.x;
+ vec3 c=texture2D(tx,p*sc+of).rgb;vec3 o=c;
+ if(md==0){vec3 e=c-sim(c);vec3 d;
+  if(ty==2)d=vec3(e.r+.7*e.b,e.g+.7*e.b,0.);
+  else d=vec3(0.,.7*e.r+e.g,.7*e.r+e.b);
+  o=c+d*k;}
+ else if(md==1)o=mix(c,sim(c),min(k,1.));
+ o=clamp(o,0.,1.);
+ if(sp>.5){if(v.x<.5)o=c;if(abs(v.x-.5)<.0025)o=vec3(1.);}
+ gl_FragColor=vec4(o,1.);}`;
+function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x}
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const aL=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(aL);gl.vertexAttribPointer(aL,2,gl.FLOAT,false,0,0);
+const U={};['tx','ty','md','k','sp','mir','sc','of'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));
+
+function resize(){const d=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*d;cv.height=innerHeight*d;gl.viewport(0,0,cv.width,cv.height)}
+addEventListener('resize',resize);resize();
+
+const dims=()=>src===vid?[vid.videoWidth,vid.videoHeight]:src?[src.naturalWidth,src.naturalHeight]:[0,0];
+function fit(){const[w,h]=dims();const va=w/h,ca=cv.width/cv.height;
+ return va>ca?[[ca/va,1],[(1-ca/va)/2,0]]:[[1,va/ca],[0,(1-va/ca)/2]]}
+
+function draw(){
+ const[w,h]=dims();
+ if(w&&h){
+  if(!frozen||src!==vid){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src)}
+  const[s,o]=fit();
+  gl.uniform1i(U.tx,0);gl.uniform1i(U.ty,st.t);gl.uniform1i(U.md,st.m);gl.uniform1f(U.k,st.k);
+  gl.uniform1f(U.sp,st.split?1:0);gl.uniform1f(U.mir,src===vid&&facing==='user'?1:0);
+  gl.uniform2f(U.sc,s[0],s[1]);gl.uniform2f(U.of,o[0],o[1]);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ }
+ requestAnimationFrame(draw);
+}
+
+// colour naming of the real colour under the centre ring
+const pc=document.createElement('canvas');pc.width=pc.height=6;const px=pc.getContext('2d',{willReadFrequently:true});
+const HUES=[[12,'red'],[40,'orange'],[66,'yellow'],[95,'yellow-green'],[160,'green'],[195,'teal'],[255,'blue'],[290,'purple'],[335,'pink'],[361,'red']];
+function nameOf(r,g,b){
+ const mx=Math.max(r,g,b)/255,mn=Math.min(r,g,b)/255,l=(mx+mn)/2,d=mx-mn;
+ const s=d===0?0:d/(1-Math.abs(2*l-1));
+ if(l<.1)return'black';if(l>.92&&s<.3)return'white';
+ if(s<.14)return l<.35?'dark grey':l>.7?'light grey':'grey';
+ let hh;const R=r/255,G=g/255,B=b/255;
+ if(mx===R)hh=60*(((G-B)/d)%6);else if(mx===G)hh=60*((B-R)/d+2);else hh=60*((R-G)/d+4);
+ if(hh<0)hh+=360;
+ let n=HUES.find(x=>hh<x[0])[1];
+ if((n==='orange'||n==='red'||n==='yellow')&&l<.4&&s<.75)return n==='yellow'?'olive':'brown';
+ if(n==='pink'&&l<.35)n='magenta';
+ return(l<.28?'dark ':l>.72?'light ':'')+n;
+}
+setInterval(()=>{
+ if(!st.names||!src)return;const[w,h]=dims();if(!w)return;
+ const z=Math.min(w,h)*.04;
+ try{px.drawImage(src,w/2-z/2,h/2-z/2,z,z,0,0,6,6);const d=px.getImageData(0,0,6,6).data;let r=0,g=0,b=0;
+  for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;r=r/n|0;g=g/n|0;b=b/n|0;
+  $('sw').style.background=`rgb(${r},${g},${b})`;$('nm').textContent=nameOf(r,g,b);}catch(e){}
+},250);
+
+function tip(t){const e=$('tip');e.textContent=t;e.classList.add('show');clearTimeout(tip.h);tip.h=setTimeout(()=>e.classList.remove('show'),1600)}
+function ui(){
+ document.querySelectorAll('#types button').forEach(b=>b.classList.toggle('on',+b.dataset.t===st.t));
+ $('modeBtn').textContent=MODES[st.m];$('modeBtn').classList.toggle('on',st.m!==2);
+ $('splitBtn').classList.toggle('on',st.split);
+ $('nameBtn').classList.toggle('on',st.names);
+ $('str').value=st.k;$('strVal').textContent=Math.round((st.m===1?Math.min(st.k,1):st.k)*100)+'%';
+ $('strLbl').textContent=st.m===1?'Severity':'Strength';
+ $('ret').style.display=$('name').style.display=st.names?'':'none';
+ if(st.names)$('name').style.display='flex';
+ $('freezeBtn').classList.toggle('on',frozen);
+ $('freezeBtn').style.display=$('flipBtn').style.display=src===vid?'':'none';
+ save();
+}
+function show(){$('intro').classList.add('hide');$('topbar').classList.remove('hide');$('sheet').classList.remove('hide');ui()}
+
+async function cam(){
+ $('err').textContent='';
+ if(!navigator.mediaDevices?.getUserMedia){$('err').textContent='Camera isn\'t available here. Open this page over https in Safari or Chrome, or use a photo.';return}
+ try{
+  stream?.getTracks().forEach(t=>t.stop());
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}},audio:false});
+  vid.srcObject=stream;await vid.play();src=vid;frozen=false;show();
+ }catch(e){$('err').textContent='Couldn\'t open the camera ('+(e.name||'error')+'). Allow camera access in your browser settings, or use a photo.'}
+}
+function photo(f){if(!f)return;const i=new Image();i.className='src';i.onload=()=>{stream?.getTracks().forEach(t=>t.stop());src=i;show()};i.src=URL.createObjectURL(f)}
+
+$('start').onclick=cam;
+$('file').onchange=e=>photo(e.target.files[0]);
+$('file2').onchange=e=>photo(e.target.files[0]);
+$('types').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.t=+b.dataset.t;ui();tip(b.firstChild.textContent+(st.m===1?' — simulated':' — corrected'))};
+$('modeBtn').onclick=()=>{st.m=(st.m+1)%3;ui();tip(['Correct: helps colourblind eyes','Simulate: shows others what it looks like','Off: normal camera'][st.m])};
+$('splitBtn').onclick=()=>{st.split=!st.split;ui();if(st.split)tip('Left: original · Right: '+MODES[st.m].toLowerCase())};
+$('nameBtn').onclick=()=>{st.names=!st.names;ui()};
+$('str').oninput=e=>{st.k=+e.target.value;ui()};
+$('freezeBtn').onclick=()=>{frozen=!frozen;frozen?vid.pause():vid.play();ui()};
+$('flipBtn').onclick=()=>{facing=facing==='user'?'environment':'user';cam()};
+$('saveBtn').onclick=()=>{cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='colourlens-'+Date.now()+'.png';document.body.appendChild(a);a.click();a.remove();tip('Saved')},'image/png')};
+// double-tap the view to toggle original/filtered quickly
+let last=0;cv.addEventListener('pointerup',()=>{const n=Date.now();if(n-last<300){st.split=!st.split;ui()}last=n});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&src===vid&&!frozen)vid.play().catch(()=>{})});
+
+draw();
+}
+</script>
+</body>
+</html>
