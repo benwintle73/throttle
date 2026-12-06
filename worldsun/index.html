@@ -62,7 +62,7 @@ footer{max-width:1800px;margin:10px auto 0;color:var(--mut);font-size:12px;text-
 <div class="stage3d" id="stage">
   <canvas id="globe"></canvas>
   <div class="hud"><h1>World <span>Sun</span></h1><div class="big" id="homeT"></div><div class="sub" id="homeS"></div></div>
-  <div class="hint">Drag the world to turn it: time turns with it<br>Scroll or pinch to zoom</div>
+  <div class="hint">Facing the sun: the lit half of the world<br>Drag to turn it and time turns with it · scroll or pinch to zoom</div>
   <div class="ctl"><span class="when" id="when">Live</span><input id="slider" type="range" min="-1440" max="1440" step="5" value="0" aria-label="Hours from now"><button id="nowB" disabled>Now</button></div>
 </div>
 <div class="grid" id="grid"></div>
@@ -182,6 +182,16 @@ function dayPath(o, t, l){
   o.$('.set').textContent = set ? clockAt(c.tz, set) + ' ↓' : (maxEl < -.833 ? 'Polar night' : '');
   o.day = l.ymd; o.at = t;
 }
+// how far ahead (+) or behind (−) a place's clock is from yours, in minutes
+const gapMins = (l, me) => Math.round(((l.ymd - me.ymd) / 60e3 + l.mins - me.mins) / 15) * 15;
+const gapText = m => { if (!m) return 'same time'; const a = Math.abs(m), h = Math.floor(a / 60), mm = a % 60; return (m > 0 ? '+' : '−') + (h ? h + ' h' : '') + (mm ? (h ? ' ' : '') + mm + ' m' : ''); };
+// you first (top left); then the places ahead of you, nearest first; then the places behind you, nearest first
+function orderCards(){
+  const now = Date.now(), me = local(HOME.tz, now), g = o => gapMins(local(o.c.tz, now), me);
+  const rest = cards.filter(o => !o.c.me).map(o => ({ o, m: g(o) }));
+  const ahead = rest.filter(x => x.m >= 0).sort((a, b) => a.m - b.m || b.o.c.home - a.o.c.home), behind = rest.filter(x => x.m < 0).sort((a, b) => b.m - a.m);
+  for (const o of [cards.find(o2 => o2.c.me), ...ahead.map(x => x.o), ...behind.map(x => x.o)]) grid.appendChild(o.el);
+}
 let temps = {};
 function updateCards(){
   const t = viewT(), s = sunEq(t), home = local(HOME.tz, t);
@@ -197,8 +207,7 @@ function updateCards(){
     const p = sunAt(t, c.lat, c.lon, s), st = stage(p.el, p.H);
     if (o.day !== l.ymd || Math.abs(t - o.at) > 600e3 || o.lat !== c.lat || o.tz !== c.tz) { dayPath(o, t, l); o.lat = c.lat; o.tz = c.tz; }
     o.$('.time').innerHTML = `${hm(l.h, l.m)}<small>${ampm(l.h)}</small>`;
-    const dd = Math.round((l.ymd - home.ymd) / 864e5);
-    o.$('.day').textContent = `${l.wd}${dd > 0 ? ' · next day' : dd < 0 ? ' · day before' : ''}`;
+    o.$('.day').textContent = c.me ? l.wd : `${l.wd} · ${gapText(gapMins(l, home))}`;
     if (o.k !== st.k){ o.k = st.k; o.$('.stage').textContent = `${st.ic} ${st.t}`; o.el.style.background = `linear-gradient(160deg, ${st.bg[0]}, ${st.bg[1]})`; }
     const x = (l.mins / 1440 * 240).toFixed(1), y = Y(p.el).toFixed(1);
     o.$('.now').setAttribute('x1', x); o.$('.now').setAttribute('x2', x);
@@ -222,7 +231,7 @@ async function loadTemps(){
     const list = CITIES.filter(c => c.lat != null);
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${list.map(c => c.lat).join(',')}&longitude=${list.map(c => c.lon).join(',')}&current=temperature_2m,weather_code,is_day&timezone=auto`;
     const r = await fetch(u); if (!r.ok) throw new Error(r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
-    j.forEach((x, i) => { if (x && list[i].me && x.timezone && x.timezone !== 'GMT'){ ME.tz = x.timezone; try { localStorage.setItem('ws_me', JSON.stringify({ lat: ME.lat, lon: ME.lon, name: ME.name, tz: ME.tz })); } catch {} }   // your clock follows where you are
+    j.forEach((x, i) => { if (x && list[i].me && x.timezone && x.timezone !== 'GMT'){ if (ME.tz !== x.timezone){ ME.tz = x.timezone; orderCards(); } try { localStorage.setItem('ws_me', JSON.stringify({ lat: ME.lat, lon: ME.lon, name: ME.name, tz: ME.tz })); } catch {} }   // your clock follows where you are
       if (x && x.current) temps[list[i].me ? '@me' : list[i].name] = { t: x.current.temperature_2m, code: x.current.weather_code, day: x.current.is_day }; });
     try { localStorage.setItem('ws_temps', JSON.stringify({ at: Date.now(), t: temps })); } catch {}
     note.textContent = 'Temperatures updated ' + clockAt(HOME.tz, Date.now());
@@ -273,8 +282,9 @@ for (const o of cards){ o.pos = o.c.lat == null ? null : V(o.c.lat, o.c.lon, 1.0
 
 // ---- turning: drag sideways = time moves (the surface follows your finger); up/down tilts; pinch or scroll zooms
 let az = 0, tilt = (HOME.lat ?? FALLBACK.lat) * R * .6, dist = 4.4, drag = null; const ptrs = new Map(); let pinch0 = 0, dist0 = dist;
+let holdUntil = 0, tiltAdj = 0;   // after you tap a city the view stays on it this long, then goes back to following the sun
 function faceCity(c){   // turn the camera round so this city faces you (time doesn't change)
-  const s = sunEq(viewT()); azTarget = c.lon * R + s.gmst; tiltTarget = c.lat * R * .6; }
+  const s = sunEq(viewT()); azTarget = c.lon * R + s.gmst; tiltTarget = c.lat * R * .6; holdUntil = performance.now() + 9000; }
 let azTarget = null, tiltTarget = null;
 const radiusPx = () => { const h = cv.clientHeight; return h / (2 * dist * Math.tan(cam.fov * R / 2)); };
 cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); spin = 0; back = null; azTarget = tiltTarget = null;
@@ -284,12 +294,12 @@ cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; pt
   if (!drag) return; const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(1, now - drag.t);
   const dT = dx / radiusPx() / (2 * Math.PI) * SIDEREAL;   // turning the world by this much = this much time
   offset += dT; drag.v = drag.v * .6 + (dT / dt * 1000) * .4;
-  tilt = Math.max(-1.2, Math.min(1.2, tilt + dy / radiusPx() * .8)); drag.x = e.clientX; drag.y = e.clientY; drag.t = now; });
+  tilt = Math.max(-1.2, Math.min(1.2, tilt + dy / radiusPx() * .8)); tiltAdj = Math.max(-1, Math.min(1, tiltAdj + dy / radiusPx() * .8)); drag.x = e.clientX; drag.y = e.clientY; drag.t = now; });
 const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; if (drag && ptrs.size === 0){ if (performance.now() - drag.t < 90) spin = drag.v; drag = null; } };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(1.8, Math.min(7, dist * Math.exp(e.deltaY * .001))); }, { passive: false });
-// start with home facing you
-{ const s = sunEq(Date.now()); az = (HOME.lon ?? FALLBACK.lon) * R + s.gmst; }
+// start facing the sun
+{ const s = sunEq(Date.now()); az = s.ra; tilt = s.dec; }
 // ---- where you are: ask the device (it asks you the first time), name the place, then fetch your temperature and turn the world to you
 async function locate(asked){
   if (!navigator.geolocation) return;
@@ -299,7 +309,7 @@ async function locate(asked){
     try { const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${ME.lat}&longitude=${ME.lon}&localityLanguage=en`); const j = await r.json();
       const place = j.city || j.locality || j.principalSubdivision; if (place) ME.name = place; } catch {}
     try { localStorage.setItem('ws_me', JSON.stringify({ lat: ME.lat, lon: ME.lon, name: ME.name, tz: ME.tz })); } catch {}
-    if (first || asked) faceCity(ME); loadTemps();
+    if (asked) faceCity(ME); loadTemps();
   }, () => { if (asked) document.getElementById('note').textContent = 'Location is off for this site: turn it on in your browser settings to see your sun and temperature'; },
   { enableHighAccuracy: false, maximumAge: 30 * 60e3, timeout: 15000 });
 }
@@ -315,6 +325,9 @@ function frame(now){
   if (back){ back.t += dt; const u = Math.min(1, back.t / 1.4), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; offset = back.from * (1 - e); if (u >= 1){ offset = 0; back = null; updateCards(); } }
   if (azTarget != null){ let d = azTarget - az; d = Math.atan2(Math.sin(d), Math.cos(d)); az += d * Math.min(1, dt * 4); tilt += (tiltTarget - tilt) * Math.min(1, dt * 4); if (Math.abs(d) < 1e-3) azTarget = tiltTarget = null; }
   const t = viewT(), s = sunEq(t);
+  if (azTarget == null && now > holdUntil){   // face the sun: the part of the world in daylight, turning as the sun moves over it
+    let d = s.ra - az; d = Math.atan2(Math.sin(d), Math.cos(d)); const k = Math.min(1, dt * (Math.abs(d) > .02 ? 2.5 : 30)); az += d * k;
+    tilt += (Math.max(-1.2, Math.min(1.2, s.dec + tiltAdj)) - tilt) * Math.min(1, dt * 2.5); }
   earth.rotation.y = s.gmst;                                                         // the Earth turns with the time
   sunU.value.set(Math.cos(s.dec) * Math.sin(s.ra), Math.sin(s.dec), Math.cos(s.dec) * Math.cos(s.ra));   // the sun, fixed among the stars
   sunSprite.position.copy(sunU.value).multiplyScalar(14);
@@ -327,7 +340,7 @@ function frame(now){
     tmpV.project(cam); o.lab.style.opacity = Math.min(1, (facing - .15) / .2).toFixed(2); o.lab.style.transform = `translate(${((tmpV.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmpV.y) / 2 * h).toFixed(1)}px) translate(-4px,-50%)`; }
   cardT += dt; if (cardT > (drag || spin || back ? .1 : 1)){ cardT = 0; updateCards(); }
 }
-updateCards(); requestAnimationFrame(frame);
+orderCards(); setInterval(orderCards, 30 * 60e3); updateCards(); requestAnimationFrame(frame);
 loadTemps(); setInterval(loadTemps, 15 * 60e3);
 </script>
 </body>
