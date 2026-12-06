@@ -40,6 +40,8 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .grid{max-width:1800px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
 .card{position:relative;border-radius:14px;padding:8px 10px 6px;border:1px solid var(--line);overflow:hidden;transition:background 1s;outline:2px solid transparent;cursor:pointer}
 .card.home{outline-color:var(--sun)}
+.card.me .ask{display:block;font-size:12px;font-weight:600;margin-top:6px;color:#ffe9a8}
+.ask{display:none}
 .card:hover{outline-color:rgba(255,255,255,.7)}
 .top{display:flex;align-items:center;gap:6px}
 .nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -71,7 +73,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 const CITIES = [
   ['Auckland','🇳🇿',-36.85,174.76,'Pacific/Auckland'],
   ['Sydney','🇦🇺',-33.87,151.21,'Australia/Sydney'],
-  ['Maryborough','🇦🇺',-37.05,143.74,'Australia/Melbourne',1],
+  ['Maryborough','🇦🇺',-37.05,143.74,'Australia/Melbourne'],
   ['Melbourne','🇦🇺',-37.81,144.96,'Australia/Melbourne'],
   ['Tokyo','🇯🇵',35.68,139.69,'Asia/Tokyo'],
   ['Seoul','🇰🇷',37.57,126.98,'Asia/Seoul'],
@@ -95,7 +97,12 @@ const CITIES = [
   ['Los Angeles','🇺🇸',34.05,-118.24,'America/Los_Angeles'],
   ['Honolulu','🇺🇸',21.31,-157.86,'Pacific/Honolulu']
 ].map(([name, flag, lat, lon, tz, home]) => ({ name, flag, lat, lon, tz, home: !!home }));
-const HOME = CITIES.find(c => c.home);
+// spot 26, top left: wherever you are. Time zone from this device; place, sun and temperature from its location (kept for next time)
+const ME = { name: 'My location', flag: '📍', lat: null, lon: null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Australia/Melbourne', home: true, me: true };
+try { const m = JSON.parse(localStorage.getItem('ws_me') || 'null'); if (m && m.lat != null){ ME.lat = m.lat; ME.lon = m.lon; if (m.name) ME.name = m.name; if (m.tz) ME.tz = m.tz; } } catch {}
+CITIES.unshift(ME);
+const HOME = ME;
+const FALLBACK = { lat: -37.05, lon: 143.74 };   // until we know where you are: Maryborough
 const NO_LABEL = new Set(['Melbourne', 'Sydney', 'Seoul', 'Hong Kong', 'Chicago']);   // would sit on top of a neighbour
 
 const R = Math.PI / 180, SIDEREAL = 86164091;
@@ -145,7 +152,7 @@ nowB.addEventListener('click', () => { spin = 0; back = { from: offset, t: 0 }; 
 // ---- cards
 const grid = document.getElementById('grid'), cards = [];
 for (const c of CITIES){
-  const el = document.createElement('div'); el.className = 'card' + (c.home ? ' home' : ''); const n = cards.length;
+  const el = document.createElement('div'); el.className = 'card' + (c.home ? ' home' : '') + (c.me ? ' me' : ''); const n = cards.length;
   el.innerHTML = `<div class="top"><span>${c.flag}</span><span class="nm">${c.name}</span><span class="tmp"><i></i><b>–</b></span></div>
     <div class="time"></div><div class="row2"><span class="day"></span><span class="stage"></span></div>
     <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true">
@@ -157,11 +164,11 @@ for (const c of CITIES){
       <line x1="0" y1="34" x2="240" y2="34" stroke="rgba(255,255,255,.45)" stroke-width="1"/>
       <line class="now" y1="2" y2="62" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
       <circle class="glow" r="9" fill="#FFC93C" opacity=".35"/><circle class="sun" r="4.6" fill="#FFE27A" stroke="#fff" stroke-width="1"/>
-    </svg><div class="rs"><span class="rise"></span><span class="set"></span></div>`;
-  el.title = `${c.name}: tap to turn the world to it`;
+    </svg><div class="rs"><span class="rise"></span><span class="set"></span></div><div class="ask">Tap to use your location for the sun and temperature</div>`;
+  el.title = c.me ? 'Where you are: tap to turn the world to you' : `${c.name}: tap to turn the world to it`;
   grid.appendChild(el);
   const o = { c, el, $: s => el.querySelector(s) }; cards.push(o);
-  el.addEventListener('click', () => faceCity(c));
+  el.addEventListener('click', () => { if (c.me && c.lat == null){ locate(true); return; } faceCity(c); });
 }
 // the day's sun path for the day being shown: height of the sun every 10 minutes, and sunrise and sunset
 const Y = el => 34 - Math.max(-30, Math.min(90, el)) * 30 / 90;
@@ -179,11 +186,16 @@ let temps = {};
 function updateCards(){
   const t = viewT(), s = sunEq(t), home = local(HOME.tz, t);
   document.getElementById('homeT').innerHTML = `${hm(home.h, home.m)}<small>${ampm(home.h)}</small>`;
-  document.getElementById('homeS').textContent = `${HOME.name} · ${home.date}`;
   whenEl.textContent = whenText(); nowB.disabled = Math.abs(offset) < 30e3 && !back;
   if (document.activeElement !== slider) slider.value = Math.max(-1440, Math.min(1440, Math.round(offset / 60e3)));
-  for (const o of cards){ const { c } = o, l = local(c.tz, t), p = sunAt(t, c.lat, c.lon, s), st = stage(p.el, p.H);
-    if (o.day !== l.ymd || Math.abs(t - o.at) > 600e3) dayPath(o, t, l);
+  document.getElementById('homeS').textContent = `${HOME.lat == null ? 'Your time' : HOME.name} · ${home.date}`;
+  for (const o of cards){ const { c } = o, l = local(c.tz, t);
+    o.$('.nm').textContent = c.name; o.el.classList.toggle('noloc', c.lat == null);
+    if (c.lat == null){ o.$('.time').innerHTML = `${hm(l.h, l.m)}<small>${ampm(l.h)}</small>`; o.$('.day').textContent = l.wd; o.$('.stage').textContent = '📍 You';
+      o.$('svg').style.visibility = 'hidden'; o.$('.rs').style.display = 'none'; o.$('.ask').style.display = 'block'; if (!o.k){ o.k = 'x'; o.el.style.background = 'linear-gradient(160deg,#1b2340,#2b3a66)'; } continue; }
+    o.$('svg').style.visibility = ''; o.$('.rs').style.display = ''; o.$('.ask').style.display = 'none';
+    const p = sunAt(t, c.lat, c.lon, s), st = stage(p.el, p.H);
+    if (o.day !== l.ymd || Math.abs(t - o.at) > 600e3 || o.lat !== c.lat || o.tz !== c.tz) { dayPath(o, t, l); o.lat = c.lat; o.tz = c.tz; }
     o.$('.time').innerHTML = `${hm(l.h, l.m)}<small>${ampm(l.h)}</small>`;
     const dd = Math.round((l.ymd - home.ymd) / 864e5);
     o.$('.day').textContent = `${l.wd}${dd > 0 ? ' · next day' : dd < 0 ? ' · day before' : ''}`;
@@ -192,7 +204,7 @@ function updateCards(){
     o.$('.now').setAttribute('x1', x); o.$('.now').setAttribute('x2', x);
     for (const k of ['.sun', '.glow']){ o.$(k).setAttribute('cx', x); o.$(k).setAttribute('cy', y); }
     const up = p.el > -.833; o.$('.sun').setAttribute('fill', up ? '#FFE27A' : '#7d86a8'); o.$('.glow').setAttribute('opacity', up ? '.35' : '0');
-    const tw = temps[c.name]; if (tw){ o.$('.tmp b').textContent = Math.round(tw.t) + '°'; o.$('.tmp i').textContent = wxIcon(tw.code, tw.day); o.$('.tmp').title = wxName(tw.code) + ' now'; }
+    const tw = temps[c.me ? '@me' : c.name]; if (tw){ o.$('.tmp b').textContent = Math.round(tw.t) + '°'; o.$('.tmp i').textContent = wxIcon(tw.code, tw.day); o.$('.tmp').title = wxName(tw.code) + ' now'; }
     if (o.lab) o.lab.querySelector('em').textContent = `${hm(l.h, l.m)}${ampm(l.h)}`;
   }
 }
@@ -207,9 +219,11 @@ try { const saved = JSON.parse(localStorage.getItem('ws_temps') || 'null'); if (
 async function loadTemps(){
   const note = document.getElementById('note');
   try {
-    const u = `https://api.open-meteo.com/v1/forecast?latitude=${CITIES.map(c => c.lat).join(',')}&longitude=${CITIES.map(c => c.lon).join(',')}&current=temperature_2m,weather_code,is_day`;
+    const list = CITIES.filter(c => c.lat != null);
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${list.map(c => c.lat).join(',')}&longitude=${list.map(c => c.lon).join(',')}&current=temperature_2m,weather_code,is_day&timezone=auto`;
     const r = await fetch(u); if (!r.ok) throw new Error(r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
-    j.forEach((x, i) => { if (x && x.current) temps[CITIES[i].name] = { t: x.current.temperature_2m, code: x.current.weather_code, day: x.current.is_day }; });
+    j.forEach((x, i) => { if (x && list[i].me && x.timezone && x.timezone !== 'GMT'){ ME.tz = x.timezone; try { localStorage.setItem('ws_me', JSON.stringify({ lat: ME.lat, lon: ME.lon, name: ME.name, tz: ME.tz })); } catch {} }   // your clock follows where you are
+      if (x && x.current) temps[list[i].me ? '@me' : list[i].name] = { t: x.current.temperature_2m, code: x.current.weather_code, day: x.current.is_day }; });
     try { localStorage.setItem('ws_temps', JSON.stringify({ at: Date.now(), t: temps })); } catch {}
     note.textContent = 'Temperatures updated ' + clockAt(HOME.tz, Date.now());
   } catch { note.textContent = Object.keys(temps).length ? 'Showing the last temperatures (couldn’t refresh)' : 'Couldn’t load temperatures right now'; }
@@ -253,12 +267,12 @@ photo('BlueMarble_NextGeneration', 4096, 2048).then(t => { dayU.value = t; }).ca
 photo('VIIRS_Black_Marble', 4096, 2048).then(t => { nightU.value = t; }).catch(() => {});
 
 // city labels (with their local time) that ride on the globe and hide round the back
-for (const o of cards){ o.pos = V(o.c.lat, o.c.lon, 1.005); const d = document.createElement('div'); d.className = 'lab' + (o.c.home ? ' home' : '');
-  const quiet = NO_LABEL.has(o.c.name); d.innerHTML = `<i></i>${quiet ? '' : o.c.name}<em${quiet ? ' style="display:none"' : ''}></em>`;
+for (const o of cards){ o.pos = o.c.lat == null ? null : V(o.c.lat, o.c.lon, 1.005); const d = document.createElement('div'); d.className = 'lab' + (o.c.home ? ' home' : '');
+  const quiet = NO_LABEL.has(o.c.name); d.innerHTML = `<i></i><span>${quiet ? '' : o.c.me ? '📍 You' : o.c.name}</span><em${quiet ? ' style="display:none"' : ''}></em>`;
   stageEl.appendChild(d); o.lab = d; }
 
 // ---- turning: drag sideways = time moves (the surface follows your finger); up/down tilts; pinch or scroll zooms
-let az = 0, tilt = HOME.lat * R * .6, dist = 4.4, drag = null; const ptrs = new Map(); let pinch0 = 0, dist0 = dist;
+let az = 0, tilt = (HOME.lat ?? FALLBACK.lat) * R * .6, dist = 4.4, drag = null; const ptrs = new Map(); let pinch0 = 0, dist0 = dist;
 function faceCity(c){   // turn the camera round so this city faces you (time doesn't change)
   const s = sunEq(viewT()); azTarget = c.lon * R + s.gmst; tiltTarget = c.lat * R * .6; }
 let azTarget = null, tiltTarget = null;
@@ -275,7 +289,21 @@ const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; if (d
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(1.8, Math.min(7, dist * Math.exp(e.deltaY * .001))); }, { passive: false });
 // start with home facing you
-{ const s = sunEq(Date.now()); az = HOME.lon * R + s.gmst; }
+{ const s = sunEq(Date.now()); az = (HOME.lon ?? FALLBACK.lon) * R + s.gmst; }
+// ---- where you are: ask the device (it asks you the first time), name the place, then fetch your temperature and turn the world to you
+async function locate(asked){
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const first = ME.lat == null; ME.lat = +pos.coords.latitude.toFixed(3); ME.lon = +pos.coords.longitude.toFixed(3);
+    const meCard = cards.find(o => o.c.me); meCard.pos = V(ME.lat, ME.lon, 1.005);
+    try { const r = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${ME.lat}&longitude=${ME.lon}&localityLanguage=en`); const j = await r.json();
+      const place = j.city || j.locality || j.principalSubdivision; if (place) ME.name = place; } catch {}
+    try { localStorage.setItem('ws_me', JSON.stringify({ lat: ME.lat, lon: ME.lon, name: ME.name, tz: ME.tz })); } catch {}
+    if (first || asked) faceCity(ME); loadTemps();
+  }, () => { if (asked) document.getElementById('note').textContent = 'Location is off for this site: turn it on in your browser settings to see your sun and temperature'; },
+  { enableHighAccuracy: false, maximumAge: 30 * 60e3, timeout: 15000 });
+}
+locate(false);
 
 function resize(){ const w = stageEl.clientWidth, h = stageEl.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -284,7 +312,7 @@ const tmpV = new THREE.Vector3(), camDir = new THREE.Vector3();
 function frame(now){
   requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
   if (spin){ offset += spin * dt; spin *= Math.pow(.12, dt); if (Math.abs(spin) < 60e3) spin = 0; }   // a flick keeps the world turning for a moment
-  if (back){ back.t += dt; const u = Math.min(1, back.t / 1.4), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; offset = back.from * (1 - e); if (u >= 1){ offset = 0; back = null; } }
+  if (back){ back.t += dt; const u = Math.min(1, back.t / 1.4), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; offset = back.from * (1 - e); if (u >= 1){ offset = 0; back = null; updateCards(); } }
   if (azTarget != null){ let d = azTarget - az; d = Math.atan2(Math.sin(d), Math.cos(d)); az += d * Math.min(1, dt * 4); tilt += (tiltTarget - tilt) * Math.min(1, dt * 4); if (Math.abs(d) < 1e-3) azTarget = tiltTarget = null; }
   const t = viewT(), s = sunEq(t);
   earth.rotation.y = s.gmst;                                                         // the Earth turns with the time
@@ -294,7 +322,7 @@ function frame(now){
   ren.render(scene, cam);
   // labels
   camDir.copy(cam.position).normalize(); const w = cv.clientWidth, h = cv.clientHeight;
-  for (const o of cards){ tmpV.copy(o.pos).applyAxisAngle(new THREE.Vector3(0, 1, 0), earth.rotation.y); const facing = tmpV.clone().normalize().dot(camDir);
+  for (const o of cards){ if (!o.pos){ o.lab.style.opacity = '0'; continue; } tmpV.copy(o.pos).applyAxisAngle(new THREE.Vector3(0, 1, 0), earth.rotation.y); const facing = tmpV.clone().normalize().dot(camDir);
     if (facing < .15){ if (o.lab.style.opacity !== '0') o.lab.style.opacity = '0'; continue; }
     tmpV.project(cam); o.lab.style.opacity = Math.min(1, (facing - .15) / .2).toFixed(2); o.lab.style.transform = `translate(${((tmpV.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmpV.y) / 2 * h).toFixed(1)}px) translate(-4px,-50%)`; }
   cardT += dt; if (cardT > (drag || spin || back ? .1 : 1)){ cardT = 0; updateCards(); }
