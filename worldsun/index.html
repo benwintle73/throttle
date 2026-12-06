@@ -6,54 +6,67 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#070b16">
+<meta name="theme-color" content="#04060d">
 <title>World Sun</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#070b16;--ink:#f3f6fc;--mut:#9aa7bf;--line:rgba(255,255,255,.10);--sun:#FFC93C}
+:root{--bg:#04060d;--ink:#f3f6fc;--mut:#9aa7bf;--line:rgba(255,255,255,.10);--sun:#FFC93C}
 *{box-sizing:border-box;margin:0}
 html,body{background:var(--bg);color:var(--ink);font:15px/1.35 Outfit,system-ui,sans-serif}
-body{min-height:100vh;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px)}
-header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 auto 12px;max-width:1800px}
-h1{font-size:26px;font-weight:800;letter-spacing:-.3px}
-h1 span{color:var(--sun)}
-.utc{color:var(--mut);font-weight:600;font-variant-numeric:tabular-nums}
-.sp{flex:1}
-.note{color:var(--mut);font-size:13px}
-.mapwrap{position:relative;max-width:1800px;margin:0 auto 14px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#0b1428;aspect-ratio:2/1;max-height:38vh;width:min(100%,calc(38vh*2))}
-#map{position:absolute;inset:0;width:100%;height:100%;display:block}
-.dot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);cursor:pointer;transition:transform .15s}
-.dot.home{background:var(--sun)}
-.dot:hover,.dot.hi{transform:scale(1.8)}
-.dot b{position:absolute;left:12px;top:-5px;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.9}
-.sunmark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#FFF3B0 0 30%,#FFC93C 45%,rgba(255,201,60,0) 72%);pointer-events:none}
-.grid{max-width:1800px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
-.card{position:relative;border-radius:16px;padding:11px 12px 9px;border:1px solid var(--line);overflow:hidden;transition:background 1.2s,outline-color .2s;outline:2px solid transparent}
+body{min-height:100vh;padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 12px)}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.stage3d{position:relative;max-width:1800px;height:54vh;min-height:330px;margin:0 auto 10px;border-radius:20px;overflow:hidden;border:1px solid var(--line);
+  background:radial-gradient(ellipse at 50% 55%,#0b1430 0,#04060d 70%)}
+#globe{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#globe:active{cursor:grabbing}
+.hud{position:absolute;left:16px;top:14px;pointer-events:none}
+.hud h1{font-size:24px;font-weight:800;letter-spacing:-.3px}
+.hud h1 span{color:var(--sun)}
+.hud .big{font-size:36px;font-weight:800;letter-spacing:-.6px;font-variant-numeric:tabular-nums;line-height:1.05;margin-top:6px}
+.hud .big small{font-size:16px;margin-left:3px}
+.hud .sub{color:var(--mut);font-weight:600;font-size:13px}
+.ctl{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:rgba(6,10,22,.72);border:1px solid var(--line);
+  border-radius:999px;padding:6px 8px 6px 16px;width:min(620px,calc(100% - 28px));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ctl .when{font-weight:700;font-size:13px;white-space:nowrap;min-width:92px;font-variant-numeric:tabular-nums}
+.ctl input{flex:1;accent-color:var(--sun);height:28px}
+.ctl button{background:var(--sun);color:#1a1200;font-weight:800;border-radius:999px;padding:7px 14px;font-size:13px}
+.ctl button[disabled]{background:rgba(255,255,255,.12);color:var(--mut);cursor:default}
+.hint{position:absolute;right:16px;top:16px;color:var(--mut);font-size:12.5px;font-weight:600;text-align:right;pointer-events:none}
+.lab{position:absolute;left:0;top:0;pointer-events:none;font-size:12px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px #000;transform:translate(-50%,-50%);will-change:transform}
+.lab i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.5);margin-right:5px;vertical-align:1px}
+.lab.home i{background:var(--sun)}
+.lab em{font-style:normal;color:#cfd8ea;font-weight:600;margin-left:4px}
+.grid{max-width:1800px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+.card{position:relative;border-radius:14px;padding:8px 10px 6px;border:1px solid var(--line);overflow:hidden;transition:background 1s;outline:2px solid transparent;cursor:pointer}
 .card.home{outline-color:var(--sun)}
-.card.hi{outline-color:#fff}
+.card:hover{outline-color:rgba(255,255,255,.7)}
 .top{display:flex;align-items:center;gap:6px}
-.nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fl{font-size:15px}
-.tmp{margin-left:auto;font-weight:800;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tmp i{font-style:normal;margin-right:3px}
-.time{font-size:30px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px}
-.time small{font-size:14px;font-weight:600;margin-left:3px}
-.day{font-size:12px;color:rgba(255,255,255,.75);font-weight:600}
-.stage{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(0,0,0,.28)}
-svg{display:block;width:100%;height:58px;margin-top:6px}
-.rs{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.78);font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
-footer{max-width:1800px;margin:14px auto 0;color:var(--mut);font-size:12px;text-align:center}
-@media (max-width:560px){.grid{grid-template-columns:repeat(2,1fr);gap:8px}.time{font-size:24px}.card{padding:9px 10px 8px}.dot b{display:none}h1{font-size:22px}}
+.nm{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmp{margin-left:auto;font-weight:800;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tmp i{font-style:normal;margin-right:2px}
+.time{font-size:25px;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:1px}
+.time small{font-size:13px;font-weight:600;margin-left:3px}
+.row2{display:flex;align-items:center;gap:6px;margin-top:2px}
+.day{font-size:11.5px;color:rgba(255,255,255,.75);font-weight:600}
+.stage{margin-left:auto;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:rgba(0,0,0,.28);white-space:nowrap}
+svg{display:block;width:100%;height:36px;margin-top:3px}
+.rs{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.78);font-weight:600;font-variant-numeric:tabular-nums}
+footer{max-width:1800px;margin:10px auto 0;color:var(--mut);font-size:12px;text-align:center}
+@media (max-width:640px){.stage3d{height:48vh}.grid{grid-template-columns:repeat(2,1fr)}.hud .big{font-size:28px}.hint{display:none}.lab em{display:none}}
 </style>
 </head>
 <body>
-<header><h1>World <span>Sun</span></h1><div class="utc" id="utc"></div><div class="sp"></div><div class="note" id="note">Loading temperatures…</div></header>
-<div class="mapwrap" id="mapwrap"><canvas id="map" width="1024" height="512"></canvas></div>
+<div class="stage3d" id="stage">
+  <canvas id="globe"></canvas>
+  <div class="hud"><h1>World <span>Sun</span></h1><div class="big" id="homeT"></div><div class="sub" id="homeS"></div></div>
+  <div class="hint">Drag the world to turn it: time turns with it<br>Scroll or pinch to zoom</div>
+  <div class="ctl"><span class="when" id="when">Live</span><input id="slider" type="range" min="-1440" max="1440" step="5" value="0" aria-label="Hours from now"><button id="nowB" disabled>Now</button></div>
+</div>
 <div class="grid" id="grid"></div>
-<footer>Times update live · temperatures from Open-Meteo, refreshed every 15 minutes · day and night from where the sun really is · map: NASA Blue Marble and Black Marble</footer>
-<script>
-'use strict';
+<footer><span id="note">Loading temperatures…</span> · temperatures are the current ones, from Open-Meteo · day and night from where the sun really is · Earth: NASA Blue Marble and Black Marble</footer>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 // [name, flag, lat, lon, time zone, home?]
 const CITIES = [
   ['Auckland','🇳🇿',-36.85,174.76,'Pacific/Auckland'],
@@ -82,98 +95,109 @@ const CITIES = [
   ['Los Angeles','🇺🇸',34.05,-118.24,'America/Los_Angeles'],
   ['Honolulu','🇺🇸',21.31,-157.86,'Pacific/Honolulu']
 ].map(([name, flag, lat, lon, tz, home]) => ({ name, flag, lat, lon, tz, home: !!home }));
+const HOME = CITIES.find(c => c.home);
+const NO_LABEL = new Set(['Melbourne', 'Sydney', 'Seoul', 'Hong Kong', 'Chicago']);   // would sit on top of a neighbour
 
-const R = Math.PI / 180;
-// ---- where the sun is (good to a fraction of a degree): its declination and right ascension, and the sidereal time
+const R = Math.PI / 180, SIDEREAL = 86164091;
+// ---- where the sun is (good to a fraction of a degree)
 function sunEq(ms){
   const d = ms / 864e5 - 10957.5, g = (357.529 + .98560028 * d) * R, q = 280.459 + .98564736 * d, L = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * R, e = (23.439 - 3.6e-7 * d) * R;
   const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L)), gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24 * 15 * R;
   return { ra, dec, gmst };
 }
-// height of the sun above the horizon (degrees) and its hour angle (negative = morning)
 function sunAt(ms, lat, lon, s = sunEq(ms)){
   let H = s.gmst + lon * R - s.ra; H = Math.atan2(Math.sin(H), Math.cos(H));
-  const el = Math.asin(Math.sin(lat * R) * Math.sin(s.dec) + Math.cos(lat * R) * Math.cos(s.dec) * Math.cos(H)) / R;
-  return { el, H: H / R };
+  return { el: Math.asin(Math.sin(lat * R) * Math.sin(s.dec) + Math.cos(lat * R) * Math.cos(s.dec) * Math.cos(H)) / R, H: H / R };
 }
-// the stage of the day, and sky colours for the card
 function stage(el, H){
   const am = H < 0;
-  if (el < -18) return { k: 'night', t: 'Night', ic: '🌙', bg: ['#060a18', '#111a33'] };
-  if (el < -6) return { k: 'tw', t: am ? 'First light' : 'Last light', ic: '🌌', bg: ['#0d1430', '#2a2a5a'] };
-  if (el < -.833) return { k: 'civil', t: am ? 'Dawn' : 'Dusk', ic: am ? '🌄' : '🌆', bg: am ? ['#1c2350', '#a8577a'] : ['#1c2048', '#9a4a6a'] };
-  if (el < 6) return { k: 'golden', t: am ? 'Sunrise' : 'Sunset', ic: am ? '🌅' : '🌇', bg: am ? ['#3d4a8a', '#f19a5a'] : ['#3a3a7a', '#ee7d4a'] };
-  if (Math.abs(H) < 22 && el > 25) return { k: 'noon', t: 'Midday', ic: '☀️', bg: ['#1f6fc4', '#58b4f0'] };
-  return { k: 'day', t: am ? 'Morning' : 'Afternoon', ic: '🌤️', bg: am ? ['#2a6cb8', '#7cc2ee'] : ['#2763ad', '#6fb2e4'] };
+  if (el < -18) return { k: 'n', t: 'Night', ic: '🌙', bg: ['#060a18', '#111a33'] };
+  if (el < -6) return { k: 't', t: am ? 'First light' : 'Last light', ic: '🌌', bg: ['#0d1430', '#2a2a5a'] };
+  if (el < -.833) return { k: 'c' + am, t: am ? 'Dawn' : 'Dusk', ic: am ? '🌄' : '🌆', bg: am ? ['#1c2350', '#a8577a'] : ['#1c2048', '#9a4a6a'] };
+  if (el < 6) return { k: 'g' + am, t: am ? 'Sunrise' : 'Sunset', ic: am ? '🌅' : '🌇', bg: am ? ['#3d4a8a', '#f19a5a'] : ['#3a3a7a', '#ee7d4a'] };
+  if (Math.abs(H) < 22 && el > 25) return { k: 'm', t: 'Midday', ic: '☀️', bg: ['#1f6fc4', '#58b4f0'] };
+  return { k: 'd' + am, t: am ? 'Morning' : 'Afternoon', ic: '🌤️', bg: am ? ['#2a6cb8', '#7cc2ee'] : ['#2763ad', '#6fb2e4'] };
 }
-// minutes past local midnight in a time zone, and the local date (to say "Tomorrow"/"Yesterday")
 const fmtCache = {};
 function local(tz, ms){
   const f = fmtCache[tz] || (fmtCache[tz] = new Intl.DateTimeFormat('en-AU', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', weekday: 'short' }));
   const p = {}; for (const x of f.formatToParts(new Date(ms))) p[x.type] = x.value;
   const h = +p.hour % 24, m = +p.minute, s = +p.second;
-  return { h, m, s, mins: h * 60 + m + s / 60, ymd: Date.UTC(+p.year, +p.month - 1, +p.day), wd: p.weekday };
+  return { h, m, mins: h * 60 + m + s / 60, ymd: Date.UTC(+p.year, +p.month - 1, +p.day), wd: p.weekday, date: `${p.weekday} ${p.day}/${p.month}` };
 }
-const hm = (h, m) => `${(h % 12) || 12}:${String(m).padStart(2, '0')}`;
-const ampm = h => h < 12 ? 'am' : 'pm';
-function clockAt(tz, ms){ const l = local(tz, ms); return `${hm(l.h, l.m)} ${ampm(l.h)}`; }
+const hm = (h, m) => `${(h % 12) || 12}:${String(m).padStart(2, '0')}`, ampm = h => h < 12 ? 'am' : 'pm';
+const clockAt = (tz, ms) => { const l = local(tz, ms); return `${hm(l.h, l.m)} ${ampm(l.h)}`; };
+
+// ---- the time shown: live, or moved forwards/backwards by turning the world
+let offset = 0, spin = 0;                     // ms from now; spin = turning speed after you let go (ms of time per second)
+const viewT = () => Date.now() + offset;
+const whenEl = document.getElementById('when'), slider = document.getElementById('slider'), nowB = document.getElementById('nowB');
+function whenText(){
+  if (Math.abs(offset) < 30e3) return 'Live';
+  const m = Math.round(offset / 60e3), a = Math.abs(m), h = Math.floor(a / 60), mm = a % 60, d = Math.floor(h / 24);
+  const txt = d >= 1 ? `${d} d ${h % 24} h` : h ? `${h} h${mm ? ' ' + mm + ' m' : ''}` : `${mm} m`;
+  return (m > 0 ? '+' : '−') + txt + (m > 0 ? ' ahead' : ' ago');
+}
+slider.addEventListener('input', () => { offset = +slider.value * 60e3; spin = 0; back = null; });
+let back = null;   // gliding back to now
+nowB.addEventListener('click', () => { spin = 0; back = { from: offset, t: 0 }; });
 
 // ---- cards
 const grid = document.getElementById('grid'), cards = [];
-const homeTz = (CITIES.find(c => c.home) || {}).tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
 for (const c of CITIES){
-  const el = document.createElement('div'); el.className = 'card' + (c.home ? ' home' : '');
-  el.innerHTML = `<div class="top"><span class="fl">${c.flag}</span><span class="nm">${c.name}</span><span class="tmp"><i></i><b>–</b></span></div>
-    <div class="time"></div><div class="day"></div><span class="stage"></span>
+  const el = document.createElement('div'); el.className = 'card' + (c.home ? ' home' : ''); const n = cards.length;
+  el.innerHTML = `<div class="top"><span>${c.flag}</span><span class="nm">${c.name}</span><span class="tmp"><i></i><b>–</b></span></div>
+    <div class="time"></div><div class="row2"><span class="day"></span><span class="stage"></span></div>
     <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id="g${cards.length}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD66B" stop-opacity=".55"/><stop offset="1" stop-color="#FFD66B" stop-opacity="0"/></linearGradient>
-      <clipPath id="c${cards.length}"><rect x="0" y="0" width="240" height="34"/></clipPath></defs>
+      <defs><linearGradient id="g${n}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD66B" stop-opacity=".55"/><stop offset="1" stop-color="#FFD66B" stop-opacity="0"/></linearGradient>
+      <clipPath id="c${n}"><rect x="0" y="0" width="240" height="34"/></clipPath></defs>
       <path class="below" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5" stroke-dasharray="3 3"/>
-      <path class="area" fill="url(#g${cards.length})" clip-path="url(#c${cards.length})"/>
-      <path class="above" fill="none" stroke="#FFD66B" stroke-width="2" clip-path="url(#c${cards.length})"/>
+      <path class="area" fill="url(#g${n})" clip-path="url(#c${n})"/>
+      <path class="above" fill="none" stroke="#FFD66B" stroke-width="2" clip-path="url(#c${n})"/>
       <line x1="0" y1="34" x2="240" y2="34" stroke="rgba(255,255,255,.45)" stroke-width="1"/>
       <line class="now" y1="2" y2="62" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
       <circle class="glow" r="9" fill="#FFC93C" opacity=".35"/><circle class="sun" r="4.6" fill="#FFE27A" stroke="#fff" stroke-width="1"/>
     </svg><div class="rs"><span class="rise"></span><span class="set"></span></div>`;
-  el.title = `${c.name} — ${c.tz.replace(/_/g, ' ')}`;
+  el.title = `${c.name}: tap to turn the world to it`;
   grid.appendChild(el);
-  const o = { c, el, $: s => el.querySelector(s), path: 0 }; cards.push(o);
-  el.addEventListener('mouseenter', () => hi(o, true)); el.addEventListener('mouseleave', () => hi(o, false));
+  const o = { c, el, $: s => el.querySelector(s) }; cards.push(o);
+  el.addEventListener('click', () => faceCity(c));
 }
-// the day's sun path: local midnight to midnight, height of the sun every 10 minutes; also the sunrise and sunset times
+// the day's sun path for the day being shown: height of the sun every 10 minutes, and sunrise and sunset
 const Y = el => 34 - Math.max(-30, Math.min(90, el)) * 30 / 90;
-function dayPath(o, now){
-  const { c } = o, l = local(c.tz, now), mid = now - l.mins * 60e3, pts = [];
-  let rise = null, set = null, prev = null, maxEl = -90, minEl = 90;
-  for (let i = 0; i <= 144; i++){ const t = mid + i * 600e3, e = sunAt(t, c.lat, c.lon).el; pts.push([i / 144 * 240, Y(e)]); maxEl = Math.max(maxEl, e); minEl = Math.min(minEl, e);
-    if (prev != null){ if (prev < -.833 && e >= -.833 && rise == null) rise = t - 600e3 * (e + .833) / (e - prev); if (prev >= -.833 && e < -.833 && set == null) set = t - 600e3 * (e + .833) / (e - prev); } prev = e; }
+function dayPath(o, t, l){
+  const { c } = o, mid = t - l.mins * 60e3, pts = []; let rise = null, set = null, prev = null, maxEl = -90, minEl = 90;
+  for (let i = 0; i <= 144; i++){ const tt = mid + i * 600e3, e = sunAt(tt, c.lat, c.lon).el; pts.push([i / 144 * 240, Y(e)]); maxEl = Math.max(maxEl, e); minEl = Math.min(minEl, e);
+    if (prev != null){ if (prev < -.833 && e >= -.833 && rise == null) rise = tt - 600e3 * (e + .833) / (e - prev); if (prev >= -.833 && e < -.833 && set == null) set = tt - 600e3 * (e + .833) / (e - prev); } prev = e; }
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
   o.$('.below').setAttribute('d', d); o.$('.above').setAttribute('d', d); o.$('.area').setAttribute('d', d + 'L240 34L0 34Z');
-  o.$('.rise').textContent = rise ? '↑ ' + clockAt(c.tz, rise) : (minEl > -.833 ? 'Sun up all day' : 'No sunrise today');
+  o.$('.rise').textContent = rise ? '↑ ' + clockAt(c.tz, rise) : (minEl > -.833 ? 'Sun up all day' : 'No sunrise');
   o.$('.set').textContent = set ? clockAt(c.tz, set) + ' ↓' : (maxEl < -.833 ? 'Polar night' : '');
-  o.mid = mid; o.path = now;
+  o.day = l.ymd; o.at = t;
 }
-function hi(o, on){ o.el.classList.toggle('hi', on); if (o.dot) o.dot.classList.toggle('hi', on); }
-
 let temps = {};
-function tick(){
-  const now = Date.now(), s = sunEq(now), home = local(homeTz, now);
-  document.getElementById('utc').textContent = 'UTC ' + new Date(now).toISOString().slice(11, 16);
-  for (const o of cards){ const { c } = o, l = local(c.tz, now), p = sunAt(now, c.lat, c.lon, s), st = stage(p.el, p.H);
-    if (!o.path || now - o.path > 300e3 || l.mins < (o.lastMins || 0)) dayPath(o, now); o.lastMins = l.mins;
+function updateCards(){
+  const t = viewT(), s = sunEq(t), home = local(HOME.tz, t);
+  document.getElementById('homeT').innerHTML = `${hm(home.h, home.m)}<small>${ampm(home.h)}</small>`;
+  document.getElementById('homeS').textContent = `${HOME.name} · ${home.date}`;
+  whenEl.textContent = whenText(); nowB.disabled = Math.abs(offset) < 30e3 && !back;
+  if (document.activeElement !== slider) slider.value = Math.max(-1440, Math.min(1440, Math.round(offset / 60e3)));
+  for (const o of cards){ const { c } = o, l = local(c.tz, t), p = sunAt(t, c.lat, c.lon, s), st = stage(p.el, p.H);
+    if (o.day !== l.ymd || Math.abs(t - o.at) > 600e3) dayPath(o, t, l);
     o.$('.time').innerHTML = `${hm(l.h, l.m)}<small>${ampm(l.h)}</small>`;
     const dd = Math.round((l.ymd - home.ymd) / 864e5);
-    o.$('.day').textContent = `${l.wd}${dd > 0 ? ' · tomorrow' : dd < 0 ? ' · yesterday' : ''}`;
-    if (o.k !== st.k + st.t){ o.k = st.k + st.t; o.$('.stage').textContent = `${st.ic} ${st.t}`; o.el.style.background = `linear-gradient(160deg, ${st.bg[0]}, ${st.bg[1]})`; }
-    const x = l.mins / 1440 * 240, y = Y(p.el);
-    o.$('.now').setAttribute('x1', x.toFixed(1)); o.$('.now').setAttribute('x2', x.toFixed(1));
-    for (const k of ['.sun', '.glow']){ o.$(k).setAttribute('cx', x.toFixed(1)); o.$(k).setAttribute('cy', y.toFixed(1)); }
+    o.$('.day').textContent = `${l.wd}${dd > 0 ? ' · next day' : dd < 0 ? ' · day before' : ''}`;
+    if (o.k !== st.k){ o.k = st.k; o.$('.stage').textContent = `${st.ic} ${st.t}`; o.el.style.background = `linear-gradient(160deg, ${st.bg[0]}, ${st.bg[1]})`; }
+    const x = (l.mins / 1440 * 240).toFixed(1), y = Y(p.el).toFixed(1);
+    o.$('.now').setAttribute('x1', x); o.$('.now').setAttribute('x2', x);
+    for (const k of ['.sun', '.glow']){ o.$(k).setAttribute('cx', x); o.$(k).setAttribute('cy', y); }
     const up = p.el > -.833; o.$('.sun').setAttribute('fill', up ? '#FFE27A' : '#7d86a8'); o.$('.glow').setAttribute('opacity', up ? '.35' : '0');
-    const tw = temps[c.name]; if (tw){ o.$('.tmp b').textContent = Math.round(tw.t) + '°'; o.$('.tmp i').textContent = wxIcon(tw.code, tw.day); o.$('.tmp').title = wxName(tw.code); }
+    const tw = temps[c.name]; if (tw){ o.$('.tmp b').textContent = Math.round(tw.t) + '°'; o.$('.tmp i').textContent = wxIcon(tw.code, tw.day); o.$('.tmp').title = wxName(tw.code) + ' now'; }
+    if (o.lab) o.lab.querySelector('em').textContent = `${hm(l.h, l.m)}${ampm(l.h)}`;
   }
 }
 
-// ---- temperatures: one Open-Meteo request for every city, every 15 minutes (the last ones are kept so the page opens with numbers)
+// ---- temperatures (current), one Open-Meteo request for every city, every 15 minutes
 const WX = { 0: ['Clear', '☀️', '🌙'], 1: ['Mostly clear', '🌤️', '🌙'], 2: ['Partly cloudy', '⛅', '☁️'], 3: ['Cloudy', '☁️', '☁️'], 45: ['Fog', '🌫️'], 48: ['Fog', '🌫️'], 51: ['Drizzle', '🌦️', '🌧️'], 53: ['Drizzle', '🌦️', '🌧️'], 55: ['Drizzle', '🌧️'], 56: ['Freezing drizzle', '🌧️'], 57: ['Freezing drizzle', '🌧️'],
   61: ['Rain', '🌦️', '🌧️'], 63: ['Rain', '🌧️'], 65: ['Heavy rain', '🌧️'], 66: ['Freezing rain', '🌧️'], 67: ['Freezing rain', '🌧️'], 71: ['Snow', '🌨️'], 73: ['Snow', '🌨️'], 75: ['Heavy snow', '❄️'], 77: ['Snow grains', '🌨️'],
   80: ['Showers', '🌦️', '🌧️'], 81: ['Showers', '🌧️'], 82: ['Heavy showers', '⛈️'], 85: ['Snow showers', '🌨️'], 86: ['Snow showers', '🌨️'], 95: ['Thunderstorm', '⛈️'], 96: ['Thunderstorm, hail', '⛈️'], 99: ['Thunderstorm, hail', '⛈️'] };
@@ -187,48 +211,96 @@ async function loadTemps(){
     const r = await fetch(u); if (!r.ok) throw new Error(r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
     j.forEach((x, i) => { if (x && x.current) temps[CITIES[i].name] = { t: x.current.temperature_2m, code: x.current.weather_code, day: x.current.is_day }; });
     try { localStorage.setItem('ws_temps', JSON.stringify({ at: Date.now(), t: temps })); } catch {}
-    note.textContent = 'Temperatures updated ' + clockAt(homeTz, Date.now());
-  } catch (e) { note.textContent = Object.keys(temps).length ? 'Showing the last temperatures (couldn’t refresh)' : 'Couldn’t load temperatures right now'; }
-  tick();
+    note.textContent = 'Temperatures updated ' + clockAt(HOME.tz, Date.now());
+  } catch { note.textContent = Object.keys(temps).length ? 'Showing the last temperatures (couldn’t refresh)' : 'Couldn’t load temperatures right now'; }
+  updateCards();
 }
 
-// ---- the world map: daylight photo where the sun is up, city lights where it's night, a soft twilight band between; redrawn every minute
-const cv = document.getElementById('map'), cx = cv.getContext('2d'), MW = cv.width, MH = cv.height, wrap = document.getElementById('mapwrap');
-let dayPx = null, nightPx = null;
-const sunMark = document.createElement('div'); sunMark.className = 'sunmark'; wrap.appendChild(sunMark);
-for (const o of cards){ const d = document.createElement('div'); d.className = 'dot' + (o.c.home ? ' home' : ''); d.style.left = ((o.c.lon + 180) / 360 * 100) + '%'; d.style.top = ((90 - o.c.lat) / 180 * 100) + '%';
-  d.innerHTML = `<b>${o.c.name}</b>`; d.title = o.c.name; wrap.appendChild(d); o.dot = d;
-  d.addEventListener('mouseenter', () => hi(o, true)); d.addEventListener('mouseleave', () => hi(o, false));
-  d.addEventListener('click', () => { o.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); hi(o, true); setTimeout(() => hi(o, false), 1600); }); }
-// a few city names would sit on top of each other: keep the bigger one
-for (const n of ['Melbourne', 'Seoul', 'Hong Kong', 'Chicago']){ const o = cards.find(o2 => o2.c.name === n); if (o) o.dot.querySelector('b').remove(); }
+// ---- the globe: daylight photo on the sunny side, city lights on the night side, a warm band at sunrise and sunset.
+// The sun stays put; the Earth turns underneath it with the time (one turn = one day).
+const stageEl = document.getElementById('stage'), cv = document.getElementById('globe');
+const ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .1, 100);
+const V = (lat, lon, r = 1) => { const la = lat * R, lo = lon * R; return new THREE.Vector3(r * Math.cos(la) * Math.sin(lo), r * Math.sin(la), r * Math.cos(la) * Math.cos(lo)); };
+const blank = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
+const sunU = { value: new THREE.Vector3(1, 0, 0) }, dayU = { value: blank(20, 50, 90) }, nightU = { value: blank(4, 6, 12) };
+const earth = new THREE.Group(); scene.add(earth);
+{ const geo = new THREE.SphereGeometry(1, 128, 64); geo.rotateY(-Math.PI / 2);   // the photo's 0° longitude lines up with V()
+  earth.add(new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { day: dayU, night: nightU, sun: sunU },
+    vertexShader: 'varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D day; uniform sampler2D night; uniform vec3 sun; varying vec2 vUv; varying vec3 vN;
+      void main(){ float d = dot(normalize(vN), sun);
+        vec3 dc = texture2D(day, vUv).rgb * (0.30 + 1.0 * smoothstep(-0.05, 0.55, d));
+        vec3 nc = texture2D(night, vUv).rgb * vec3(1.15, 0.95, 0.75) + vec3(0.008, 0.014, 0.03);
+        float lit = smoothstep(-0.11, 0.10, d);
+        vec3 c = mix(nc, dc, lit) + vec3(1.0, 0.42, 0.12) * 0.30 * exp(-pow((d + 0.02) / 0.07, 2.0));
+        gl_FragColor = vec4(c, 1.0); }` }))); }
+// thin blue air around the edge, brighter on the sunny side
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.025, 96, 48), new THREE.ShaderMaterial({ uniforms: { sun: sunU }, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'varying vec3 vN; varying vec3 vW; void main(){ vN = normalize(normalMatrix * normal); vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 sun; varying vec3 vN; varying vec3 vW; void main(){ float f = pow(clamp(1.0 + vN.z, 0.0, 1.0), 4.0); float s = 0.25 + 0.75 * smoothstep(-0.3, 0.4, dot(vW, sun)); gl_FragColor = vec4(0.35, 0.62, 1.0, 1.0) * f * 0.9 * s; }' })));
+// stars, and the sun itself far off to the side
+{ const n = 2500, p = new Float32Array(n * 3); for (let i = 0; i < n; i++){ const v = new THREE.Vector3().randomDirection().multiplyScalar(60); p.set([v.x, v.y, v.z], i * 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xCFD8FF, size: 1.2, sizeAttenuation: false, transparent: true, opacity: .75 }))); }
+const sunSprite = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, '#fffbe8'); g.addColorStop(.12, '#ffe28a'); g.addColorStop(.35, 'rgba(255,190,80,.35)'); g.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.set(3.2, 3.2, 1); scene.add(sp); return sp; })();
+// the photos (same NASA pictures SkyView uses from space)
 const wms = (layer, w, h) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg&STYLES=`;
-async function pixels(layer){
-  const bmp = await createImageBitmap(await (await fetch(wms(layer, MW, MH))).blob()), c = document.createElement('canvas'); c.width = MW; c.height = MH;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0, MW, MH); return x.getImageData(0, 0, MW, MH).data;
-}
-function drawMap(){
-  const now = Date.now(), s = sunEq(now), out = cx.createImageData(MW, MH), o = out.data, sd = Math.sin(s.dec), cd = Math.cos(s.dec);
-  const cosH = new Float32Array(MW); for (let i = 0; i < MW; i++){ const lon = (i + .5) / MW * 360 - 180; cosH[i] = Math.cos(s.gmst + lon * R - s.ra); }
-  for (let j = 0; j < MH; j++){ const lat = (90 - (j + .5) / MH * 180) * R, a = Math.sin(lat) * sd, b = Math.cos(lat) * cd;
-    for (let i = 0; i < MW; i++){ const el = Math.asin(Math.max(-1, Math.min(1, a + b * cosH[i]))) / R, k = (j * MW + i) * 4;
-      const w = Math.max(0, Math.min(1, (el + 9) / 12)), lit = w * w * (3 - 2 * w), glow = Math.max(0, 1 - Math.abs(el + 3) / 6) * .35;   // daylight 0..1 across twilight, and a warm edge at sunset
-      let dr = 18, dg = 40, db = 72, nr = 6, ng = 10, nb = 22;
-      if (dayPx){ dr = dayPx[k]; dg = dayPx[k + 1]; db = dayPx[k + 2]; }
-      if (nightPx){ nr = nightPx[k] * 1.1; ng = nightPx[k + 1] * .95; nb = nightPx[k + 2] * .8; } else if (dayPx){ nr = dr * .12; ng = dg * .13; nb = db * .22; }
-      o[k] = nr + (dr - nr) * lit + 255 * glow * .55; o[k + 1] = ng + (dg - ng) * lit + 140 * glow * .55; o[k + 2] = nb + (db - nb) * lit + 60 * glow * .55; o[k + 3] = 255; } }
-  cx.putImageData(out, 0, 0);
-  // the sun's spot overhead
-  const lonS = ((s.ra - s.gmst) / R + 540) % 360 - 180, latS = s.dec / R; sunMark.style.left = ((lonS + 180) / 360 * 100) + '%'; sunMark.style.top = ((90 - latS) / 180 * 100) + '%';
-}
-drawMap();
-pixels('BlueMarble_NextGeneration').then(p => { dayPx = p; drawMap(); }).catch(() => {});
-pixels('VIIRS_Black_Marble').then(p => { nightPx = p; drawMap(); }).catch(() => {});
-setInterval(drawMap, 60e3);
+async function photo(layer, w, h){ const bmp = await createImageBitmap(await (await fetch(wms(layer, w, h))).blob()), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.getContext('2d').drawImage(bmp, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ren.capabilities.getMaxAnisotropy(); return t; }
+photo('BlueMarble_NextGeneration', 4096, 2048).then(t => { dayU.value = t; }).catch(() => {});
+photo('VIIRS_Black_Marble', 4096, 2048).then(t => { nightU.value = t; }).catch(() => {});
 
-tick(); setInterval(tick, 1000);
+// city labels (with their local time) that ride on the globe and hide round the back
+for (const o of cards){ o.pos = V(o.c.lat, o.c.lon, 1.005); const d = document.createElement('div'); d.className = 'lab' + (o.c.home ? ' home' : '');
+  const quiet = NO_LABEL.has(o.c.name); d.innerHTML = `<i></i>${quiet ? '' : o.c.name}<em${quiet ? ' style="display:none"' : ''}></em>`;
+  stageEl.appendChild(d); o.lab = d; }
+
+// ---- turning: drag sideways = time moves (the surface follows your finger); up/down tilts; pinch or scroll zooms
+let az = 0, tilt = HOME.lat * R * .6, dist = 4.4, drag = null; const ptrs = new Map(); let pinch0 = 0, dist0 = dist;
+function faceCity(c){   // turn the camera round so this city faces you (time doesn't change)
+  const s = sunEq(viewT()); azTarget = c.lon * R + s.gmst; tiltTarget = c.lat * R * .6; }
+let azTarget = null, tiltTarget = null;
+const radiusPx = () => { const h = cv.clientHeight; return h / (2 * dist * Math.tan(cam.fov * R / 2)); };
+cv.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); spin = 0; back = null; azTarget = tiltTarget = null;
+  if (ptrs.size === 2){ const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dist0 = dist; drag = null; } else drag = { x: e.clientX, y: e.clientY, t: performance.now(), v: 0 }; });
+cv.addEventListener('pointermove', e => { if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2 && pinch0){ const [a, b] = [...ptrs.values()]; dist = Math.max(1.8, Math.min(7, dist0 * pinch0 / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])))); return; }
+  if (!drag) return; const now = performance.now(), dx = e.clientX - drag.x, dy = e.clientY - drag.y, dt = Math.max(1, now - drag.t);
+  const dT = dx / radiusPx() / (2 * Math.PI) * SIDEREAL;   // turning the world by this much = this much time
+  offset += dT; drag.v = drag.v * .6 + (dT / dt * 1000) * .4;
+  tilt = Math.max(-1.2, Math.min(1.2, tilt + dy / radiusPx() * .8)); drag.x = e.clientX; drag.y = e.clientY; drag.t = now; });
+const up = e => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch0 = 0; if (drag && ptrs.size === 0){ if (performance.now() - drag.t < 90) spin = drag.v; drag = null; } };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(1.8, Math.min(7, dist * Math.exp(e.deltaY * .001))); }, { passive: false });
+// start with home facing you
+{ const s = sunEq(Date.now()); az = HOME.lon * R + s.gmst; }
+
+function resize(){ const w = stageEl.clientWidth, h = stageEl.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now(), cardT = 0;
+const tmpV = new THREE.Vector3(), camDir = new THREE.Vector3();
+function frame(now){
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); last = now;
+  if (spin){ offset += spin * dt; spin *= Math.pow(.12, dt); if (Math.abs(spin) < 60e3) spin = 0; }   // a flick keeps the world turning for a moment
+  if (back){ back.t += dt; const u = Math.min(1, back.t / 1.4), e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; offset = back.from * (1 - e); if (u >= 1){ offset = 0; back = null; } }
+  if (azTarget != null){ let d = azTarget - az; d = Math.atan2(Math.sin(d), Math.cos(d)); az += d * Math.min(1, dt * 4); tilt += (tiltTarget - tilt) * Math.min(1, dt * 4); if (Math.abs(d) < 1e-3) azTarget = tiltTarget = null; }
+  const t = viewT(), s = sunEq(t);
+  earth.rotation.y = s.gmst;                                                         // the Earth turns with the time
+  sunU.value.set(Math.cos(s.dec) * Math.sin(s.ra), Math.sin(s.dec), Math.cos(s.dec) * Math.cos(s.ra));   // the sun, fixed among the stars
+  sunSprite.position.copy(sunU.value).multiplyScalar(14);
+  cam.position.set(Math.cos(tilt) * Math.sin(az), Math.sin(tilt), Math.cos(tilt) * Math.cos(az)).multiplyScalar(dist); cam.lookAt(0, 0, 0);
+  ren.render(scene, cam);
+  // labels
+  camDir.copy(cam.position).normalize(); const w = cv.clientWidth, h = cv.clientHeight;
+  for (const o of cards){ tmpV.copy(o.pos).applyAxisAngle(new THREE.Vector3(0, 1, 0), earth.rotation.y); const facing = tmpV.clone().normalize().dot(camDir);
+    if (facing < .15){ if (o.lab.style.opacity !== '0') o.lab.style.opacity = '0'; continue; }
+    tmpV.project(cam); o.lab.style.opacity = Math.min(1, (facing - .15) / .2).toFixed(2); o.lab.style.transform = `translate(${((tmpV.x + 1) / 2 * w).toFixed(1)}px,${((1 - tmpV.y) / 2 * h).toFixed(1)}px) translate(-4px,-50%)`; }
+  cardT += dt; if (cardT > (drag || spin || back ? .1 : 1)){ cardT = 0; updateCards(); }
+}
+updateCards(); requestAnimationFrame(frame);
 loadTemps(); setInterval(loadTemps, 15 * 60e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden){ tick(); drawMap(); } });
 </script>
 </body>
 </html>
