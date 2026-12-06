@@ -33,6 +33,17 @@ body.night .btn{background:rgba(255,255,255,.12)}
 #talk{width:78px;height:78px;background:var(--body);color:#fff}
 #talk.live{background:#E24B4A}
 .small{width:52px;height:52px}
+#chat{position:absolute;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;max-width:600px;margin:0 auto}
+#msg{flex:1;min-width:0;height:56px;border:0;border-radius:28px;padding:0 22px;font:inherit;font-size:17px;color:#1f2a27;background:rgba(255,255,255,.92);box-shadow:0 4px 18px rgba(0,0,0,.08);outline:none}
+#msg:focus{box-shadow:0 0 0 3px var(--body)}
+#send{width:56px;height:56px;flex:none;background:var(--body);color:#fff}
+#send:disabled{opacity:.5}
+body.text #app{justify-content:flex-start;padding-top:calc(64px + env(safe-area-inset-top))}
+body.text #stage{width:min(68vw,36vh,320px);flex:none}
+body.text #hint{display:none}
+body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-end;overflow:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
+body.text #bar{display:none}
+.cap.pip{pointer-events:auto;user-select:text;-webkit-user-select:text}
 #gear{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px}
 #timer{position:absolute;top:calc(22px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:22px;font-variant-numeric:tabular-nums;padding:6px 16px;border-radius:20px;background:rgba(255,255,255,.75);display:none}
 body.night #timer{background:rgba(255,255,255,.12)}
@@ -100,37 +111,44 @@ body.night #timer{background:rgba(255,255,255,.12)}
     <button id="talk" class="btn" aria-label="Talk"><svg id="icMic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg id="icStop" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
     <button id="muteBtn" class="btn small" aria-label="Mute microphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path id="muteWave" d="M4 4l16 16" stroke-width="2.4" opacity="0"/></svg></button>
   </div>
+  <form id="chat" autocomplete="off">
+    <input id="msg" type="text" enterkeyhint="send" aria-label="Message Pip" maxlength="1000">
+    <button id="send" class="btn" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+  </form>
 </div>
 
 <div id="sheet"><div id="panel">
   <h3 data-t="colour">Colour</h3><div class="sw" id="swatches"></div>
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.0</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.1</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.0";
+const VERSION = "1.1";
+const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
+const VOICE_ON = false; // voice mode built but switched off for now
+if (!VOICE_ON) document.body.classList.add("text");
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem("pip." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("pip." + k, JSON.stringify(v)); } catch {} } };
 
 const T = {
-  en:{tap:"Tap Pip to talk",connecting:"Waking up…",listening:"Listening",thinking:"Thinking…",nomic:"Pip needs the microphone to hear you",nokey:"Pip's voice isn't set up yet",busy:"Pip is resting. Try again tomorrow.",err:"Couldn't connect. Tap to try again.",colour:"Colour",voice:"Voice",memory:"What Pip remembers",done:"Done",empty:"Nothing yet. Say \"remember that…\""},
-  es:{tap:"Toca a Pip para hablar",connecting:"Despertando…",listening:"Escuchando",thinking:"Pensando…",nomic:"Pip necesita el micrófono",err:"No se pudo conectar. Toca para reintentar."},
-  fr:{tap:"Touche Pip pour parler",connecting:"Réveil…",listening:"J'écoute",thinking:"Je réfléchis…",nomic:"Pip a besoin du micro",err:"Connexion impossible. Touche pour réessayer."},
-  de:{tap:"Tippe auf Pip zum Sprechen",connecting:"Wacht auf…",listening:"Hört zu",thinking:"Denkt nach…",nomic:"Pip braucht das Mikrofon",err:"Keine Verbindung. Tippe für neuen Versuch."},
-  pt:{tap:"Toque no Pip para falar",connecting:"Acordando…",listening:"Ouvindo",thinking:"Pensando…",nomic:"O Pip precisa do microfone",err:"Não conectou. Toque para tentar de novo."},
-  it:{tap:"Tocca Pip per parlare",connecting:"Si sveglia…",listening:"Ascolto",thinking:"Penso…",nomic:"Pip ha bisogno del microfono",err:"Connessione fallita. Tocca per riprovare."},
-  zh:{tap:"点一下 Pip 开始说话",connecting:"正在醒来…",listening:"在听",thinking:"在想…",nomic:"Pip 需要使用麦克风",err:"连接失败，点一下重试"},
-  ja:{tap:"Pipをタップして話そう",connecting:"起きています…",listening:"聞いています",thinking:"考え中…",nomic:"マイクを許可してください",err:"接続できません。タップして再試行"},
-  ko:{tap:"Pip을 눌러 말해 보세요",connecting:"깨어나는 중…",listening:"듣는 중",thinking:"생각 중…",nomic:"마이크가 필요해요",err:"연결 실패. 다시 눌러 주세요"},
-  hi:{tap:"बात करने के लिए Pip को छुएँ",connecting:"जाग रहा है…",listening:"सुन रहा है",thinking:"सोच रहा है…",nomic:"Pip को माइक्रोफ़ोन चाहिए",err:"कनेक्ट नहीं हुआ। फिर से छुएँ"},
-  ar:{tap:"المس Pip للتحدث",connecting:"يستيقظ…",listening:"يستمع",thinking:"يفكر…",nomic:"يحتاج Pip إلى الميكروفون",err:"تعذر الاتصال. المس للمحاولة مجددًا"},
-  id:{tap:"Ketuk Pip untuk bicara",connecting:"Bangun…",listening:"Mendengarkan",thinking:"Berpikir…",nomic:"Pip butuh mikrofon",err:"Gagal terhubung. Ketuk lagi."},
+  en:{type:"Message Pip",hello:"Hi! I'm Pip. What's on your mind?",tap:"Tap Pip to talk",connecting:"Waking up…",listening:"Listening",thinking:"Thinking…",nomic:"Pip needs the microphone to hear you",nokey:"Pip's voice isn't set up yet",busy:"Pip is resting. Try again tomorrow.",err:"Couldn't connect. Tap to try again.",colour:"Colour",voice:"Voice",memory:"What Pip remembers",done:"Done",empty:"Nothing yet. Say \"remember that…\""},
+  es:{type:"Escribe a Pip",hello:"¡Hola! Soy Pip. ¿Qué tal?",tap:"Toca a Pip para hablar",connecting:"Despertando…",listening:"Escuchando",thinking:"Pensando…",nomic:"Pip necesita el micrófono",err:"No se pudo conectar. Toca para reintentar."},
+  fr:{type:"Écris à Pip",hello:"Salut ! Je suis Pip. Quoi de neuf ?",tap:"Touche Pip pour parler",connecting:"Réveil…",listening:"J'écoute",thinking:"Je réfléchis…",nomic:"Pip a besoin du micro",err:"Connexion impossible. Touche pour réessayer."},
+  de:{type:"Schreib Pip",hello:"Hallo! Ich bin Pip. Was gibt's?",tap:"Tippe auf Pip zum Sprechen",connecting:"Wacht auf…",listening:"Hört zu",thinking:"Denkt nach…",nomic:"Pip braucht das Mikrofon",err:"Keine Verbindung. Tippe für neuen Versuch."},
+  pt:{type:"Escreva para o Pip",hello:"Oi! Eu sou o Pip. Tudo bem?",tap:"Toque no Pip para falar",connecting:"Acordando…",listening:"Ouvindo",thinking:"Pensando…",nomic:"O Pip precisa do microfone",err:"Não conectou. Toque para tentar de novo."},
+  it:{type:"Scrivi a Pip",hello:"Ciao! Sono Pip. Come va?",tap:"Tocca Pip per parlare",connecting:"Si sveglia…",listening:"Ascolto",thinking:"Penso…",nomic:"Pip ha bisogno del microfono",err:"Connessione fallita. Tocca per riprovare."},
+  zh:{type:"给 Pip 发消息",hello:"你好！我是 Pip。想聊点什么？",tap:"点一下 Pip 开始说话",connecting:"正在醒来…",listening:"在听",thinking:"在想…",nomic:"Pip 需要使用麦克风",err:"连接失败，点一下重试"},
+  ja:{type:"Pipにメッセージ",hello:"こんにちは！Pipだよ。何話そう？",tap:"Pipをタップして話そう",connecting:"起きています…",listening:"聞いています",thinking:"考え中…",nomic:"マイクを許可してください",err:"接続できません。タップして再試行"},
+  ko:{type:"Pip에게 메시지",hello:"안녕! 나는 Pip이야. 무슨 얘기할까?",tap:"Pip을 눌러 말해 보세요",connecting:"깨어나는 중…",listening:"듣는 중",thinking:"생각 중…",nomic:"마이크가 필요해요",err:"연결 실패. 다시 눌러 주세요"},
+  hi:{type:"Pip को संदेश",hello:"नमस्ते! मैं Pip हूँ। क्या चल रहा है?",tap:"बात करने के लिए Pip को छुएँ",connecting:"जाग रहा है…",listening:"सुन रहा है",thinking:"सोच रहा है…",nomic:"Pip को माइक्रोफ़ोन चाहिए",err:"कनेक्ट नहीं हुआ। फिर से छुएँ"},
+  ar:{type:"راسل Pip",hello:"مرحبًا! أنا Pip. بماذا تفكر؟",tap:"المس Pip للتحدث",connecting:"يستيقظ…",listening:"يستمع",thinking:"يفكر…",nomic:"يحتاج Pip إلى الميكروفون",err:"تعذر الاتصال. المس للمحاولة مجددًا"},
+  id:{type:"Kirim pesan ke Pip",hello:"Hai! Aku Pip. Lagi mikirin apa?",tap:"Ketuk Pip untuk bicara",connecting:"Bangun…",listening:"Mendengarkan",thinking:"Berpikir…",nomic:"Pip butuh mikrofon",err:"Gagal terhubung. Ketuk lagi."},
 };
 const lang = (navigator.language || "en").slice(0, 2);
 const t = k => (T[lang] && T[lang][k]) || T.en[k];
@@ -282,23 +300,23 @@ function setState(s) {
   $("talk").classList.toggle("live", live); $("talk").setAttribute("aria-label", live ? "End" : "Talk");
   $("icMic").style.display = live ? "none" : ""; $("icStop").style.display = live ? "" : "none";
   $("muteBtn").style.visibility = live ? "visible" : "hidden";
-  hint({ idle: t("tap"), connecting: t("connecting"), listening: "", user: t("listening"), thinking: t("thinking"), speaking: "" }[s]);
+  hint({ idle: VOICE_ON ? t("tap") : "", connecting: t("connecting"), listening: "", user: t("listening"), thinking: t("thinking"), speaking: "" }[s]);
 }
 setState("idle");
 
 let capPip = null;
 function caption(text, who) {
-  if (!settings.caps) return;
+  if (VOICE_ON && !settings.caps) return;
   const box = $("caps");
   if (who === "pip") {
-    if (!capPip) { capPip = document.createElement("div"); capPip.className = "cap"; capPip.dir = "auto"; box.appendChild(capPip); }
+    if (!capPip) { capPip = document.createElement("div"); capPip.className = "cap pip"; capPip.dir = "auto"; box.appendChild(capPip); }
     capPip.textContent += text;
   } else {
     const d = document.createElement("div"); d.className = "cap me"; d.dir = "auto"; d.textContent = text; box.appendChild(d);
   }
-  while (box.children.length > 3) box.firstChild.remove();
+  while (box.children.length > (VOICE_ON ? 3 : 8)) box.firstChild.remove();
 }
-function endPipCaption() { const c = capPip; capPip = null; if (c) setTimeout(() => c.remove(), 9000); }
+function endPipCaption() { const c = capPip; capPip = null; if (c && VOICE_ON) setTimeout(() => c.remove(), 9000); }
 
 $("capBtn").onclick = () => { settings.caps = !settings.caps; store.set("caps", settings.caps); $("capBtn").style.opacity = settings.caps ? 1 : .45; if (!settings.caps) $("caps").innerHTML = ""; };
 $("capBtn").style.opacity = settings.caps ? 1 : .45;
@@ -478,7 +496,7 @@ async function onEvent(ev) {
   }
 }
 
-function toggle() { poke = 1; lastInteract = performance.now(); if (pc) stop(); else start(); }
+function toggle() { poke = 1; lastInteract = performance.now(); if (!VOICE_ON) { setMood(["happy", "surprised", "love", "excited"][Math.floor(Math.random() * 4)], 1600); return; } if (pc) stop(); else start(); }
 $("stage").onclick = toggle;
 $("talk").onclick = toggle;
 $("muteBtn").onclick = () => {
@@ -487,6 +505,57 @@ $("muteBtn").onclick = () => {
   $("muteWave").setAttribute("opacity", muted ? 1 : 0); $("muteBtn").setAttribute("aria-label", muted ? "Unmute microphone" : "Mute microphone");
 };
 document.addEventListener("visibilitychange", () => { if (document.hidden && pc) stop(); });
+
+// ---------- text chat ----------
+let history = [], busy = false;
+$("msg").placeholder = t("type");
+async function typeOut(text) {
+  endPipCaption(); setState("speaking");
+  const words = text.split(/(\s+)/);
+  for (const w of words) { caption(w, "pip"); lastInteract = performance.now(); await new Promise(r => setTimeout(r, Math.min(90, 18 + w.length * 9))); }
+  endPipCaption(); setState("idle");
+}
+async function askPip(text) {
+  history.push({ role: "user", content: text });
+  history = history.slice(-24);
+  setState("thinking");
+  for (let round = 0; round < 4; round++) {
+    const res = await fetch(CHAT_FN, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "system", content: instructions() + "\nThis is a text chat: reply in plain text, no markdown, usually one to three short sentences." }, ...history] }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.message) {
+      console.warn("Pip chat failed", j);
+      history.pop();
+      throw new Error(j.error === "no_key" ? t("nokey") : j.error === "cap" ? t("busy") : t("err").split(".")[0] + ".");
+    }
+    const m = j.message;
+    history.push(m);
+    if (m.tool_calls && m.tool_calls.length) {
+      for (const c of m.tool_calls) {
+        let out; try { out = await TOOLS[c.function.name](JSON.parse(c.function.arguments || "{}")); } catch (err) { out = { error: String(err.message || err) }; }
+        history.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(out) });
+      }
+      continue;
+    }
+    return m.content || "";
+  }
+  return "";
+}
+$("chat").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("msg").value.trim();
+  if (!text || busy) return;
+  busy = true; $("send").disabled = true; $("msg").value = "";
+  caption(text, "me"); poke = .6;
+  try { const reply = await askPip(text); if (reply) await typeOut(reply); else setState("idle"); }
+  catch (err) { setState("idle"); setMood("sad", 3000); caption(err.message, "pip"); endPipCaption(); }
+  busy = false; $("send").disabled = false;
+};
+if (!VOICE_ON) setTimeout(() => { setMood("happy", 1800); typeOut(t("hello")); }, 500);
+if (window.visualViewport) {
+  const fit = () => { $("app").style.height = visualViewport.height + "px"; $("app").style.top = visualViewport.offsetTop + "px"; };
+  visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit);
+}
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
