@@ -121,14 +121,14 @@ body.night #timer{background:rgba(255,255,255,.12)}
   <h3 data-t="colour">Colour</h3><div class="sw" id="swatches"></div>
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.1</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.2</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.1";
+const VERSION = "1.2";
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -557,7 +557,23 @@ if (window.visualViewport) {
   visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit);
 }
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// ---------- updates: new releases load by themselves, including the Home Screen app ----------
+let swReg = null;
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => swReg = r).catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloaded && !busy && !pc) { reloaded = true; location.reload(); } });
+}
+async function checkUpdate() {
+  try {
+    if (swReg) swReg.update();
+    const v = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json());
+    if (v.version && v.version !== VERSION && !busy && !pc) location.reload();
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
+setInterval(checkUpdate, 10 * 60000);
+checkUpdate();
 </script>
 </body>
 </html>
