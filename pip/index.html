@@ -568,7 +568,12 @@ async function checkUpdate() {
   try {
     if (swReg) swReg.update();
     const v = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.json());
-    if (v.version && v.version !== VERSION && !busy && !pc) location.reload();
+    if (v.version && v.version !== VERSION && !busy && !pc) {
+      let tried = null; try { tried = sessionStorage.getItem("pip.tried"); } catch {}
+      if (tried === v.version) return;            // reload at most once per new version
+      try { sessionStorage.setItem("pip.tried", v.version); } catch {}
+      location.reload();
+    }
   } catch {}
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); });
