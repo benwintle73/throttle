@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#070b16">
+<title>World Sun</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b16;--ink:#f3f6fc;--mut:#9aa7bf;--line:rgba(255,255,255,.10);--sun:#FFC93C}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--ink);font:15px/1.35 Outfit,system-ui,sans-serif}
+body{min-height:100vh;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:0 auto 12px;max-width:1800px}
+h1{font-size:26px;font-weight:800;letter-spacing:-.3px}
+h1 span{color:var(--sun)}
+.utc{color:var(--mut);font-weight:600;font-variant-numeric:tabular-nums}
+.sp{flex:1}
+.note{color:var(--mut);font-size:13px}
+.mapwrap{position:relative;max-width:1800px;margin:0 auto 14px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#0b1428;aspect-ratio:2/1;max-height:38vh;width:min(100%,calc(38vh*2))}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dot{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);cursor:pointer;transition:transform .15s}
+.dot.home{background:var(--sun)}
+.dot:hover,.dot.hi{transform:scale(1.8)}
+.dot b{position:absolute;left:12px;top:-5px;font-size:11px;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none;opacity:.9}
+.sunmark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#FFF3B0 0 30%,#FFC93C 45%,rgba(255,201,60,0) 72%);pointer-events:none}
+.grid{max-width:1800px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
+.card{position:relative;border-radius:16px;padding:11px 12px 9px;border:1px solid var(--line);overflow:hidden;transition:background 1.2s,outline-color .2s;outline:2px solid transparent}
+.card.home{outline-color:var(--sun)}
+.card.hi{outline-color:#fff}
+.top{display:flex;align-items:center;gap:6px}
+.nm{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fl{font-size:15px}
+.tmp{margin-left:auto;font-weight:800;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tmp i{font-style:normal;margin-right:3px}
+.time{font-size:30px;font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px}
+.time small{font-size:14px;font-weight:600;margin-left:3px}
+.day{font-size:12px;color:rgba(255,255,255,.75);font-weight:600}
+.stage{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(0,0,0,.28)}
+svg{display:block;width:100%;height:58px;margin-top:6px}
+.rs{display:flex;justify-content:space-between;font-size:11.5px;color:rgba(255,255,255,.78);font-weight:600;font-variant-numeric:tabular-nums;margin-top:2px}
+footer{max-width:1800px;margin:14px auto 0;color:var(--mut);font-size:12px;text-align:center}
+@media (max-width:560px){.grid{grid-template-columns:repeat(2,1fr);gap:8px}.time{font-size:24px}.card{padding:9px 10px 8px}.dot b{display:none}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<header><h1>World <span>Sun</span></h1><div class="utc" id="utc"></div><div class="sp"></div><div class="note" id="note">Loading temperatures…</div></header>
+<div class="mapwrap" id="mapwrap"><canvas id="map" width="1024" height="512"></canvas></div>
+<div class="grid" id="grid"></div>
+<footer>Times update live · temperatures from Open-Meteo, refreshed every 15 minutes · day and night from where the sun really is · map: NASA Blue Marble and Black Marble</footer>
+<script>
+'use strict';
+// [name, flag, lat, lon, time zone, home?]
+const CITIES = [
+  ['Auckland','🇳🇿',-36.85,174.76,'Pacific/Auckland'],
+  ['Sydney','🇦🇺',-33.87,151.21,'Australia/Sydney'],
+  ['Maryborough','🇦🇺',-37.05,143.74,'Australia/Melbourne',1],
+  ['Melbourne','🇦🇺',-37.81,144.96,'Australia/Melbourne'],
+  ['Tokyo','🇯🇵',35.68,139.69,'Asia/Tokyo'],
+  ['Seoul','🇰🇷',37.57,126.98,'Asia/Seoul'],
+  ['Perth','🇦🇺',-31.95,115.86,'Australia/Perth'],
+  ['Beijing','🇨🇳',39.90,116.41,'Asia/Shanghai'],
+  ['Hong Kong','🇭🇰',22.32,114.17,'Asia/Hong_Kong'],
+  ['Singapore','🇸🇬',1.35,103.82,'Asia/Singapore'],
+  ['Koh Samui','🇹🇭',9.51,100.01,'Asia/Bangkok'],
+  ['Delhi','🇮🇳',28.61,77.21,'Asia/Kolkata'],
+  ['Dubai','🇦🇪',25.20,55.27,'Asia/Dubai'],
+  ['Moscow','🇷🇺',55.76,37.62,'Europe/Moscow'],
+  ['Johannesburg','🇿🇦',-26.20,28.05,'Africa/Johannesburg'],
+  ['Cairo','🇪🇬',30.04,31.24,'Africa/Cairo'],
+  ['Paris','🇫🇷',48.86,2.35,'Europe/Paris'],
+  ['London','🇬🇧',51.51,-0.13,'Europe/London'],
+  ['Reykjavík','🇮🇸',64.15,-21.94,'Atlantic/Reykjavik'],
+  ['Rio de Janeiro','🇧🇷',-22.91,-43.17,'America/Sao_Paulo'],
+  ['New York','🇺🇸',40.71,-74.01,'America/New_York'],
+  ['Chicago','🇺🇸',41.88,-87.63,'America/Chicago'],
+  ['Mexico City','🇲🇽',19.43,-99.13,'America/Mexico_City'],
+  ['Los Angeles','🇺🇸',34.05,-118.24,'America/Los_Angeles'],
+  ['Honolulu','🇺🇸',21.31,-157.86,'Pacific/Honolulu']
+].map(([name, flag, lat, lon, tz, home]) => ({ name, flag, lat, lon, tz, home: !!home }));
+
+const R = Math.PI / 180;
+// ---- where the sun is (good to a fraction of a degree): its declination and right ascension, and the sidereal time
+function sunEq(ms){
+  const d = ms / 864e5 - 10957.5, g = (357.529 + .98560028 * d) * R, q = 280.459 + .98564736 * d, L = (q + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * R, e = (23.439 - 3.6e-7 * d) * R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(e) * Math.sin(L)), gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24 * 15 * R;
+  return { ra, dec, gmst };
+}
+// height of the sun above the horizon (degrees) and its hour angle (negative = morning)
+function sunAt(ms, lat, lon, s = sunEq(ms)){
+  let H = s.gmst + lon * R - s.ra; H = Math.atan2(Math.sin(H), Math.cos(H));
+  const el = Math.asin(Math.sin(lat * R) * Math.sin(s.dec) + Math.cos(lat * R) * Math.cos(s.dec) * Math.cos(H)) / R;
+  return { el, H: H / R };
+}
+// the stage of the day, and sky colours for the card
+function stage(el, H){
+  const am = H < 0;
+  if (el < -18) return { k: 'night', t: 'Night', ic: '🌙', bg: ['#060a18', '#111a33'] };
+  if (el < -6) return { k: 'tw', t: am ? 'First light' : 'Last light', ic: '🌌', bg: ['#0d1430', '#2a2a5a'] };
+  if (el < -.833) return { k: 'civil', t: am ? 'Dawn' : 'Dusk', ic: am ? '🌄' : '🌆', bg: am ? ['#1c2350', '#a8577a'] : ['#1c2048', '#9a4a6a'] };
+  if (el < 6) return { k: 'golden', t: am ? 'Sunrise' : 'Sunset', ic: am ? '🌅' : '🌇', bg: am ? ['#3d4a8a', '#f19a5a'] : ['#3a3a7a', '#ee7d4a'] };
+  if (Math.abs(H) < 22 && el > 25) return { k: 'noon', t: 'Midday', ic: '☀️', bg: ['#1f6fc4', '#58b4f0'] };
+  return { k: 'day', t: am ? 'Morning' : 'Afternoon', ic: '🌤️', bg: am ? ['#2a6cb8', '#7cc2ee'] : ['#2763ad', '#6fb2e4'] };
+}
+// minutes past local midnight in a time zone, and the local date (to say "Tomorrow"/"Yesterday")
+const fmtCache = {};
+function local(tz, ms){
+  const f = fmtCache[tz] || (fmtCache[tz] = new Intl.DateTimeFormat('en-AU', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', weekday: 'short' }));
+  const p = {}; for (const x of f.formatToParts(new Date(ms))) p[x.type] = x.value;
+  const h = +p.hour % 24, m = +p.minute, s = +p.second;
+  return { h, m, s, mins: h * 60 + m + s / 60, ymd: Date.UTC(+p.year, +p.month - 1, +p.day), wd: p.weekday };
+}
+const hm = (h, m) => `${(h % 12) || 12}:${String(m).padStart(2, '0')}`;
+const ampm = h => h < 12 ? 'am' : 'pm';
+function clockAt(tz, ms){ const l = local(tz, ms); return `${hm(l.h, l.m)} ${ampm(l.h)}`; }
+
+// ---- cards
+const grid = document.getElementById('grid'), cards = [];
+const homeTz = (CITIES.find(c => c.home) || {}).tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+for (const c of CITIES){
+  const el = document.createElement('div'); el.className = 'card' + (c.home ? ' home' : '');
+  el.innerHTML = `<div class="top"><span class="fl">${c.flag}</span><span class="nm">${c.name}</span><span class="tmp"><i></i><b>–</b></span></div>
+    <div class="time"></div><div class="day"></div><span class="stage"></span>
+    <svg viewBox="0 0 240 64" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="g${cards.length}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD66B" stop-opacity=".55"/><stop offset="1" stop-color="#FFD66B" stop-opacity="0"/></linearGradient>
+      <clipPath id="c${cards.length}"><rect x="0" y="0" width="240" height="34"/></clipPath></defs>
+      <path class="below" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <path class="area" fill="url(#g${cards.length})" clip-path="url(#c${cards.length})"/>
+      <path class="above" fill="none" stroke="#FFD66B" stroke-width="2" clip-path="url(#c${cards.length})"/>
+      <line x1="0" y1="34" x2="240" y2="34" stroke="rgba(255,255,255,.45)" stroke-width="1"/>
+      <line class="now" y1="2" y2="62" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+      <circle class="glow" r="9" fill="#FFC93C" opacity=".35"/><circle class="sun" r="4.6" fill="#FFE27A" stroke="#fff" stroke-width="1"/>
+    </svg><div class="rs"><span class="rise"></span><span class="set"></span></div>`;
+  el.title = `${c.name} — ${c.tz.replace(/_/g, ' ')}`;
+  grid.appendChild(el);
+  const o = { c, el, $: s => el.querySelector(s), path: 0 }; cards.push(o);
+  el.addEventListener('mouseenter', () => hi(o, true)); el.addEventListener('mouseleave', () => hi(o, false));
+}
+// the day's sun path: local midnight to midnight, height of the sun every 10 minutes; also the sunrise and sunset times
+const Y = el => 34 - Math.max(-30, Math.min(90, el)) * 30 / 90;
+function dayPath(o, now){
+  const { c } = o, l = local(c.tz, now), mid = now - l.mins * 60e3, pts = [];
+  let rise = null, set = null, prev = null, maxEl = -90, minEl = 90;
+  for (let i = 0; i <= 144; i++){ const t = mid + i * 600e3, e = sunAt(t, c.lat, c.lon).el; pts.push([i / 144 * 240, Y(e)]); maxEl = Math.max(maxEl, e); minEl = Math.min(minEl, e);
+    if (prev != null){ if (prev < -.833 && e >= -.833 && rise == null) rise = t - 600e3 * (e + .833) / (e - prev); if (prev >= -.833 && e < -.833 && set == null) set = t - 600e3 * (e + .833) / (e - prev); } prev = e; }
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  o.$('.below').setAttribute('d', d); o.$('.above').setAttribute('d', d); o.$('.area').setAttribute('d', d + 'L240 34L0 34Z');
+  o.$('.rise').textContent = rise ? '↑ ' + clockAt(c.tz, rise) : (minEl > -.833 ? 'Sun up all day' : 'No sunrise today');
+  o.$('.set').textContent = set ? clockAt(c.tz, set) + ' ↓' : (maxEl < -.833 ? 'Polar night' : '');
+  o.mid = mid; o.path = now;
+}
+function hi(o, on){ o.el.classList.toggle('hi', on); if (o.dot) o.dot.classList.toggle('hi', on); }
+
+let temps = {};
+function tick(){
+  const now = Date.now(), s = sunEq(now), home = local(homeTz, now);
+  document.getElementById('utc').textContent = 'UTC ' + new Date(now).toISOString().slice(11, 16);
+  for (const o of cards){ const { c } = o, l = local(c.tz, now), p = sunAt(now, c.lat, c.lon, s), st = stage(p.el, p.H);
+    if (!o.path || now - o.path > 300e3 || l.mins < (o.lastMins || 0)) dayPath(o, now); o.lastMins = l.mins;
+    o.$('.time').innerHTML = `${hm(l.h, l.m)}<small>${ampm(l.h)}</small>`;
+    const dd = Math.round((l.ymd - home.ymd) / 864e5);
+    o.$('.day').textContent = `${l.wd}${dd > 0 ? ' · tomorrow' : dd < 0 ? ' · yesterday' : ''}`;
+    if (o.k !== st.k + st.t){ o.k = st.k + st.t; o.$('.stage').textContent = `${st.ic} ${st.t}`; o.el.style.background = `linear-gradient(160deg, ${st.bg[0]}, ${st.bg[1]})`; }
+    const x = l.mins / 1440 * 240, y = Y(p.el);
+    o.$('.now').setAttribute('x1', x.toFixed(1)); o.$('.now').setAttribute('x2', x.toFixed(1));
+    for (const k of ['.sun', '.glow']){ o.$(k).setAttribute('cx', x.toFixed(1)); o.$(k).setAttribute('cy', y.toFixed(1)); }
+    const up = p.el > -.833; o.$('.sun').setAttribute('fill', up ? '#FFE27A' : '#7d86a8'); o.$('.glow').setAttribute('opacity', up ? '.35' : '0');
+    const tw = temps[c.name]; if (tw){ o.$('.tmp b').textContent = Math.round(tw.t) + '°'; o.$('.tmp i').textContent = wxIcon(tw.code, tw.day); o.$('.tmp').title = wxName(tw.code); }
+  }
+}
+
+// ---- temperatures: one Open-Meteo request for every city, every 15 minutes (the last ones are kept so the page opens with numbers)
+const WX = { 0: ['Clear', '☀️', '🌙'], 1: ['Mostly clear', '🌤️', '🌙'], 2: ['Partly cloudy', '⛅', '☁️'], 3: ['Cloudy', '☁️', '☁️'], 45: ['Fog', '🌫️'], 48: ['Fog', '🌫️'], 51: ['Drizzle', '🌦️', '🌧️'], 53: ['Drizzle', '🌦️', '🌧️'], 55: ['Drizzle', '🌧️'], 56: ['Freezing drizzle', '🌧️'], 57: ['Freezing drizzle', '🌧️'],
+  61: ['Rain', '🌦️', '🌧️'], 63: ['Rain', '🌧️'], 65: ['Heavy rain', '🌧️'], 66: ['Freezing rain', '🌧️'], 67: ['Freezing rain', '🌧️'], 71: ['Snow', '🌨️'], 73: ['Snow', '🌨️'], 75: ['Heavy snow', '❄️'], 77: ['Snow grains', '🌨️'],
+  80: ['Showers', '🌦️', '🌧️'], 81: ['Showers', '🌧️'], 82: ['Heavy showers', '⛈️'], 85: ['Snow showers', '🌨️'], 86: ['Snow showers', '🌨️'], 95: ['Thunderstorm', '⛈️'], 96: ['Thunderstorm, hail', '⛈️'], 99: ['Thunderstorm, hail', '⛈️'] };
+const wxIcon = (c, day) => { const w = WX[c]; if (!w) return ''; return !day && w[2] ? w[2] : w[1]; };
+const wxName = c => (WX[c] || ['Weather'])[0];
+try { const saved = JSON.parse(localStorage.getItem('ws_temps') || 'null'); if (saved && Date.now() - saved.at < 6 * 3600e3) temps = saved.t; } catch {}
+async function loadTemps(){
+  const note = document.getElementById('note');
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${CITIES.map(c => c.lat).join(',')}&longitude=${CITIES.map(c => c.lon).join(',')}&current=temperature_2m,weather_code,is_day`;
+    const r = await fetch(u); if (!r.ok) throw new Error(r.status); let j = await r.json(); if (!Array.isArray(j)) j = [j];
+    j.forEach((x, i) => { if (x && x.current) temps[CITIES[i].name] = { t: x.current.temperature_2m, code: x.current.weather_code, day: x.current.is_day }; });
+    try { localStorage.setItem('ws_temps', JSON.stringify({ at: Date.now(), t: temps })); } catch {}
+    note.textContent = 'Temperatures updated ' + clockAt(homeTz, Date.now());
+  } catch (e) { note.textContent = Object.keys(temps).length ? 'Showing the last temperatures (couldn’t refresh)' : 'Couldn’t load temperatures right now'; }
+  tick();
+}
+
+// ---- the world map: daylight photo where the sun is up, city lights where it's night, a soft twilight band between; redrawn every minute
+const cv = document.getElementById('map'), cx = cv.getContext('2d'), MW = cv.width, MH = cv.height, wrap = document.getElementById('mapwrap');
+let dayPx = null, nightPx = null;
+const sunMark = document.createElement('div'); sunMark.className = 'sunmark'; wrap.appendChild(sunMark);
+for (const o of cards){ const d = document.createElement('div'); d.className = 'dot' + (o.c.home ? ' home' : ''); d.style.left = ((o.c.lon + 180) / 360 * 100) + '%'; d.style.top = ((90 - o.c.lat) / 180 * 100) + '%';
+  d.innerHTML = `<b>${o.c.name}</b>`; d.title = o.c.name; wrap.appendChild(d); o.dot = d;
+  d.addEventListener('mouseenter', () => hi(o, true)); d.addEventListener('mouseleave', () => hi(o, false));
+  d.addEventListener('click', () => { o.el.scrollIntoView({ behavior: 'smooth', block: 'center' }); hi(o, true); setTimeout(() => hi(o, false), 1600); }); }
+// a few city names would sit on top of each other: keep the bigger one
+for (const n of ['Melbourne', 'Seoul', 'Hong Kong', 'Chicago']){ const o = cards.find(o2 => o2.c.name === n); if (o) o.dot.querySelector('b').remove(); }
+const wms = (layer, w, h) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg&STYLES=`;
+async function pixels(layer){
+  const bmp = await createImageBitmap(await (await fetch(wms(layer, MW, MH))).blob()), c = document.createElement('canvas'); c.width = MW; c.height = MH;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0, MW, MH); return x.getImageData(0, 0, MW, MH).data;
+}
+function drawMap(){
+  const now = Date.now(), s = sunEq(now), out = cx.createImageData(MW, MH), o = out.data, sd = Math.sin(s.dec), cd = Math.cos(s.dec);
+  const cosH = new Float32Array(MW); for (let i = 0; i < MW; i++){ const lon = (i + .5) / MW * 360 - 180; cosH[i] = Math.cos(s.gmst + lon * R - s.ra); }
+  for (let j = 0; j < MH; j++){ const lat = (90 - (j + .5) / MH * 180) * R, a = Math.sin(lat) * sd, b = Math.cos(lat) * cd;
+    for (let i = 0; i < MW; i++){ const el = Math.asin(Math.max(-1, Math.min(1, a + b * cosH[i]))) / R, k = (j * MW + i) * 4;
+      const w = Math.max(0, Math.min(1, (el + 9) / 12)), lit = w * w * (3 - 2 * w), glow = Math.max(0, 1 - Math.abs(el + 3) / 6) * .35;   // daylight 0..1 across twilight, and a warm edge at sunset
+      let dr = 18, dg = 40, db = 72, nr = 6, ng = 10, nb = 22;
+      if (dayPx){ dr = dayPx[k]; dg = dayPx[k + 1]; db = dayPx[k + 2]; }
+      if (nightPx){ nr = nightPx[k] * 1.1; ng = nightPx[k + 1] * .95; nb = nightPx[k + 2] * .8; } else if (dayPx){ nr = dr * .12; ng = dg * .13; nb = db * .22; }
+      o[k] = nr + (dr - nr) * lit + 255 * glow * .55; o[k + 1] = ng + (dg - ng) * lit + 140 * glow * .55; o[k + 2] = nb + (db - nb) * lit + 60 * glow * .55; o[k + 3] = 255; } }
+  cx.putImageData(out, 0, 0);
+  // the sun's spot overhead
+  const lonS = ((s.ra - s.gmst) / R + 540) % 360 - 180, latS = s.dec / R; sunMark.style.left = ((lonS + 180) / 360 * 100) + '%'; sunMark.style.top = ((90 - latS) / 180 * 100) + '%';
+}
+drawMap();
+pixels('BlueMarble_NextGeneration').then(p => { dayPx = p; drawMap(); }).catch(() => {});
+pixels('VIIRS_Black_Marble').then(p => { nightPx = p; drawMap(); }).catch(() => {});
+setInterval(drawMap, 60e3);
+
+tick(); setInterval(tick, 1000);
+loadTemps(); setInterval(loadTemps, 15 * 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden){ tick(); drawMap(); } });
+</script>
+</body>
+</html>
