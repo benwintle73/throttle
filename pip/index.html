@@ -130,14 +130,14 @@ body.night #timer{background:rgba(255,255,255,.12)}
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3>No Limits 24/7</h3><div id="gymBox"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.4</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.5</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.4";
+const VERSION = "1.5";
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -378,7 +378,7 @@ function ding() {
 }
 
 // ---------- No Limits 24/7 (GymMaster member portal API v4) ----------
-const GM = "https://nolimitshealthclubs.gymmasteronline.com/portal/v4/m";
+const GM = "https://nolimitshealthclubs.gymmasteronline.com/v4/m";
 const GM_CLUB = 2;
 let gym = store.get("gym", null);            // { token, memberid, expires, name } (never the password)
 if (gym && gym.expires && gym.expires * 1000 < Date.now()) { gym = null; store.set("gym", null); }
