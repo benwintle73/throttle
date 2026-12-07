@@ -130,14 +130,14 @@ body.night #timer{background:rgba(255,255,255,.12)}
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3>No Limits 24/7</h3><div id="gymBox"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.5</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.6</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.5";
+const VERSION = "1.6";
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -391,9 +391,10 @@ async function gm(path, opts = {}) {
   catch { throw new Error("Couldn't reach the No Limits system right now."); }
   if (r.status === 401) { gymOff(); throw new Error("The No Limits sign-in has expired. Ask the user to connect again in settings."); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j.error && j.error.message) || "No Limits system error " + r.status);
+  if (!r.ok) throw new Error(gmErr(j) || "No Limits system error " + r.status);
   return j;
 }
+const gmErr = j => typeof j.error === "string" ? j.error : (j.error && j.error.message) || "";
 const ymd = d => d.toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" });
 async function gymStats() {
   const id = gym.memberid, from = ymd(new Date(Date.now() - 60 * 864e5));
@@ -435,7 +436,7 @@ async function gymLogin(email, password) {
   catch { throw new Error("Couldn't reach No Limits. The member connection may not be switched on yet."); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 404) throw new Error("The No Limits member connection isn't switched on yet.");
-  if (!r.ok || !j.token) throw new Error((j.error && j.error.message) || "Email or password not right.");
+  if (!r.ok || !j.token) { const m = gmErr(j); throw new Error(!m || /invalid email or password/i.test(m) ? "Email or password not right." : m[0].toUpperCase() + m.slice(1) + "."); }
   gym = { token: j.token, memberid: j.memberid, expires: j.expires };
   try { const me = await gm(`/member/${j.memberid}`); gym.name = me.preferred_name || me.first_name || ""; } catch {}
   store.set("gym", gym);
