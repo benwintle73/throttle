@@ -2,7 +2,7 @@
 // Secrets: OPENAI_API_KEY (required). Optional: PIP_DAILY_CAP (default 150 sessions/day).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ALLOWED = ["https://benwintle73.github.io", "http://localhost", "http://127.0.0.1"];
+const ALLOWED = ["https://meetpip.github.io", "https://benwintle73.github.io", "http://localhost", "http://127.0.0.1"];
 const MODEL = "gpt-realtime-2.1";
 const VOICES = ["marin", "cedar", "coral", "sage", "verse", "alloy", "shimmer", "ash", "ballad", "echo"];
 

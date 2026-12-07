@@ -2,7 +2,7 @@
 // Secrets: OPENAI_API_KEY (required). Optional: PIP_CHAT_MODEL (default gpt-5-mini), PIP_CHAT_CAP (default 600 messages/day).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const ALLOWED = ["https://benwintle73.github.io", "http://localhost", "http://127.0.0.1"];
+const ALLOWED = ["https://meetpip.github.io", "https://benwintle73.github.io", "http://localhost", "http://127.0.0.1"];
 const FALLBACK_MODELS = ["gpt-5-mini", "gpt-4.1-mini", "gpt-4o-mini"];
 
 const TOOLS = [
@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages, tools: TOOLS, tool_choice: "auto" }),
+      body: JSON.stringify({ model, messages, tools: TOOLS, tool_choice: "auto", ...(model.startsWith("gpt-5") ? { reasoning_effort: "minimal" } : {}) }),
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok) {
