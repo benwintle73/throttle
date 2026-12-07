@@ -37,10 +37,12 @@ body.night .btn{background:rgba(255,255,255,.12)}
 #msg{flex:1;min-width:0;height:56px;border:0;border-radius:28px;padding:0 22px;font:inherit;font-size:17px;color:#1f2a27;background:rgba(255,255,255,.92);box-shadow:0 4px 18px rgba(0,0,0,.08);outline:none}
 #msg:focus{box-shadow:0 0 0 3px var(--body)}
 #send{width:56px;height:56px;flex:none;background:var(--body);color:#fff}
+#voice{width:56px;height:56px;flex:none}
+#voice.live{background:#E24B4A;color:#fff}
 #send:disabled{opacity:.5}
 body.text #app{justify-content:flex-start;padding-top:calc(64px + env(safe-area-inset-top))}
 body.text #stage{width:min(68vw,36vh,320px);flex:none}
-body.text #hint{display:none}
+body.text #hint{min-height:22px;font-size:15px;margin-top:2px}
 body.text #caps{position:static;flex:1;width:100%;min-height:0;justify-content:flex-end;overflow:hidden;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%)}
 body.text #bar{display:none}
 .cap.pip{pointer-events:auto;user-select:text;-webkit-user-select:text}
@@ -112,6 +114,7 @@ body.night #timer{background:rgba(255,255,255,.12)}
     <button id="muteBtn" class="btn small" aria-label="Mute microphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path id="muteWave" d="M4 4l16 16" stroke-width="2.4" opacity="0"/></svg></button>
   </div>
   <form id="chat" autocomplete="off">
+    <button id="voice" class="btn" type="button" aria-label="Voice chat"><svg id="vMic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg id="vStop" viewBox="0 0 24 24" fill="currentColor" style="display:none"><rect x="6" y="6" width="12" height="12" rx="3"/></svg></button>
     <input id="msg" type="text" enterkeyhint="send" aria-label="Message Pip" maxlength="1000">
     <button id="send" class="btn" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </form>
@@ -121,14 +124,14 @@ body.night #timer{background:rgba(255,255,255,.12)}
   <h3 data-t="colour">Colour</h3><div class="sw" id="swatches"></div>
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.2</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.3</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.2";
+const VERSION = "1.3";
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -300,6 +303,8 @@ function setState(s) {
   $("talk").classList.toggle("live", live); $("talk").setAttribute("aria-label", live ? "End" : "Talk");
   $("icMic").style.display = live ? "none" : ""; $("icStop").style.display = live ? "" : "none";
   $("muteBtn").style.visibility = live ? "visible" : "hidden";
+  $("voice").classList.toggle("live", live); $("voice").setAttribute("aria-label", live ? "End voice chat" : "Voice chat");
+  $("vMic").style.display = live ? "none" : ""; $("vStop").style.display = live ? "" : "none";
   hint({ idle: VOICE_ON ? t("tap") : "", connecting: t("connecting"), listening: "", user: t("listening"), thinking: t("thinking"), speaking: "" }[s]);
 }
 setState("idle");
@@ -496,7 +501,7 @@ async function onEvent(ev) {
   }
 }
 
-function toggle() { poke = 1; lastInteract = performance.now(); if (!VOICE_ON) { setMood(["happy", "surprised", "love", "excited"][Math.floor(Math.random() * 4)], 1600); return; } if (pc) stop(); else start(); }
+function toggle() { poke = 1; lastInteract = performance.now(); if (pc) { stop(); return; } if (!VOICE_ON) { setMood(["happy", "surprised", "love", "excited"][Math.floor(Math.random() * 4)], 1600); return; } if (pc) stop(); else start(); }
 $("stage").onclick = toggle;
 $("talk").onclick = toggle;
 $("muteBtn").onclick = () => {
@@ -541,10 +546,17 @@ async function askPip(text) {
   }
   return "";
 }
+$("voice").onclick = () => { poke = .6; if (pc) stop(); else start(); };
 $("chat").onsubmit = async e => {
   e.preventDefault();
   const text = $("msg").value.trim();
-  if (!text || busy) return;
+  if (!text) return;
+  if (pc) {   // in a voice chat: typed messages go into the same conversation and Pip answers out loud
+    $("msg").value = ""; caption(text, "me"); endPipCaption();
+    send({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
+    send({ type: "response.create" }); setState("thinking"); return;
+  }
+  if (busy) return;
   busy = true; $("send").disabled = true; $("msg").value = "";
   caption(text, "me"); poke = .6;
   try { const reply = await askPip(text); if (reply) await typeOut(reply); else setState("idle"); }
