@@ -47,6 +47,10 @@ Deno.serve(async (req) => {
       parameters: { type: "object", properties: { about: { type: "string" } }, required: ["about"] } },
     { type: "function", name: "set_timer", description: "Start a countdown timer.",
       parameters: { type: "object", properties: { seconds: { type: "number" }, label: { type: "string" } }, required: ["seconds"] } },
+    { type: "function", name: "gym_my_stats", description: "The user's No Limits 24/7 gym attendance: last visit, days since, visits in the last 7 and 30 days, weekly streak, lifetime visits.", parameters: { type: "object", properties: {} } },
+    { type: "function", name: "gym_membership", description: "The user's No Limits gym membership: name, status, dates, next payment date, holds.", parameters: { type: "object", properties: {} } },
+    { type: "function", name: "gym_busy", description: "How many people are in the No Limits gym right now, and how busy it usually is for the rest of today.", parameters: { type: "object", properties: {} } },
+    { type: "function", name: "gym_leaderboard", description: "The user's rank on the No Limits gym leaderboards (days visited this month and this year, lifetime visits).", parameters: { type: "object", properties: {} } },
     { type: "function", name: "set_mood", description: "Change Pip's face to match the moment.",
       parameters: { type: "object", properties: { mood: { type: "string", enum: ["happy", "excited", "sad", "surprised", "sleepy", "love"] } }, required: ["mood"] } },
   ];

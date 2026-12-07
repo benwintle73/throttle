@@ -66,6 +66,11 @@ body.night #timer{background:rgba(255,255,255,.12)}
 #mem li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eef1f0;font-size:15px}
 #mem li button{border:0;background:#f3f5f4;border-radius:50%;width:32px;height:32px;flex:none}
 .muted{color:#8a9591;font-size:14px}
+.gymf{display:flex;flex-direction:column;gap:8px}
+.gymf input{height:46px;border:1px solid #d6dcda;border-radius:12px;padding:0 14px;font:inherit;font-size:16px}
+.gymf .go{background:#1f2a27;color:#fff;border:0;border-radius:22px;height:46px;font:inherit;font-size:16px}
+.gymf .err{color:#A32D2D;font-size:14px;min-height:18px}
+.link{background:none;border:0;padding:0;color:#185FA5;font:inherit;font-size:14px;text-align:left}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 </style>
 </head>
@@ -123,15 +128,16 @@ body.night #timer{background:rgba(255,255,255,.12)}
 <div id="sheet"><div id="panel">
   <h3 data-t="colour">Colour</h3><div class="sw" id="swatches"></div>
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
+  <h3>No Limits 24/7</h3><div id="gymBox"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.3</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.4</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.3";
+const VERSION = "1.4";
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -328,6 +334,7 @@ $("capBtn").style.opacity = settings.caps ? 1 : .45;
 
 // ---------- settings sheet ----------
 function renderSheet() {
+  renderGym();
   const sw = $("swatches"); sw.innerHTML = "";
   Object.entries(PALETTES).forEach(([k, p]) => {
     const b = document.createElement("button"); b.style.background = p.body; b.setAttribute("aria-label", k);
@@ -370,6 +377,108 @@ function ding() {
   try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .25, .5].forEach(d => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.25, a.currentTime + d); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + d + .22); o.connect(g).connect(a.destination); o.start(a.currentTime + d); o.stop(a.currentTime + d + .25); }); } catch {}
 }
 
+// ---------- No Limits 24/7 (GymMaster member portal API v4) ----------
+const GM = "https://nolimitshealthclubs.gymmasteronline.com/portal/v4/m";
+const GM_CLUB = 2;
+let gym = store.get("gym", null);            // { token, memberid, expires, name } (never the password)
+if (gym && gym.expires && gym.expires * 1000 < Date.now()) { gym = null; store.set("gym", null); }
+const gymOn = () => !!(gym && gym.token);
+function gymOff() { gym = null; store.set("gym", null); if ($("sheet").classList.contains("open")) renderGym(); }
+async function gm(path, opts = {}) {
+  if (!gymOn()) throw new Error("The user hasn't connected their No Limits account in Pip's settings yet.");
+  let r;
+  try { r = await fetch(GM + path, { ...opts, headers: { "Content-Type": "application/json", "X-GM-AUTH": gym.token } }); }
+  catch { throw new Error("Couldn't reach the No Limits system right now."); }
+  if (r.status === 401) { gymOff(); throw new Error("The No Limits sign-in has expired. Ask the user to connect again in settings."); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || "No Limits system error " + r.status);
+  return j;
+}
+const ymd = d => d.toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" });
+async function gymStats() {
+  const id = gym.memberid, from = ymd(new Date(Date.now() - 60 * 864e5));
+  const [st, visits] = await Promise.all([gm(`/member/${id}/visit/statistic`), gm(`/member/${id}/visit?start_date=${from}`)]);
+  const ok = (visits || []).filter(v => v.status === "Granted");
+  const last = ok[0] ? new Date(ok[0].occurred_iso) : null;
+  const daysAgo = n => ok.filter(v => Date.now() - new Date(v.occurred_iso) < n * 864e5).length;
+  const since = last ? Math.floor((new Date(ymd(new Date())) - new Date(ymd(last))) / 864e5) : null;
+  return { last_visit: last ? last.toLocaleString("en-AU", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "none in the last 60 days",
+    days_since_last_visit: since, visits_last_7_days: daysAgo(7), visits_last_30_days: daysAgo(30),
+    weekly_streak: st.current_streak, best_weekly_streak: st.best_streak, visited_this_week: st.visited_this_week,
+    days_visited_this_year: st.visit_this_year, lifetime_visits: st.total_visit };
+}
+const GYM_TOOLS = {
+  gym_my_stats: () => gymStats(),
+  async gym_membership() {
+    const list = await gm(`/member/${gym.memberid}/membership`);
+    return (list || []).map(m => ({ name: m.name, status: m.status, start: m.start_date, end: m.end_date || "open ended", next_payment_date: m.next_payment_date,
+      on_hold: m.on_hold, hold_ends: m.hold_end_date, visits_used: m.visits_used, visit_limit: m.visit_limit, ending_within_a_week: m.expire_soon }));
+  },
+  async gym_busy() {
+    const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Date().toLocaleString("en-US", { timeZone: "Australia/Melbourne", weekday: "short" }));
+    const hourNow = Number(new Date().toLocaleString("en-US", { timeZone: "Australia/Melbourne", hour: "numeric", hour12: false }));
+    const [hc, pop] = await Promise.all([gm(`/club/${GM_CLUB}/headcount?heatmap_widget=true`).catch(() => null), fetch(`${GM}/club/${GM_CLUB}/populartime?dow=${dow}`).then(r => r.ok ? r.json() : []).catch(() => [])]);
+    return { people_in_gym_now: hc ? hc.headcount : "unknown", usual_visits_per_hour_rest_of_today: (pop || []).filter(h => h.hour >= hourNow).map(h => ({ time: h.time, usual_visits: h.count })) };
+  },
+  async gym_leaderboard() {
+    const boards = await gm("/leaderboard");
+    const want = { days_visited_this_month: "days visited this month", days_visited_this_year: "days visited this year", total_visits: "lifetime visits" };
+    return (boards || []).filter(b => want[b.title]).map(b => {
+      const me = (b.entry_list || []).find(e => e.memberid === gym.memberid);
+      return { board: want[b.title], my_rank: me ? me.rank : "not ranked", my_count: me ? me.stat : 0, top_count: b.entry_list && b.entry_list.length ? Math.max(...b.entry_list.map(e => e.stat)) : 0 };
+    });
+  },
+};
+async function gymLogin(email, password) {
+  let r;
+  try { r = await fetch(GM + "/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, source: "site" }) }); }
+  catch { throw new Error("Couldn't reach No Limits. The member connection may not be switched on yet."); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 404) throw new Error("The No Limits member connection isn't switched on yet.");
+  if (!r.ok || !j.token) throw new Error((j.error && j.error.message) || "Email or password not right.");
+  gym = { token: j.token, memberid: j.memberid, expires: j.expires };
+  try { const me = await gm(`/member/${j.memberid}`); gym.name = me.preferred_name || me.first_name || ""; } catch {}
+  store.set("gym", gym);
+  if (gym.name && !memory.some(m => /^Name:/.test(m))) { memory.unshift("Name: " + gym.name); store.set("mem", memory); }
+}
+function renderGym() {
+  const box = $("gymBox"); box.innerHTML = "";
+  if (gymOn()) {
+    const p = document.createElement("div"); p.className = "row";
+    const s = document.createElement("span"); s.textContent = "Connected" + (gym.name ? " as " + gym.name : "");
+    const b = document.createElement("button"); b.textContent = "Disconnect";
+    b.onclick = () => { fetch(GM + "/logout", { method: "POST", headers: { "X-GM-AUTH": gym.token } }).catch(() => {}); gymOff(); };
+    p.append(s, b); box.appendChild(p); return;
+  }
+  box.innerHTML = '<form class="gymf"><span class="muted">Sign in with your No Limits member portal email and password so Pip can see your visits and membership.</span><input name="e" type="email" autocomplete="username" placeholder="Email" required><input name="p" type="password" autocomplete="current-password" placeholder="Password" required><button class="go" type="submit">Connect</button><div class="err"></div><button class="link" type="button">Forgot password?</button></form>';
+  const f = box.querySelector("form"), err = f.querySelector(".err");
+  f.onsubmit = async e => {
+    e.preventDefault(); err.textContent = ""; f.querySelector(".go").disabled = true;
+    try { await gymLogin(f.e.value.trim(), f.p.value); renderSheet(); setMood("excited", 2500); gymGreeting(); }
+    catch (x) { err.textContent = x.message; }
+    f.querySelector(".go").disabled = false;
+  };
+  f.querySelector(".link").onclick = async () => {
+    if (!f.e.value.trim()) { err.textContent = "Enter your email first."; return; }
+    try { await fetch(GM + "/password/request_reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: f.e.value.trim() }) }); err.textContent = "If that email is a member, a reset link is on its way."; }
+    catch { err.textContent = "Couldn't reach No Limits."; }
+  };
+}
+async function gymGreeting() {
+  if (!gymOn()) return false;
+  try {
+    const st = await gymStats(), n = gym.name ? gym.name : "you", d = st.days_since_last_visit;
+    let msg, mood = "happy";
+    if (d === 0) { msg = `Hi ${n}! You've trained today. Nice work.`; mood = "excited"; }
+    else if (d === null) { msg = `Hi ${n}! I haven't seen you at No Limits for a while. Even 20 minutes today would be a great restart.`; mood = "sad"; }
+    else if (d <= 2) msg = `Hi ${n}! What are we training today?`;
+    else if (d <= 6) { msg = `Hi ${n}! It's been ${d} days since your last session. Gym today?`; mood = "surprised"; }
+    else { msg = `${n}, I've missed you! It's been ${d} days. Even a short session counts.`; mood = "sad"; }
+    if (st.weekly_streak >= 3 && d <= 6) msg += ` You're on a ${st.weekly_streak}-week streak.`;
+    setMood(mood, 2500); await typeOut(msg); return true;
+  } catch { return false; }
+}
+
 // ---------- tools ----------
 async function where(place) {
   if (place) {
@@ -381,6 +490,7 @@ async function where(place) {
   return { lat: p.coords.latitude, lon: p.coords.longitude, name: "your location" };
 }
 const TOOLS = {
+  ...GYM_TOOLS,
   get_time: () => ({ now: new Date().toLocaleString(navigator.language, { dateStyle: "full", timeStyle: "short" }), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   async get_weather({ place }) {
     const w = await where(place);
@@ -404,6 +514,7 @@ function instructions() {
     "Use get_weather, get_time and set_timer when they help. Use remember when the user asks you to remember something or tells you a lasting fact about themselves; use forget when asked.",
     "If you don't know something current, say so honestly rather than guessing.",
     "User's device language: " + (navigator.language || "en") + ". Time zone: " + Intl.DateTimeFormat().resolvedOptions().timeZone + ". Local time now: " + new Date().toLocaleString() + ".",
+    gymOn() ? "The user is a member of No Limits 24/7 Health Clubs, a 24/7 gym in Maryborough, Victoria" + (gym.name ? ", and their name is " + gym.name : "") + ". You are also their gym buddy: use the gym_ tools to check their visits, streak, membership, how busy the gym is and leaderboard ranks. Encourage them warmly to keep training; celebrate streaks and milestones; if it's been a while, nudge kindly without guilt. Never give medical advice; for injuries or health concerns suggest a doctor or physio. For billing changes or cancellations, point them to the No Limits member portal or the gym." : "If the user asks about No Limits gym stats, tell them to connect their No Limits account in Pip's settings (the gear button).",
     memory.length ? "Things you remember about the user:\n- " + memory.join("\n- ") : "You don't know anything about the user yet. If it comes up naturally, ask their name.",
   ].join("\n");
 }
@@ -563,7 +674,7 @@ $("chat").onsubmit = async e => {
   catch (err) { setState("idle"); setMood("sad", 3000); caption(err.message, "pip"); endPipCaption(); }
   busy = false; $("send").disabled = false;
 };
-if (!VOICE_ON) setTimeout(() => { setMood("happy", 1800); typeOut(t("hello")); }, 500);
+if (!VOICE_ON) setTimeout(async () => { if (!(await gymGreeting())) { setMood("happy", 1800); typeOut(t("hello")); } }, 500);
 if (window.visualViewport) {
   const fit = () => { $("app").style.height = visualViewport.height + "px"; $("app").style.top = visualViewport.offsetTop + "px"; };
   visualViewport.addEventListener("resize", fit); visualViewport.addEventListener("scroll", fit);
