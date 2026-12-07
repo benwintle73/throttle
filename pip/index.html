@@ -130,14 +130,14 @@ body.night #timer{background:rgba(255,255,255,.12)}
   <h3 data-t="voice">Voice</h3><div class="vo" id="voices"></div>
   <h3>No Limits 24/7</h3><div id="gymBox"></div>
   <h3 data-t="memory">What Pip remembers</h3><ul id="mem"></ul>
-  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.6</span><button id="closeSheet" data-t="done">Done</button></div>
+  <div class="row" style="margin-top:14px"><span class="muted">Pip 1.7</span><button id="closeSheet" data-t="done">Done</button></div>
 </div></div>
 
 <audio id="out" autoplay playsinline></audio>
 
 <script>
 const FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-session";
-const VERSION = "1.6";
+const VERSION = "1.7";
 const CHAT_FN = "https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/pip-chat";
 const VOICE_ON = false; // voice mode built but switched off for now
 if (!VOICE_ON) document.body.classList.add("text");
@@ -387,12 +387,15 @@ function gymOff() { gym = null; store.set("gym", null); if ($("sheet").classList
 async function gm(path, opts = {}) {
   if (!gymOn()) throw new Error("The user hasn't connected their No Limits account in Pip's settings yet.");
   let r;
-  try { r = await fetch(GM + path, { ...opts, headers: { "Content-Type": "application/json", "X-GM-AUTH": gym.token } }); }
+  try { r = await gmFetch(GM + path, { ...opts, headers: { "Content-Type": "application/json", "X-GM-AUTH": gym.token } }); }
   catch { throw new Error("Couldn't reach the No Limits system right now."); }
   if (r.status === 401) { gymOff(); throw new Error("The No Limits sign-in has expired. Ask the user to connect again in settings."); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(gmErr(j) || "No Limits system error " + r.status);
   return j;
+}
+async function gmFetch(url, opts) {   // GymMaster sometimes drops the cross-site header for a moment: retry once
+  try { return await fetch(url, opts); } catch { await new Promise(r => setTimeout(r, 1500)); return fetch(url, opts); }
 }
 const gmErr = j => typeof j.error === "string" ? j.error : (j.error && j.error.message) || "";
 const ymd = d => d.toLocaleDateString("en-CA", { timeZone: "Australia/Melbourne" });
@@ -432,8 +435,8 @@ const GYM_TOOLS = {
 };
 async function gymLogin(email, password) {
   let r;
-  try { r = await fetch(GM + "/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, source: "site" }) }); }
-  catch { throw new Error("Couldn't reach No Limits. The member connection may not be switched on yet."); }
+  try { r = await gmFetch(GM + "/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, source: "site" }) }); }
+  catch { throw new Error("Couldn't reach No Limits. Try again in a minute."); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 404) throw new Error("The No Limits member connection isn't switched on yet.");
   if (!r.ok || !j.token) { const m = gmErr(j); throw new Error(!m || /invalid email or password/i.test(m) ? "Email or password not right." : m[0].toUpperCase() + m.slice(1) + "."); }
