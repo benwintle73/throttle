@@ -371,7 +371,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '9.6';
+const APP_VERSION = '10.0';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -497,9 +497,18 @@ async function handleCallback() {
   } catch (e) { toast(e.message); }
   store.del('verifier'); store.del('state');
 }
-let refreshing = null;
+let refreshing = null, engineOn = false; // engineOn: the server runs the party (and looks after this screen's Spotify login)
+async function serverToken() {
+  let pt = null; try { pt = party; } catch {} // (party is declared further down)
+  if (!pt || GUEST) return false;
+  const j = await fn('tok', { code: pt.code, host_key: pt.key }).catch(() => null);
+  if (!j?.engine || !j.access) return false;
+  tok = { access: j.access, refresh: j.refresh || tok?.refresh, exp: j.exp };
+  store.set('token', tok); store.set('tokenClient', clientId);
+  return true;
+}
 function refresh() {
-  if (!refreshing) refreshing = tokenRequest({ grant_type: 'refresh_token', refresh_token: tok.refresh })
+  if (!refreshing) refreshing = serverToken().then(ok => ok || tokenRequest({ grant_type: 'refresh_token', refresh_token: tok.refresh }))
     .catch(e => { logout(); throw e; })
     .finally(() => { refreshing = null; });
   return refreshing;
@@ -514,7 +523,7 @@ function logout() { tok = null; store.del('token'); store.del('spBlocked'); spBl
 // Closing guard: on the host screen, closing the tab/window asks "Leave site?" first so the jukebox isn't shut by accident
 let leaving = false;
 window.addEventListener('beforeunload', e => {
-  if (leaving || GUEST || !tok) return;
+  if (leaving || GUEST || !tok || engineOn) return; // the server runs the party, so closing this screen is fine
   e.preventDefault(); e.returnValue = '';
 });
 
@@ -618,7 +627,7 @@ async function poll() {
 let explicitSkipped = null;
 async function skipExplicit() {
   const it = state?.item;
-  if (GUEST || !plClean || !it?.explicit || !state.is_playing || state.peek || hostPicks[it.uri] || explicitSkipped === it.uri || Date.now() < spBlockedUntil) return;
+  if (GUEST || engineOn || !plClean || !it?.explicit || !state.is_playing || state.peek || hostPicks[it.uri] || explicitSkipped === it.uri || Date.now() < spBlockedUntil) return;
   explicitSkipped = it.uri;
   try { await api('/me/player/next' + devQ(), { method: 'POST' }); toast('Skipped an explicit playlist song'); setTimeout(poll, 700); } catch { explicitSkipped = null; }
 }
@@ -1270,7 +1279,7 @@ $('#settingsBtn').onclick = () => {
   });
   bd.querySelector('#nearChk').onchange = e => { store.set('near', e.target.checked); toast(e.target.checked ? 'Guests must be at the party' : 'Guests can add from anywhere'); partySync(); };
   bd.querySelector('#cleanChk').onchange = e => { clean = e.target.checked; store.set('cleanOn', clean); toast(clean ? 'Clean mode on' : 'Clean mode off'); if (q) search(q, 0); };
-  bd.querySelector('#plCleanChk').onchange = e => { plClean = e.target.checked; store.set('plClean', plClean); toast(plClean ? 'Explicit playlist songs will be skipped' : 'Explicit playlist songs will play'); skipExplicit(); };
+  bd.querySelector('#plCleanChk').onchange = e => { plClean = e.target.checked; store.set('plClean', plClean); toast(plClean ? 'Explicit playlist songs will be skipped' : 'Explicit playlist songs will play'); skipExplicit(); lastSyncAt = 0; partySync(); };
   bd.querySelector('#setupBtn').onclick = () => { store.del('client'); logout(); };
   bd.querySelector('#logoutBtn').onclick = logout;
 };
@@ -1341,11 +1350,12 @@ async function renderParty() {
   $('#codeSmall').textContent = party.code;
   try { $('#qrSmall').innerHTML = await qrSvg(partyUrl()); } catch {}
 }
-let failedReqs = [], skippedUris = [], skipDone = null;
+let failedReqs = [], skippedUris = [], skipDone = null, lastSyncAt = 0;
 async function partySync() {
   if (!party || !tok) return;
   if (syncing && Date.now() - syncing < 30000) return; // a sync stuck for 30s is abandoned
-  const me = syncing = Date.now();
+  if (engineOn && Date.now() - lastSyncAt < 15000) return; // the server runs the party: this screen only reports what it sees
+  const me = syncing = lastSyncAt = Date.now();
   try {
     await getToken();
     if (document.hidden || Date.now() - stateAt > 5000) await poll(); // never send guests a stale song
@@ -1355,8 +1365,10 @@ async function partySync() {
     let loc;
     if (near) { loc = lastLoc || undefined; hostLoc().catch(() => {}); }
     const failed = failedReqs.splice(0), skipped = skippedUris.splice(0);
-    const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc, paused_until: spBlockedUntil > Date.now() ? spBlockedUntil : 0, failed, skipped, top_at: topAt })
+    const j = await fn('sync', { code: party.code, host_key: party.key, token: tok.access, exp: tok.exp, clean, now, next: lastNext, near, loc, paused_until: spBlockedUntil > Date.now() ? spBlockedUntil : 0, failed, skipped, top_at: topAt,
+      pl_clean: plClean, ...(engineOn ? {} : { refresh: tok.refresh, client_id: clientId }) })
       .catch(e => { failedReqs.push(...failed); skippedUris.push(...skipped); throw e; });
+    engineOn = !!j.engine;
     // a guest took this song back after it went to Spotify (Spotify can't remove it from its queue), so skip it when it comes on
     const cur = state?.peek ? null : state?.item?.uri;
     if (cur && (j.skip || []).includes(cur) && skipDone !== cur) {
@@ -1376,13 +1388,14 @@ async function partySync() {
       if (!res && !(clean && r.explicit)) failedReqs.push(r.id); // didn't reach Spotify (e.g. while it's paused the jukebox): back in line for next time
     }
   } catch (e) {
-    if (e.status === 404) { party = null; store.del('party'); renderParty(); toast('Party mode is off'); }
+    if (e.status === 404) { party = null; engineOn = false; store.del('party'); renderParty(); toast('Party mode is off'); }
   } finally { if (syncing === me) syncing = 0; }
 }
 async function startParty() {
   await getToken();
   const last = store.get('lastParty'); // reuse the same code so a printed QR keeps working
-  const j = await fn('start', { token: tok.access, exp: tok.exp, clean, code: last?.code, host_key: last?.key });
+  const j = await fn('start', { token: tok.access, exp: tok.exp, clean, code: last?.code, host_key: last?.key, refresh: tok.refresh, client_id: clientId });
+  engineOn = true;
   store.set('lastParty', { code: j.code, key: j.host_key });
   party = { code: j.code, key: j.host_key }; store.set('party', party);
   await renderParty(); partySync();
@@ -1390,7 +1403,7 @@ async function startParty() {
 async function endParty() {
   if (!party) return;
   try { await fn('end', { code: party.code, host_key: party.key }); } catch {}
-  store.set('lastParty', party); party = null; store.del('party'); renderParty(); toast('Party mode is off');
+  store.set('lastParty', party); party = null; engineOn = false; store.del('party'); renderParty(); toast('Party mode is off');
 }
 async function printPoster() {
   const svg = await qrSvg(partyUrl());
