@@ -117,8 +117,9 @@ button.row:hover{background:var(--card)}
 /* toast + sheets */
 #toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,120px);background:#fff;color:#0b0614;padding:14px 22px;border-radius:99px;font-weight:700;transition:transform .3s;z-index:50;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:90vw;text-align:center}
 #toast.show{transform:translate(-50%,0)}
+.sheet .x{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#fff;font-size:18px;line-height:36px;padding:0;cursor:pointer;z-index:2}.sheet .x:hover{background:rgba(255,255,255,.2)}.sheet h2{padding-right:40px}
 .backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:40;padding:20px}
-.sheet{background:#1a1029;border:1px solid var(--line);border-radius:22px;padding:22px;width:min(100%,440px);max-height:85vh;overflow-y:auto}
+.sheet{position:relative;background:#1a1029;border:1px solid var(--line);border-radius:22px;padding:22px;width:min(100%,440px);max-height:85vh;overflow-y:auto}
 .sheet h2{font-size:20px;margin-bottom:14px}
 .sheet p{color:var(--dim);line-height:1.5;margin-bottom:12px;font-size:14px}
 .sheet .opt{display:flex;align-items:center;gap:12px;width:100%;padding:14px;border-radius:12px;background:var(--card);margin-bottom:8px;text-align:left;font-weight:600}
@@ -370,7 +371,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '9.3';
+const APP_VERSION = '9.4';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1185,8 +1186,11 @@ new MutationObserver(() => { if (mqQueued) return; mqQueued = true; requestAnima
 ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 function sheet(html) {
   const bd = document.createElement('div'); bd.className = 'backdrop';
-  bd.innerHTML = `<div class="sheet">${html}</div>`;
+  bd.innerHTML = `<div class="sheet"><button class="x" aria-label="Close">✕</button>${html}</div>`;
   bd.addEventListener('click', e => { if (e.target === bd) bd.remove(); });
+  bd.querySelector('.sheet > .x').onclick = e => { e.stopPropagation(); bd.remove(); };
+  const esc_ = e => { if (e.key === 'Escape') { bd.remove(); } if (!bd.isConnected) document.removeEventListener('keydown', esc_); };
+  document.addEventListener('keydown', esc_);
   document.body.appendChild(bd);
   return bd;
 }
