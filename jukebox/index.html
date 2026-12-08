@@ -370,7 +370,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '8.9';
+const APP_VERSION = '9.0';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1205,7 +1205,16 @@ async function openDevices() {
     list.onclick = e => {
       const o = e.target.closest('.opt'); if (!o) return;
       bd.remove();
-      safe(async () => { await api('/me/player', { method: 'PUT', body: { device_ids: [o.dataset.id], play: !!state?.item } }); toast('Switched speaker'); });
+      const to = devs.find(d => d.id === o.dataset.id), from = devs.find(d => d.is_active);
+      if (to?.is_active) return; // already playing there
+      const move = () => safe(async () => { await api('/me/player', { method: 'PUT', body: { device_ids: [o.dataset.id], play: !!state?.item } }); toast('Now playing on ' + (to?.name || 'that speaker')); });
+      if (!from || !state?.is_playing) return move();
+      // music is playing somewhere: check first, so one stray tap doesn't move it
+      const c = sheet(`<h2>Move the music?</h2><p>It will stop playing on <b>${esc(from.name)}</b> and start on <b>${esc(to?.name || 'the other speaker')}</b>.</p>
+        <button class="btn" id="mvYes" style="width:100%;margin-bottom:8px">Move to ${esc(to?.name || 'that speaker')}</button>
+        <button class="btn ghost" id="mvNo" style="width:100%">Keep it on ${esc(from.name)}</button>`);
+      c.querySelector('#mvNo').onclick = () => c.remove();
+      c.querySelector('#mvYes').onclick = () => { c.remove(); move(); };
     };
   } catch (e) { bd.querySelector('#devList').innerHTML = `<p>${esc(e.message)}</p>`; }
 }
