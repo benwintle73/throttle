@@ -371,7 +371,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '9.5';
+const APP_VERSION = '9.6';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -844,7 +844,7 @@ async function pollInfo() {
     guestInfo = j; clean = !!j.clean;
     gotTop(j);
     if (!guestTick) guestTick = setInterval(() => { if (guestInfo?.paused_until) renderStatus(); }, 1000);
-    hostStale = (j.host_age || 0) > 60; // the jukebox screen hasn't checked in for a minute: don't trust "now playing"
+    hostStale = (j.host_age || 0) > 20; // the jukebox screen syncs every 4s; 20s of silence means it's closed: don't trust "now playing"
     const n = j.now;
     state = n ? { item: toTrack(n), progress_ms: Math.min(n.dur || 0, (n.progress || 0) + (n.playing && !hostStale ? Math.max(0, Date.now() - n.at) : 0)), is_playing: !!n.playing && !hostStale } : null;
     renderStatus();
