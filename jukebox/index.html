@@ -370,7 +370,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '9.2';
+const APP_VERSION = '9.3';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1196,7 +1196,7 @@ let spkLock = store.get('spkLock', false);
 function askPin(title, text, onOk) {
   const setNew = !pin;
   const bd = sheet(`<h2>${title}</h2><p>${setNew ? 'Choose a PIN (4–6 digits). You\'ll need it to change the speaker or unlock.' : text}</p>
-    <input type="password" inputmode="numeric" maxlength="6" id="pinIn2" placeholder="PIN" autocomplete="off">
+    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="pinIn2" name="jbx-${Date.now()}" placeholder="PIN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" style="-webkit-text-security:disc;text-security:disc">
     <button class="btn" id="pinGo2">OK</button>`);
   const inp = bd.querySelector('#pinIn2'); setTimeout(() => inp.focus(), 50);
   const go = () => {
@@ -1293,7 +1293,7 @@ $('#lockBtn').onclick = () => {
   const locked = document.body.classList.contains('locked');
   const bd = sheet(`<h2>${locked ? 'Unlock' : 'Party lock'}</h2>
     <p>${locked ? 'Enter the PIN to unlock the host controls.' : 'Guests can still search and add songs, but can\'t skip, change volume or switch speakers. Set a PIN to unlock.'}</p>
-    <input type="password" inputmode="numeric" maxlength="6" id="pinIn" placeholder="PIN" autocomplete="off">
+    <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="pinIn" name="jbx-${Date.now()}" placeholder="PIN" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" style="-webkit-text-security:disc;text-security:disc">
     <button class="btn" id="pinGo">${locked ? 'Unlock' : 'Lock it'}</button>`);
   const inp = bd.querySelector('#pinIn'); setTimeout(() => inp.focus(), 50);
   const go = () => {
