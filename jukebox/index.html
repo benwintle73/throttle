@@ -370,7 +370,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '9.1';
+const APP_VERSION = '9.2';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1209,9 +1209,8 @@ function askPin(title, text, onOk) {
   bd.querySelector('#pinGo2').onclick = go;
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
 }
-async function openDevices(unlocked) {
+async function openDevices() {
   if (document.querySelector('.backdrop')) return;
-  if (spkLock && unlocked !== true) return askPin('🔒 Speaker locked', 'Enter the PIN to change where the music plays.', () => openDevices(true));
   const bd = sheet('<h2>Play on</h2><div id="devList"><p>Looking for speakers…</p></div>');
   try {
     const j = await api('/me/player/devices');
@@ -1224,7 +1223,7 @@ async function openDevices(unlocked) {
       `<button class="btn ghost" id="spkLockBtn" style="width:100%;margin-top:6px">${spkLock ? '🔓 Unlock the speaker' : '🔒 Lock the speaker (needs a PIN to change)'}</button>`);
     bd.querySelector('#spkLockBtn').onclick = ev => {
       ev.stopPropagation(); bd.remove();
-      if (spkLock) { spkLock = false; store.set('spkLock', false); toast('Speaker unlocked'); return; }
+      if (spkLock) return askPin('🔓 Unlock the speaker', 'Enter the PIN to unlock the speaker.', () => { spkLock = false; store.set('spkLock', false); toast('Speaker unlocked'); });
       askPin('🔒 Lock the speaker', 'Enter your PIN to lock the speaker.', () => { spkLock = true; store.set('spkLock', true); toast('Speaker locked. The PIN is needed to change it.'); });
     };
     list.onclick = e => {
@@ -1233,6 +1232,7 @@ async function openDevices(unlocked) {
       const to = devs.find(d => d.id === o.dataset.id), from = devs.find(d => d.is_active);
       if (to?.is_active) return; // already playing there
       const move = () => safe(async () => { await api('/me/player', { method: 'PUT', body: { device_ids: [o.dataset.id], play: !!state?.item } }); toast('Now playing on ' + (to?.name || 'that speaker')); });
+      if (spkLock) return askPin('🔒 Speaker locked', `Enter the PIN to move the music${from ? ` from <b>${esc(from.name)}</b>` : ''} to <b>${esc(to?.name || 'that speaker')}</b>.`, move);
       if (!from || !state?.is_playing) return move();
       // music is playing somewhere: check first, so one stray tap doesn't move it
       const c = sheet(`<h2>Move the music?</h2><p>It will stop playing on <b>${esc(from.name)}</b> and start on <b>${esc(to?.name || 'the other speaker')}</b>.</p>
