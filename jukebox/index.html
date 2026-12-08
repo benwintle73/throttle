@@ -370,7 +370,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '8.8';
+const APP_VERSION = '8.9';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -700,6 +700,10 @@ function gotTop(j) {
   if (!j.top) return;
   topList = j.top;
   if (!$('#tab-top').classList.contains('hidden')) renderTop();
+}
+// a jukebox screen that isn't running the party (a second computer) asks for its Spotify account's party's Top list
+async function loadTopNoParty() {
+  try { await getToken(); gotTop(await fn('top', { token: tok.access, top_at: topAt })); } catch {}
 }
 function renderTop() {
   const top = topList.filter(s => !(GUEST && clean && s.explicit));
@@ -1127,7 +1131,7 @@ async function loadQueue() {
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
   if (b.dataset.tab === 'mine') renderMine();
-  if (b.dataset.tab === 'top') { topShown = 20; renderTop(); }
+  if (b.dataset.tab === 'top') { topShown = 20; renderTop(); if (!GUEST && !party) loadTopNoParty(); }
   ['search', 'lists', 'queue', 'top', 'mine'].forEach(t => $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
   if (b.dataset.tab === 'lists' && !listsLoaded) loadLists();
   if (b.dataset.tab === 'queue') loadQueue();
