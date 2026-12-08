@@ -370,7 +370,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '9.0';
+const APP_VERSION = '9.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1191,8 +1191,27 @@ function sheet(html) {
   return bd;
 }
 const devIcon = t => ({ Computer: '💻', Smartphone: '📱', Speaker: '🔊', TV: '📺', CastAudio: '📡', CastVideo: '📺', Tablet: '📱' }[t] || '🎵');
-async function openDevices() {
+// Speaker lock: once on, this screen needs the PIN before the music can be moved to another speaker
+let spkLock = store.get('spkLock', false);
+function askPin(title, text, onOk) {
+  const setNew = !pin;
+  const bd = sheet(`<h2>${title}</h2><p>${setNew ? 'Choose a PIN (4–6 digits). You\'ll need it to change the speaker or unlock.' : text}</p>
+    <input type="password" inputmode="numeric" maxlength="6" id="pinIn2" placeholder="PIN" autocomplete="off">
+    <button class="btn" id="pinGo2">OK</button>`);
+  const inp = bd.querySelector('#pinIn2'); setTimeout(() => inp.focus(), 50);
+  const go = () => {
+    const v = inp.value.trim();
+    if (v.length < 4) { toast('Use at least 4 digits'); return; }
+    if (setNew) { pin = v; store.set('pin', v); }
+    else if (v !== pin) { inp.value = ''; toast('Wrong PIN'); return; }
+    bd.remove(); onOk();
+  };
+  bd.querySelector('#pinGo2').onclick = go;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+}
+async function openDevices(unlocked) {
   if (document.querySelector('.backdrop')) return;
+  if (spkLock && unlocked !== true) return askPin('🔒 Speaker locked', 'Enter the PIN to change where the music plays.', () => openDevices(true));
   const bd = sheet('<h2>Play on</h2><div id="devList"><p>Looking for speakers…</p></div>');
   try {
     const j = await api('/me/player/devices');
@@ -1201,7 +1220,13 @@ async function openDevices() {
     list.innerHTML = devs.length ? devs.map(d => `<button class="opt${d.is_active ? ' on' : ''}" data-id="${esc(d.id)}">
         <span style="font-size:22px">${devIcon(d.type)}</span><span>${esc(d.name)}${d.id === webDeviceId ? ' (this screen)' : ''}<small>${esc(d.type)}${d.is_active ? ' · playing here' : ''}</small></span></button>`).join('')
       : '<p>No speakers found. Open Spotify on a phone, computer or speaker, then try again.</p>';
-    list.insertAdjacentHTML('beforeend', '<p style="margin-top:8px">Not listed? Open the Spotify app on that device first.</p>');
+    list.insertAdjacentHTML('beforeend', '<p style="margin-top:8px">Not listed? Open the Spotify app on that device first.</p>' +
+      `<button class="btn ghost" id="spkLockBtn" style="width:100%;margin-top:6px">${spkLock ? '🔓 Unlock the speaker' : '🔒 Lock the speaker (needs a PIN to change)'}</button>`);
+    bd.querySelector('#spkLockBtn').onclick = ev => {
+      ev.stopPropagation(); bd.remove();
+      if (spkLock) { spkLock = false; store.set('spkLock', false); toast('Speaker unlocked'); return; }
+      askPin('🔒 Lock the speaker', 'Enter your PIN to lock the speaker.', () => { spkLock = true; store.set('spkLock', true); toast('Speaker locked. The PIN is needed to change it.'); });
+    };
     list.onclick = e => {
       const o = e.target.closest('.opt'); if (!o) return;
       bd.remove();
@@ -1218,7 +1243,7 @@ async function openDevices() {
     };
   } catch (e) { bd.querySelector('#devList').innerHTML = `<p>${esc(e.message)}</p>`; }
 }
-$('#deviceBtn').onclick = openDevices;
+$('#deviceBtn').onclick = () => openDevices();
 
 $('#settingsBtn').onclick = () => {
   const bd = sheet(`<h2>Settings</h2>
