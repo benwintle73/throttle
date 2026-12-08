@@ -371,7 +371,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '9.4';
+const APP_VERSION = '9.5';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -469,7 +469,7 @@ async function login() {
   store.set('verifier', verifier); store.set('state', state);
   const p = new URLSearchParams({ response_type: 'code', client_id: clientId, scope: SCOPES, redirect_uri: REDIRECT,
     code_challenge_method: 'S256', code_challenge: await challenge(verifier), state, show_dialog: 'true' }); // shows which Spotify account, with "Not you?" to switch
-  location.href = 'https://accounts.spotify.com/authorize?' + p;
+  leaving = true; location.href = 'https://accounts.spotify.com/authorize?' + p;
 }
 function saveTok(j) {
   tok = { access: j.access_token, refresh: j.refresh_token || tok?.refresh, exp: Date.now() + j.expires_in * 1000 };
@@ -510,7 +510,13 @@ async function getToken() {
   return tok.access;
 }
 function logout() { tok = null; store.del('token'); store.del('spBlocked'); spBlockedUntil = 0; // a Spotify pause belongs to the old account
-  try { player?.disconnect(); } catch {} location.reload(); }
+  leaving = true; try { player?.disconnect(); } catch {} location.reload(); }
+// Closing guard: on the host screen, closing the tab/window asks "Leave site?" first so the jukebox isn't shut by accident
+let leaving = false;
+window.addEventListener('beforeunload', e => {
+  if (leaving || GUEST || !tok) return;
+  e.preventDefault(); e.returnValue = '';
+});
 
 /* ---------- api ---------- */
 let spBlockedUntil = +(store.get('spBlocked') || 0);
@@ -1453,7 +1459,7 @@ const newer = (a, b) => { const x = String(a).split('.').map(Number), y = String
   for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
 const playingHere = () => !GUEST && state?.is_playing && (state.device?.id === webDeviceId || state.device?.name === 'JUKEBOX247');
 let updateWaiting = false; // a new version is ready but music is playing here: update at the next song change
-const updateNow = () => (playingHere() && store.set('resumeAt', Date.now()), location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'v=' + Date.now()));
+const updateNow = () => (leaving = true, playingHere() && store.set('resumeAt', Date.now()), location.replace(location.pathname + location.search + (location.search ? '&' : '?') + 'v=' + Date.now()));
 async function checkUpdate(opening = false) {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
