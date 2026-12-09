@@ -371,7 +371,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '10.0';
+const APP_VERSION = '10.1';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1369,6 +1369,9 @@ async function partySync() {
       pl_clean: plClean, ...(engineOn ? {} : { refresh: tok.refresh, client_id: clientId }) })
       .catch(e => { failedReqs.push(...failed); skippedUris.push(...skipped); throw e; });
     engineOn = !!j.engine;
+    if (j.shown_code && j.shown_code !== party.code) { // the party's nicer code (old QR codes keep working too)
+      party = { ...party, code: j.shown_code }; store.set('party', party); store.set('lastParty', party); renderParty();
+    }
     // a guest took this song back after it went to Spotify (Spotify can't remove it from its queue), so skip it when it comes on
     const cur = state?.peek ? null : state?.item?.uri;
     if (cur && (j.skip || []).includes(cur) && skipDone !== cur) {
@@ -1415,7 +1418,7 @@ async function printPoster() {
     .qr{width:min(78vw,520px);margin:0 auto}.qr svg{width:100%;height:auto;display:block}
     p{font-size:20px;margin:26px 0 6px}.code{font-size:34px;font-weight:800;letter-spacing:8px;color:#ff3d8b}</style></head>
     <body><h1>🎵 JUKEBOX247</h1><h2>Pick the next song!</h2><div class="qr">${svg}</div>
-    <p>Scan with your phone camera and sign in with Google</p><div class="code">${esc(party.code)}</div>
+    <p>Scan with your phone camera and sign in with Google</p>
     <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
   w.document.close();
 }
