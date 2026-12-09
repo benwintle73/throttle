@@ -163,6 +163,11 @@ button.row:hover{background:var(--card)}
 .ver{font-family:Inter,sans-serif;font-size:11px;font-weight:600;color:var(--dim);-webkit-text-fill-color:var(--dim);letter-spacing:0;vertical-align:middle}
 #updateBar{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 18px;border-radius:99px;background:#fff;color:#0b0614;font-weight:700;box-shadow:0 10px 40px rgba(0,0,0,.5);white-space:nowrap}
 #updateBar button{padding:8px 16px;border-radius:99px;background:var(--pink);color:#fff;font-weight:800}
+.lists{display:flex;gap:8px;overflow-x:auto;margin:0 4px 12px;padding-bottom:2px}
+.lists button{flex:none;padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px;color:#fff;white-space:nowrap}
+.lists button.on{background:var(--pink,#ff3d8b);border-color:transparent}.lists .newl{color:var(--dim);border-style:dashed}
+.mine-head .lact{display:flex;gap:6px}.mine-head .lact button{padding:4px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:700;color:#fff}
+.mine-head .lact button.confirm{background:#e5484d;border-color:transparent}
 .name-card{display:flex;align-items:center;gap:10px;margin:6px 4px 16px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
 .name-card .nm{flex:1;min-width:0;font-size:14px;color:var(--dim)}.name-card .nm b{display:block;color:#fff;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .name-card button{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-weight:700;font-size:14px}
@@ -371,7 +376,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '10.2';
+const APP_VERSION = '10.3';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -866,7 +871,13 @@ async function pollInfo() {
     if (e.status === 200 || e.status === 404) { $('#gate').classList.remove('hidden'); $('#ended').classList.remove('hidden'); $('#setup').classList.add('hidden'); $('#login').classList.add('hidden'); $('#signin').classList.add('hidden'); }
   }
 }
-const isSaved = uri => !!guestInfo?.saved?.some(x => x.uri === uri);
+// a guest keeps up to 5 named lists of 10 (e.g. "Leg day", "Cardio"); ♡ saves to the list they have open in My songs
+let activeList = store.get('activeList', 1);
+const listsNow = () => guestInfo?.lists?.length ? guestInfo.lists : [{ no: 1, name: 'Favourites' }];
+const curList = () => listsNow().find(l => l.no === activeList) || listsNow()[0];
+const inList = (x, no) => (x.list_no || 1) === no;
+const isSaved = uri => !!guestInfo?.saved?.some(x => x.uri === uri && inList(x, curList().no));
+function setLists(res) { if (res.saved) guestInfo.saved = res.saved; if (res.lists) guestInfo.lists = res.lists; }
 function paintHearts(uri) {
   paintNowFav();
   document.querySelectorAll(`.row[data-uri="${CSS.escape(uri)}"] .fav`).forEach(f => {
@@ -877,16 +888,19 @@ async function toggleSave(uri) {
   const t = trackMap.get(uri); if (!t || !guestInfo) return;
   const saving = !isSaved(uri);
   try {
-    const res = await fn(saving ? 'save' : 'unsave', { code: PARTY_CODE, ...slim(t) });
-    guestInfo.saved = res.saved;
+    const L = curList();
+    const res = await fn(saving ? 'save' : 'unsave', { code: PARTY_CODE, ...slim(t), list: L.no });
+    setLists(res);
     paintHearts(uri);
     if (!$('#tab-mine').classList.contains('hidden')) renderMine();
-    toast(saving ? `♥ Saved to favourites (${res.saved.length}/10)` : 'Removed from favourites');
+    const n = (guestInfo.saved || []).filter(x => inList(x, L.no)).length;
+    toast(saving ? `♥ Saved to ${L.name} (${n}/10)` : `Removed from ${L.name}`);
     if (saving) navigator.vibrate?.(20);
   } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
 }
 function renderMine() {
-  const mine = guestInfo?.mine || [], saved = guestInfo?.saved || [], nowUri = hostStale ? null : guestInfo?.now?.uri;
+  const L = curList(); activeList = L.no;
+  const mine = guestInfo?.mine || [], saved = (guestInfo?.saved || []).filter(x => inList(x, L.no)), nowUri = hostStale ? null : guestInfo?.now?.uri;
   const nextUris = new Set((guestInfo?.next || []).map(s => s.uri));
   saved.forEach(x => trackMap.set(x.uri, toTrack(x)));
   const waitingUris = new Set(mine.filter(r => r.status !== 'played').map(r => r.uri));
@@ -896,13 +910,15 @@ function renderMine() {
     const st = x.uri === nowUri ? 'playing' : heldUris.has(x.uri) ? 'held' : inQ ? 'lined' : '';
     return `<div class="row${inQ ? ' added' : ''}" data-uri="${esc(x.uri)}" data-st="${st}"><img src="${esc(x.art)}" alt="" loading="lazy">
       <span class="rt"><b>${esc(x.name)}</b><small>${x.explicit ? '<em class="e">E</em>' : ''}${esc(x.artist)}</small></span>
-      <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove from favourites" title="Remove from favourites">✕</button>
+      <button class="unsave" data-uri="${esc(x.uri)}" aria-label="Remove from this list" title="Remove from this list">✕</button>
       <button class="add addone${st === 'playing' ? ' playing' : ''}" data-uri="${esc(x.uri)}" aria-label="Add this song">${st === 'playing' ? '▶' : inQ ? '✓' : '+'}</button></div>`;
   }).join('');
-  const listBlock = `<div class="mine-head"><span>♥ Favourites · saved for next time</span><span>${saved.length}/10</span></div>` + (saved.length
-    ? savedRows + `<button class="btn party" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Queue my favourites</button>
-       <p class="mini">They all go in the queue and play one at a time, with other people's songs in between. Or tap + on just the ones you want.</p>`
-    : '<div class="hint" style="padding:14px 10px">Tap ♡ on any song in Search to save it as a favourite. Keep up to 10 for next time.</div>');
+  const lists = listsNow();
+  const chips = `<div class="lists">${lists.map(l => `<button class="lchip${l.no === L.no ? ' on' : ''}" data-no="${l.no}">${esc(l.name)}</button>`).join('')}${lists.length < 5 ? '<button class="newl" id="newListBtn">＋ New list</button>' : ''}</div>`;
+  const listBlock = chips + `<div class="mine-head"><span>♥ ${esc(L.name)} · ${saved.length}/10</span><span class="lact"><button id="renListBtn">✏️ Rename</button>${L.no !== 1 ? '<button id="delListBtn">🗑</button>' : ''}</span></div>` + (saved.length
+    ? savedRows + `<button class="btn party" id="addAllBtn" style="width:100%;margin:10px 0 4px">▶ Queue “${esc(L.name)}”</button>
+       <p class="mini">They all go in the queue and play one at a time, with other people's songs in between. Or tap + on just the ones you want. Your 10 songs a day still apply.</p>`
+    : `<div class="hint" style="padding:14px 10px">Tap ♡ on any song in Search to save it to “${esc(L.name)}”. Keep up to 10 songs in each list, and up to 5 lists, like “Leg day” or “Cardio”.</div>`);
   const rows = mine.map(r => {
     const playing = r.uri === nowUri;
     const played = !playing && r.status === 'played';
@@ -919,6 +935,18 @@ function renderMine() {
 }
 $('#tab-mine').addEventListener('click', async e => {
   if (e.target.closest('#nameBtn')) return nameSheet();
+  const chip = e.target.closest('.lchip');
+  if (chip) { activeList = Number(chip.dataset.no); store.set('activeList', activeList); renderMine(); paintVisibleHearts(); return; }
+  if (e.target.closest('#newListBtn')) return listNameSheet();
+  if (e.target.closest('#renListBtn')) return listNameSheet(curList());
+  const del = e.target.closest('#delListBtn');
+  if (del) {
+    if (!del.classList.contains('confirm')) { del.classList.add('confirm'); del.textContent = 'Delete list?';
+      setTimeout(() => { if (del.isConnected) { del.classList.remove('confirm'); del.textContent = '🗑'; } }, 3000); return; }
+    try { const L = curList(); setLists(await fn('dellist', { code: PARTY_CODE, list: L.no })); activeList = 1; store.set('activeList', 1); toast(`Deleted “${L.name}”`); renderMine(); paintVisibleHearts(); }
+    catch (err) { if (err.status !== 401 && err.status !== 403) toast(err.message); }
+    return;
+  }
   const so = e.target.closest('#signOutBtn');
   if (so) { // two taps so it can't happen by accident
     if (!so.classList.contains('confirm')) { so.classList.add('confirm'); so.textContent = 'Tap again to sign out';
@@ -959,8 +987,8 @@ $('#tab-mine').addEventListener('click', async e => {
   all.disabled = true; all.innerHTML = '<i class="spin" style="display:inline-block;vertical-align:middle"></i>';
   try {
     const loc = await guestLoc(); if (loc === false) throw Object.assign(new Error(''), { status: 428 });
-    const res = await fn('addall', { code: PARTY_CODE, loc });
-    toast(`Queued ${res.added} favourite${res.added === 1 ? '' : 's'} ✓${res.skipped ? ` (${res.skipped} didn't fit in today's 10)` : ''}`);
+    const res = await fn('addall', { code: PARTY_CODE, loc, list: curList().no });
+    toast(`Queued ${res.added} song${res.added === 1 ? '' : 's'} from ${curList().name} ✓${res.skipped ? ` (${res.skipped} didn't fit in today's 10)` : ''}`);
     navigator.vibrate?.(30);
     await pollInfo();
   } catch (err) { if (err.status !== 401 && err.status !== 403 && err.status !== 428) toast(err.message); }
@@ -1160,6 +1188,33 @@ const GYM_A = ['Swole','Shredded','Pumped','Iron','Turbo','Jacked','Ripped','Bee
 const GYM_N = ['Legend','Machine','King','Queen','Boss','Beast','Hero','Champ','Ninja','Titan','Rocket','Bear','Bull','Tiger','Shark','Wolf','Viking','Tank','Unit','Pro','Captain','Wizard','Panda','Gorilla','Rhino','Moose','Ox','Lion','Eagle','Gecko'];
 function gymName() { // ~1,100 combos, all 16 characters or less
   for (;;) { const n = GYM_A[Math.random() * GYM_A.length | 0] + ' ' + GYM_N[Math.random() * GYM_N.length | 0]; if (n.length <= 16) return n; }
+}
+function paintVisibleHearts() {
+  document.querySelectorAll('.row[data-uri] .fav').forEach(f => { const on = isSaved(f.closest('.row').dataset.uri); f.classList.toggle('on', on); f.textContent = on ? '♥' : '♡'; });
+  paintNowFav();
+}
+// new list (no argument) or rename one
+function listNameSheet(L) {
+  // each new list comes with its own suggested name (one they haven't used yet); they can change it
+  const used = new Set(listsNow().map(l => l.name.toLowerCase()));
+  const ideas = ['Cardio Mix', 'Strength Mix', 'Leg Day Mix', 'Pump Up Mix', 'Warm Up Mix', 'Cool Down Mix', 'Throwback Mix', 'Heavy Lifting Mix'].filter(i => !used.has(i.toLowerCase()));
+  const suggest = L ? L.name : (ideas[0] || '');
+  const bd = sheet(`<h2>${L ? '✏️ Rename list' : '＋ New list'}</h2><p>${L ? 'Give this list a new name.' : 'Make a list of up to 10 songs for a type of workout. You can have up to 5 lists.'}</p>
+    <input class="name-in" id="listIn" maxlength="24" autocomplete="off" placeholder="Name your list" value="${esc(suggest)}">
+    ${L ? '' : `<p class="mini" style="margin:8px 0 4px">Keep this name, type your own, or pick one:</p><div class="lists" style="flex-wrap:wrap">${ideas.slice(1, 6).map(i => `<button class="idea">${esc(i)}</button>`).join('')}</div>`}
+    <div class="name-row"><button class="btn" id="listSave">${L ? 'Save' : 'Make list'}</button></div>`);
+  const inp = bd.querySelector('#listIn'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  bd.querySelectorAll('.idea').forEach(b => b.onclick = () => { inp.value = b.textContent; });
+  const go = async () => {
+    const name = inp.value.trim(); if (!name) return toast('Type a name for the list');
+    try {
+      const r = await fn(L ? 'renamelist' : 'newlist', { code: PARTY_CODE, list: L?.no, name });
+      setLists(r); if (!L) { activeList = r.list; store.set('activeList', r.list); }
+      bd.remove(); toast(L ? 'Renamed ✓' : `Made “${name}” ✓ Tap ♡ on songs to fill it`); renderMine(); paintVisibleHearts();
+    } catch (e) { if (e.status !== 401 && e.status !== 403) toast(e.message); }
+  };
+  bd.querySelector('#listSave').onclick = go;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
 }
 function nameSheet() {
   const g = guestInfo?.google_name || 'your Google name';
