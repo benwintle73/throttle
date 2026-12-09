@@ -371,7 +371,7 @@ const SCOPES = [
   'playlist-read-private','playlist-read-collaborative','user-library-read'
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '10.1';
+const APP_VERSION = '10.2';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -1412,14 +1412,45 @@ async function printPoster() {
   const svg = await qrSvg(partyUrl());
   const w = window.open('', '_blank');
   if (!w) { toast('Allow pop-ups to print the poster'); return; }
-  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>JUKEBOX247 QR · ${esc(party.code)}</title>
-    <style>@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;text-align:center;color:#0b0614;margin:0;padding:30px}
-    h1{font-size:54px;margin:0 0 6px;letter-spacing:2px}h2{font-size:26px;font-weight:600;margin:0 0 30px;color:#8a5cff}
-    .qr{width:min(78vw,520px);margin:0 auto}.qr svg{width:100%;height:auto;display:block}
-    p{font-size:20px;margin:26px 0 6px}.code{font-size:34px;font-weight:800;letter-spacing:8px;color:#ff3d8b}</style></head>
-    <body><h1>🎵 JUKEBOX247</h1><h2>Pick the next song!</h2><div class="qr">${svg}</div>
-    <p>Scan with your phone camera and sign in with Google</p>
-    <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+  // same look as the Canva A4 poster, with this party's live QR code
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>JUKEBOX247 poster</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Roboto:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body{margin:0;background:#0b0c1a}
+    .pg{width:210mm;height:297mm;margin:0 auto;padding:17mm 17mm 14mm;position:relative;overflow:hidden;color:#fff;font-family:Roboto,system-ui,sans-serif;
+      background:radial-gradient(120mm 160mm at 85% 45%,rgba(120,40,60,.22),transparent 70%),radial-gradient(90mm 90mm at 0% 100%,rgba(120,60,255,.25),transparent 70%),#0b0c1a}
+    .grad{display:inline-block;color:#ff8a3d}
+    .brand{display:flex;align-items:center;gap:6mm;margin-bottom:10mm}
+    .logo{width:19mm;height:19mm;border-radius:4mm;border:.7mm solid #ff6b5a;background:#1c1530;display:grid;place-items:center}
+    .logo i{width:11mm;height:11mm;border-radius:50%;background:radial-gradient(circle,#ffb347,#ff5e3a);display:grid;place-items:center;font-style:normal;font-size:6mm;color:#fff}
+    .brand b{font-size:15mm;font-weight:900;letter-spacing:.5mm}
+    h1{margin:0;font-size:21mm;line-height:1.08;font-weight:900}
+    h1 .note{color:#2ec4b6;margin-left:7mm;font-size:17mm}
+    ol{list-style:none;padding:0;margin:11mm 0 12mm;font-size:8.2mm;font-weight:700}
+    ol li{margin:0 0 4.5mm;display:flex;gap:6mm}ol li span{min-width:7mm;font-weight:900}
+    .qr{width:100mm;margin:0 auto;background:#fff;border-radius:5mm;border:1.6mm solid #ff3d6e;box-shadow:0 0 0 2.2mm #5a3a35;padding:9mm}
+    .qr svg{width:100%;height:auto;display:block}
+    .foot{text-align:center;margin-top:9mm;font-size:7mm;font-weight:700}</style></head>
+    <body><div class="pg">
+      <div class="brand"><div class="logo"><i>♪</i></div><b class="grad">JUKEBOX247</b></div>
+      <h1>Scan to pick<br><span class="grad">the next song</span><span class="note">♫</span></h1>
+      <ol><li><span style="color:#ff3d6e">1.</span>Scan the QR with your phone camera</li>
+        <li><span style="color:#ff8a3d">2.</span>Sign in with Google</li>
+        <li><span style="color:#2ec4b6">3.</span>Search a song and tap to add it</li></ol>
+      <div class="qr">${svg}</div>
+      <div class="foot">Pick up to 10 songs a day · Resets at midnight</div>
+    </div>
+    <script>
+    // gradient words are drawn as pictures, so every printer shows them cleanly
+    function bake(el){const cs=getComputedStyle(el),r=el.getBoundingClientRect(),k=4,c=document.createElement('canvas');
+      c.width=Math.ceil(r.width*k);c.height=Math.ceil(r.height*k);const x=c.getContext('2d');x.scale(k,k);
+      x.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;x.textBaseline='alphabetic';
+      const g=x.createLinearGradient(0,0,r.width,0);g.addColorStop(0,'#ff3d6e');g.addColorStop(.45,'#ff8a3d');g.addColorStop(1,'#2ec4b6');x.fillStyle=g;
+      const m=x.measureText(el.textContent),y=(r.height+m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
+      if(cs.letterSpacing&&cs.letterSpacing!=='normal')x.letterSpacing=cs.letterSpacing;x.fillText(el.textContent,0,y);
+      const i=new Image();i.src=c.toDataURL();i.style.cssText='width:'+r.width+'px;height:'+r.height+'px;vertical-align:'+(el.tagName==='B'?'middle':'bottom');el.replaceWith(i);}
+    (document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{document.querySelectorAll('.grad').forEach(bake);setTimeout(()=>window.print(),300);});
+    <\/script></body></html>`);
   w.document.close();
 }
 async function sharePartyLink() {
