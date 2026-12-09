@@ -6313,8 +6313,8 @@ $('results').onclick = e => { const r = e.target.closest('.res[data-i]'); if(r) 
 function pick(i){ closeSheet(); load(lastResults[i]); }
 
 /* ---------- account + sync (Supabase) ---------- */
-const SB_URL = 'https://nkkhbtrrytctpfwjenrz.supabase.co';
-const SB_KEY = 'sb_publishable_1bZLkfdxFTM4w3SWqPklDw_l3leLxxl';   // publishable key: safe in the page, row-level security protects data
+const SB_URL = 'https://ykhrfyodjlccxytkjfvm.supabase.co';
+const SB_KEY = 'sb_publishable_bhXtIIz0IBX7HoqDyrYS4w_WYC6aIj3';   // publishable key: safe in the page, row-level security protects data
 let sb = null;   // the sign-in library loads alongside the page (deferred) and is switched on once it's in — the forecast never waits for it
 const sbMake = () => (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
 let user = null, lastSync = store.get('wx_lastsync', null), acctMode = 'in', acctMsg = '', acctErr = '';

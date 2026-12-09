@@ -55,7 +55,7 @@ Details: `skyview360.github.io/README.md` and `CLAUDE.md` there.
 5. Rollback: `tools/approve.sh <previous version>` (recorded in `engine/stable.json`), commit, push.
 - Current engine: 1.1.4 (2 Dec 2026). Standalone app shell: 1.2.0 (`APP_VERSION` in `shell/index.html`).
 
-## Back end (Supabase project `nkkhbtrrytctpfwjenrz`, shared with Ben's games)
+## Back end (Supabase project `ykhrfyodjlccxytkjfvm`, shared with Ben's games)
 
 Edge functions the apps call (all public, `verify_jwt` off):
 - `weather-radar`: Bureau of Meteorology radar images (and `fit=1` picks the best radar for a place).
@@ -65,8 +65,8 @@ Edge functions the apps call (all public, `verify_jwt` off):
   Test the backup path with `&src=met`.
 - `weather-warnings`: official BoM warnings for a state (`?state=vic`), from BoM's public RSS warning feeds, cached 5 min. Source: `skyview360.github.io/supabase/weather-warnings/`.
 - Also used by Weather: `weather-news`, accounts/sync (Supabase auth), Daily Word leaderboard.
-Get the current code of any function with the Supabase CLI: `supabase functions download <name> --project-ref nkkhbtrrytctpfwjenrz`
-(log in with `supabase login`). Deploy with `supabase functions deploy <name> --project-ref nkkhbtrrytctpfwjenrz --no-verify-jwt`.
+Get the current code of any function with the Supabase CLI: `supabase functions download <name> --project-ref ykhrfyodjlccxytkjfvm`
+(log in with `supabase login`). Deploy with `supabase functions deploy <name> --project-ref ykhrfyodjlccxytkjfvm --no-verify-jwt`.
 No secret keys live in these repos; the Supabase URL and public key in the pages are meant to be public.
 
 ## Data sources and limits worth knowing

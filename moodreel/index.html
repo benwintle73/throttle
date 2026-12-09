@@ -1071,7 +1071,7 @@ const EXTYEARS=(()=>{const a=[];for(let y=2026;y>=1975;y--)a.push(y);return a})(
 let _extM=null;function extMeta(){if(_extM)return _extM;try{_extM=JSON.parse(localStorage.getItem(EXTKEY))||{list:[],done:[]}}catch(e){_extM={list:[],done:[]}}_extM.done=_extM.done||[];_extM.list=_extM.list||[];return _extM}
 function extSave(m){try{localStorage.setItem(EXTKEY,JSON.stringify(m))}catch(e){}}
 /* ===== TMDB (via our Supabase proxy; the key never reaches the page) ===== */
-const TMDB_URL='https://nkkhbtrrytctpfwjenrz.supabase.co/functions/v1/tmdb',TMKEY='mr_tmdb_v1',TMIMG='https://image.tmdb.org/t/p/w342';
+const TMDB_URL='https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/tmdb',TMKEY='mr_tmdb_v1',TMIMG='https://image.tmdb.org/t/p/w342';
 let TM={};try{TM=JSON.parse(localStorage.getItem(TMKEY))||{}}catch(e){TM={}}
 let _tms=null;function tmSave(){clearTimeout(_tms);_tms=setTimeout(()=>{try{localStorage.setItem(TMKEY,JSON.stringify(TM))}catch(e){}},1000)}
 const tmGet=(path,params={})=>{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);return fetch(TMDB_URL+'?'+new URLSearchParams({path,include_adult:'false',...params}),{signal:ctl.signal}).then(r=>{if(!r.ok)throw new Error('TMDB '+r.status);return r.json()}).finally(()=>clearTimeout(tm))};
@@ -1118,7 +1118,7 @@ async function tmRecs(){if(window._tmRec||tmDown>3)return;window._tmRec=true;
     if(added&&typeof onNewFilms==='function')onNewFilms(added)}
   catch(e){tmDown++}finally{window._tmRec=false}}
 /* ===== account + sync (Supabase auth, one private row per user) ===== */
-const SB_URL='https://nkkhbtrrytctpfwjenrz.supabase.co',SB_KEY='sb_publishable_1bZLkfdxFTM4w3SWqPklDw_l3leLxxl';
+const SB_URL='https://ykhrfyodjlccxytkjfvm.supabase.co',SB_KEY='sb_publishable_bhXtIIz0IBX7HoqDyrYS4w_WYC6aIj3';
 let _sb=null,SYNC={user:null,state:'off',msg:''};
 async function sbc(){if(_sb)return _sb;const m=await import('https://esm.sh/@supabase/supabase-js@2');_sb=m.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'mr_auth'}});return _sb}
 const syncMeta=()=>{try{return JSON.parse(localStorage.getItem('mr_sync'))||{}}catch(e){return {}}};

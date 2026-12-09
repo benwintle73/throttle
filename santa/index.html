@@ -119,8 +119,8 @@ const save=()=>{const g=G();if(g)g.updated=Date.now();try{localStorage.setItem(S
 const G=()=>db.groups.find(g=>g.id===cur);
 
 // --- cloud sync (Supabase, same account as the weather app) ---
-const SB_URL='https://nkkhbtrrytctpfwjenrz.supabase.co';
-const SB_KEY='sb_publishable_1bZLkfdxFTM4w3SWqPklDw_l3leLxxl'; // publishable key: row-level security keeps each person's groups private
+const SB_URL='https://ykhrfyodjlccxytkjfvm.supabase.co';
+const SB_KEY='sb_publishable_bhXtIIz0IBX7HoqDyrYS4w_WYC6aIj3'; // publishable key: row-level security keeps each person's groups private
 const sb=(window.supabase&&window.supabase.createClient)?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}}):null;
 let user=null,syncState='',authErr='',pushT=null;
 const saveLocal=()=>{try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}};
