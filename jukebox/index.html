@@ -95,13 +95,13 @@ button.row:hover{background:var(--card)}
 .reqbanner{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:rgba(45,226,230,.12);border:1px solid var(--teal);font-weight:700;display:flex;gap:8px;align-items:center;justify-content:space-between}
 .reqbanner button{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);font-weight:700}
 .sugg-box{margin:0 0 18px;padding:12px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
-.sugg-box .hint{margin:4px 0 10px}
+.sugg-box .hint{margin:4px 0 10px;text-align:left;font-size:14px;padding:0}
 .srow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06)}
 .srow img,.srow .ph{width:44px;height:44px;border-radius:8px;flex:none;object-fit:cover;background:#333}
 .srow .st{flex:1;min-width:0}.srow .st b,.srow .st small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.srow .st small{color:var(--dim)}
 .srow .votes{font-weight:800;color:var(--orange);white-space:nowrap}.srow .votes.ready{color:var(--teal)}
-.srow .vb{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:800;white-space:nowrap}.srow .vb.on{background:var(--teal);color:#062}
-.srow .vb.add{background:var(--pink);color:#fff}
+.srow .vb{flex:none;font-size:14px;line-height:1.2;padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.1);font-weight:800;white-space:nowrap}.srow .vb.on{background:var(--teal);color:#062}
+.srow .vb.go{background:var(--pink);color:#fff}.srow .sacts{display:flex;gap:8px;flex:none}
 .reqnew{width:100%;padding:10px;border-radius:12px;background:rgba(255,255,255,.08);font-weight:800;margin-top:6px}.rq.top{background:rgba(255,176,46,.16);color:var(--orange)}.rt .rq+.rq{margin-left:6px}
 .rq.big{font-size:14px;padding:5px 14px;margin-top:10px}
 .rt small{display:block;color:var(--dim);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -389,7 +389,7 @@ const SCOPES = [
   'playlist-modify-public','playlist-modify-private' // approved song requests go onto the house playlist
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '10.7';
+const APP_VERSION = '10.8';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -766,12 +766,12 @@ function suggHtml() {
     const ready = x.votes >= SUGG_TARGET;
     const act = GUEST
       ? `<button class="vb${x.mine ? ' on' : ''}" data-vote="${esc(x.uri)}">${x.mine ? '✓ Voted' : '👍 Vote'}</button>`
-      : `<button class="vb add" data-sadd="${esc(x.uri)}">Add</button><button class="vb" data-sno="${esc(x.uri)}">✕</button>`;
+      : `<span class="sacts"><button class="vb go" data-sadd="${esc(x.uri)}">Add to playlist</button><button class="vb" data-sno="${esc(x.uri)}" aria-label="Decline">✕</button></span>`;
     return `<div class="srow">${x.art ? `<img src="${esc(x.art)}" alt="">` : '<span class="ph"></span>'}<span class="st"><b>${esc(x.name)}</b><small>${x.explicit ? '<em class="e">E</em>' : ''}${esc(x.artist)}</small></span><span class="votes${ready ? ' ready' : ''}">${ready ? '✅ ' : '🗳 '}${x.votes}/${SUGG_TARGET}</span>${act}</div>`;
   }).join('');
   const head = GUEST
     ? `<div class="hint">Want a song on the gym's playlist for good? Request it or vote for one. Songs with ${SUGG_TARGET} votes go to the gym to decide.</div>`
-    : `<div class="hint">Requests for your playlist. ✅ = ${SUGG_TARGET}+ votes. Add puts it on the playlist that's playing now.</div>`;
+    : `<div class="hint">Members' requests. ✅ means ${SUGG_TARGET}+ votes. "Add to playlist" puts it on the playlist that's playing now.</div>`;
   return `<div class="sugg-box"><div class="label">🗳 Vote for the gym playlist</div>${head}${rows || '<div class="hint">No requests yet.</div>'}${GUEST ? '<button class="reqnew" id="reqNew">＋ Request a song</button>' : ''}</div>`;
 }
 function setReqMode(on) {
