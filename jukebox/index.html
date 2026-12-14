@@ -389,7 +389,7 @@ const SCOPES = [
   'playlist-modify-public','playlist-modify-private' // approved song requests go onto the house playlist
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '10.8';
+const APP_VERSION = '10.9';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -713,9 +713,11 @@ async function safe(fn) {
   setTimeout(poll, 400);
   return ok;
 }
+// the server restarts the music if Spotify stops by itself; a pause here tells it you meant it (held for an hour, or until you press play)
+const holdServer = (mins) => { if (party) fn('hold', { code: party.code, host_key: party.key, minutes: mins }).catch(() => {}); };
 $('#playBtn').onclick = () => safe(async () => {
-  if (state?.is_playing) { state.is_playing = false; renderNow(); await api('/me/player/pause' + devQ(), { method: 'PUT' }); }
-  else { await api('/me/player/play' + devQ(), { method: 'PUT' }); }
+  if (state?.is_playing) { state.is_playing = false; renderNow(); holdServer(60); await api('/me/player/pause' + devQ(), { method: 'PUT' }); }
+  else { holdServer(0); await api('/me/player/play' + devQ(), { method: 'PUT' }); }
 });
 $('#nextBtn').onclick = () => safe(() => api('/me/player/next' + devQ(), { method: 'POST' }));
 $('#prevBtn').onclick = () => safe(() => api('/me/player/previous' + devQ(), { method: 'POST' }));
