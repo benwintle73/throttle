@@ -389,7 +389,7 @@ const SCOPES = [
   'playlist-modify-public','playlist-modify-private' // approved song requests go onto the house playlist
 ].join(' ');
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
-const APP_VERSION = '10.6';
+const APP_VERSION = '10.7';
 const API = 'https://api.spotify.com/v1';
 const FN = 'https://ykhrfyodjlccxytkjfvm.supabase.co/functions/v1/jukebox';
 const PARTY_CODE = (new URLSearchParams(location.search).get('party') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
@@ -511,6 +511,7 @@ async function handleCallback() {
   try {
     await tokenRequest({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: REDIRECT, code_verifier: store.get('verifier') });
     store.set('loginAt', Date.now()); // Spotify logins last 180 days
+    store.set('handover', 1); // pass this fresh login (and any new permissions) to the server that runs the party
     $('#reloginBar')?.remove();
   } catch (e) { toast(e.message); }
   store.del('verifier'); store.del('state');
@@ -1729,6 +1730,10 @@ function showGate() {
   if (clientId) await handleCallback();
   showGate();
   if (!tok) return;
+  if (store.get('handover') && party) { // after logging in again: same party code, the server takes the new login. The music isn't touched.
+    store.del('handover');
+    try { await startParty(); toast('✓ Spotify reconnected. The jukebox server has your new login'); } catch (e) { toast('Could not pass the new login to the server: ' + e.message); }
+  } else store.del('handover');
   initSDK();
   await poll();
   loadQueue();
