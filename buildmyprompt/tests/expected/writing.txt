@@ -18,3 +18,4 @@ Also: Our members are mostly shift workers.
 
 Output: a subject line and the finished email, ready to send, plus one alternative subject line.
 If anything important is missing, ask me up to 3 questions before you start.
+After the first version, ask me what to change, and keep improving it with me until I say it's done.

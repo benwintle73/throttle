@@ -3,6 +3,7 @@ import { visibleQuestions, hasAnswer, conditionHolds } from './engine.js';
 
 export const DEFAULT_NOTE = ' (a sensible default; adjust if needed)';
 export const ASK_LINE = 'If anything important is missing, ask me up to 3 questions before you start.';
+export const ITERATE_LINE = "After the first version, ask me what to change, and keep improving it with me until I say it's done.";
 
 export const clean = (s) =>
   String(s ?? '')
@@ -118,12 +119,12 @@ export function buildPrompt(def, state) {
   if (tail.length) blocks.push(tail);
 
   if (direct) {
-    blocks.push([def.direct.closing]);
+    blocks.push([def.direct.closing, ...(def.direct.iterate ? [ITERATE_LINE] : [])]);
     return blocks.filter((b) => b.length).map((b) => b.join('\n')).join('\n\n');
   }
 
   const next = bySection('nextStep').map((q) => promptLine(q, answers[q.id]));
-  blocks.push([`Output: ${outputLine(def, answers)}`, next.length ? next[0] : ASK_LINE]);
+  blocks.push([`Output: ${outputLine(def, answers)}`, next.length ? next[0] : ASK_LINE, ITERATE_LINE]);
 
   return blocks
     .filter((b) => b.length)

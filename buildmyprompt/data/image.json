@@ -224,6 +224,7 @@
     }
   ],
   "direct": {
-    "closing": "Generate the image now. Don't write a prompt or ask me questions first; where something isn't specified, make a sensible choice."
+    "closing": "Generate the image now. Don't write a prompt or ask me questions first; where something isn't specified, make a sensible choice.",
+    "iterate": true
   }
 }

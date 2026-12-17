@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { cases, def, typesIndex } from './fixtures.mjs';
-import { buildPrompt, DEFAULT_NOTE } from '../js/prompt.js';
+import { buildPrompt, DEFAULT_NOTE, ITERATE_LINE } from '../js/prompt.js';
 import { score, setAnswer, visibleQuestions, visibleOptions, guessType, answersToReach, missing, levelFor } from '../js/engine.js';
 
 for (const [type, make] of Object.entries(cases)) {
@@ -111,7 +111,7 @@ test('image prompts ask for the image itself, not a prompt or questions', () => 
   assert.ok(!out.includes(d.role));
   assert.ok(!/ask me up to 3 questions/.test(out));
   assert.ok(!/alternative/i.test(out));
-  assert.ok(out.endsWith("make a sensible choice."));
+  assert.ok(out.endsWith(ITERATE_LINE));
   assert.ok(!out.includes('Made with'));
 });
 
@@ -122,4 +122,14 @@ test('video goes direct only when an AI video tool is chosen', () => {
   const runway = setAnswer(d, {}, 'video.tool', { kind: 'chip', values: ['Runway'] });
   const out = buildPrompt(d, { answers: runway });
   assert.ok(!out.includes(d.role) && out.startsWith('Task:') && out.includes('Generate the video now'));
+});
+
+test('every chat prompt ends by asking to keep improving it together', () => {
+  for (const type of ['writing', 'website', 'app', 'game', 'other', 'image']) {
+    const { d, state } = cases[type]();
+    assert.ok(buildPrompt(d, state).endsWith(ITERATE_LINE), type);
+  }
+  const d = def('video');
+  const runway = setAnswer(d, {}, 'video.tool', { kind: 'chip', values: ['Runway'] });
+  assert.ok(!buildPrompt(d, { answers: runway }).includes(ITERATE_LINE));
 });

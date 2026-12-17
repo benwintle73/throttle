@@ -19,3 +19,4 @@ Limits: must show the gym logo at the end.
 
 Output: a shot-by-shot script with timings, on-screen text, sound and music direction.
 If anything important is missing, ask me up to 3 questions before you start.
+After the first version, ask me what to change, and keep improving it with me until I say it's done.

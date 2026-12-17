@@ -16,3 +16,4 @@ Limits: Use original characters, names and art, not copies of existing games.
 
 Output: the complete, playable game code in as few files as possible, with the controls explained and steps to run it.
 If anything important is missing, ask me up to 3 questions before you start.
+After the first version, ask me what to change, and keep improving it with me until I say it's done.

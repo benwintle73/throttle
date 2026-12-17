@@ -14,3 +14,4 @@ Style and tone: bold, simple, friendly and confident (a sensible default; adjust
 Limits: Must include: Logo.
 
 Generate the image now. Don't write a prompt or ask me questions first; where something isn't specified, make a sensible choice.
+After the first version, ask me what to change, and keep improving it with me until I say it's done.

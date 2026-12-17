@@ -1,5 +1,5 @@
 // Offline support: cache the app shell and question bank, serve cache first, refresh in the background.
-const VERSION = 'bmp-v2';
+const VERSION = 'bmp-v3';
 const FILES = [
   './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/prompt.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
