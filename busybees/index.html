@@ -75,6 +75,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <p class="tag">Tap a stack, send the bees, clear the picture.</p>
   <button class="b3d green" id="play" style="width:220px;height:66px;font-size:28px">Play</button>
   <div class="lvls" id="lvls"></div>
+  <div style="display:grid;grid-template-columns:60px 1fr 60px;gap:10px;width:100%;align-items:center"><button class="lv" id="pgP" aria-label="Previous levels">&lsaquo;</button><span class="tag" id="pgL"></span><button class="lv" id="pgN" aria-label="Next levels">&rsaquo;</button></div>
   <p class="tag" id="ver" style="font-size:14px;opacity:.7"></p>
  </div>
 </div>
@@ -98,8 +99,8 @@ const gen=(n,f)=>Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>f(x,y
 ARTS.push({name:'Gem',px:gen(15,(x,y)=>{const d=Math.abs(x-7)+Math.abs(y-7);return d>7?'.':'kbBmMyow'[7-d]})},
  {name:'Target',px:gen(16,(x,y)=>{const r=Math.hypot(x-7.5,y-7.5);return r>8?'.':'kRrpwlgy'[Math.min(7,Math.floor(8-r))]})},
  {name:'Quilt',px:gen(14,(x,y)=>{const d=Math.min(x,y,13-x,13-y),q=(x<7?0:1)+(y<7?0:2);return['kkkk','rbyg','rbyg','wwww','ogbp','ogbp','yyyy'][d][q]})});
-const VERSION='1.8';
-const NL=ARTS.length*2,M=1.2,VB=10,DI=.32;
+const VERSION='2.2';
+const NL=2500,M=1.2,VB=10,DI=.26;
 let save={lvl:0,max:0,snd:true,vib:true};
 try{Object.assign(save,JSON.parse(localStorage.getItem('busybees')||'{}'))}catch(e){}
 const store=()=>{try{localStorage.setItem('busybees',JSON.stringify(save))}catch(e){}};
@@ -140,8 +141,28 @@ function simQ(grid,W,H,G,Q0,wax0,ns,R,mode){const g=cp(grid),Q=Q0.map(c=>c.slice
    if(pick!==null){slots[fi]={...Q[pick].shift()};prog=true}}
   if(!prog)return 0}
  return 0}
+const SHN=['Diamond','Disc','Tile','Octagon','Plus','Flower','Star'];
+const trim=px=>{let rows=px.filter(r=>/[^.]/.test(r));const lo=Math.min(...rows.map(r=>r.search(/[^.]/))),hi=Math.max(...rows.map(r=>r.replace(/\.+$/,'').length));return rows.map(r=>r.slice(lo,hi).padEnd(hi-lo,'.'))};
+function critter(li,R,n,pool){const h=Math.ceil(n/2),c=(n-1)/2;let m=Array.from({length:n},(_,y)=>Array.from({length:h},(_,x)=>R()<.66-.5*Math.hypot((x-c)/c,(y-c)/c)**1.5?1:0));
+ for(let it=0;it<4;it++)m=m.map((r,y)=>r.map((v,x)=>{let k=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const yy=y+dy;let xx=x+dx;if(xx>=h)xx=n-1-xx;if(yy>=0&&yy<n&&xx>=0&&m[yy][xx])k++}return k>=5||(v&&k>=4)?1:0}));
+ const f=Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>m[y][x<h?x:n-1-x])),dep=f.map(r=>r.map(v=>v?99:0));
+ for(let d=1;d<12;d++)for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(dep[y][x]===99&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const v=(dep[y+b]||[])[x+a];return v===undefined||v===d-1}))dep[y][x]=d;
+ if(f.flat().filter(Boolean).length<n*n*.3)return null;
+ const mode=Math.floor(R()*3),ol=R()<.75,bh=2+Math.floor(R()*3),nc=pool.length,off=Math.floor(R()*nc),sp=[];for(let k=2+Math.floor(R()*5);k>0;k--)sp.push([Math.floor(R()*h),Math.floor(R()*n),pool[Math.floor(R()*nc)]]);
+ const px=f.map((r,y)=>r.map((v,x)=>{if(!v)return'.';const d=dep[y][x];if(d===1&&ol)return'k';const mx=x<h?x:n-1-x,s0=d>=3&&sp.find(q=>Math.abs(q[0]-mx)<=1&&Math.abs(q[1]-y)<=1);if(s0)return s0[2];
+  const z=d-(ol?2:1);return pool[(off+(mode===0?z+Math.floor(y/bh):mode===1?z*2+(mx<h/2?1:0):z+Math.floor(mx/bh)))%nc]}).join(''));
+ return{name:'Critter '+(li+1),px:trim(px)}}
+function proc(li){const R=rng((li*2654435761)%2147483000+7);R();R();const n=Math.min(24,(li<10?15:16)+Math.min(7,Math.floor(li/25))+Math.floor(R()*3)),c=(n-1)/2,shp=Math.floor(R()*7),
+  pool=[...'rRpPwglnyobBscCmM'].map(v=>[R(),v]).sort((a,b)=>a[0]-b[0]).map(v=>v[1]).slice(0,Math.min(17,5+Math.floor(li/30)+Math.floor(R()*3)));
+ if(R()<.55){const cr=critter(li,R,n,pool);if(cr)return cr}
+ const rings=5+Math.floor(R()*Math.min(6,Math.floor(n/2)-4)),pk=()=>pool[Math.floor(R()*pool.length)],sec=R()<.5?6:8,
+  defs=Array.from({length:rings},(_,k)=>k===0&&R()<.7?{m:0,c:['k']}:{m:R()<.4?0:1+Math.floor(R()*3),c:[pk(),pk(),pk(),pk()]});
+ const px=gen(n,(x,y)=>{const dx=x-c,dy=y-c,ax=Math.abs(dx),ay=Math.abs(dy),r=Math.hypot(dx,dy),th=Math.atan2(dy,dx);
+  const d=[(ax+ay)/(c*1.25),r/(c+.4),Math.max(ax,ay)/(c+.01),Math.max(ax,ay,(ax+ay)/1.45)/(c+.01),Math.min(Math.max(ax/(c*.45),ay/(c+.01)),Math.max(ay/(c*.45),ax/(c+.01))),r/((c+.4)*(.74+.26*Math.cos(4*th))),r/((c+.4)*(.7+.3*Math.cos(5*th)))][shp];
+  if(d>1||(shp===0&&Math.max(ax,ay)>c))return'.';const f=defs[Math.min(rings-1,Math.floor((1-d)*rings))],q=f.m===1?(dx<0?0:1)+(dy<0?0:2):f.m===2?Math.floor((th+Math.PI)/(2*Math.PI)*sec)%4:f.m===3?(x+y)%2:0;return f.c[q]});
+ return{name:SHN[shp]+' '+(li+1),px:trim(px)}}
 function build(li){
- const art=ARTS[li%ARTS.length],W=Math.max(...art.px.map(r=>r.length)),H=art.px.length;
+ const art=li<3?ARTS[li]:proc(li),W=Math.max(...art.px.map(r=>r.length)),H=art.px.length;
  const grid=art.px.map(r=>[...r.padEnd(W,'.')].map(ch=>ch==='.'?null:ch));
  const G=geo(W,H),R=rng(li+3),g=cp(grid),seq=[];
  let left=grid.flat().filter(Boolean).length,guard=0;
@@ -149,22 +170,23 @@ function build(li){
   const cnt={};for(const e of exposed(g,W,H,G.lines)){const c=g[e.y][e.x];cnt[c]=(cnt[c]||0)+1}
   const cand=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(!cand.length)break;
   const c=cand[(cand.length>1&&R()<.35)?1:0],full=peel(cp(g),W,H,G,c,1e9);
-  const cap=li<2?(R()<.5?full:Math.min(full,8+Math.floor(R()*30))):Math.min(full,4+Math.floor(R()*10));
+  const cap=li<2?(R()<.5?full:Math.min(full,8+Math.floor(R()*30))):Math.min(full,4+Math.floor(R()*(10+left/30)));
   const log=[];const n=peel(g,W,H,G,c,Math.max(1,cap),log);seq.push({c,n,id:seq.length,log});left-=n;
  }
  let ns=5;const wax=new Map(),keys=new Set(),ng=li>=8?2:li>=3?1:0,N=seq.length,used=[];
  for(let k=0;k<ng;k++){const cand=[];for(let m=Math.floor(N*.15);m<Math.floor(N*.75);m++)if(seq[m+1]&&seq[m+1].n>=3&&used.every(u=>Math.abs(u-m)>2)&&!seq.slice(Math.max(0,m-3),m+1).some(o=>o.c===seq[m+1].c))cand.push(m);
   if(!cand.length)break;const m=cand[Math.floor(R()*cand.length)];used.push(m);keys.add(seq[m].id);for(const i of seq[m+1].log)wax.set(i,seq[m].id)}
  seq.forEach(o=>o.key=keys.has(o.id));
- const easy=li<3,tier=li<6?1:li<10?2:3,lock=new Set(keys);used.forEach(m=>lock.add(seq[m+1].id));let Q=null,best=seq;
+ const easy=li<3,tier=li<6?1:li<10?2:li%5===4?1:3,lock=new Set(keys);used.forEach(m=>lock.add(seq[m+1].id));let Q=null,best=seq;
  for(let tryNs=easy?5:tier===1?4:3;tryNs<=5&&!Q;tryNs++){let bd=9,n=0;
-  for(let a=0;a<(easy?900:350)&&n<(easy?1:18);a++){const its=seq.map(o=>({...o}));
+  for(let a=0;a<(easy?900:W*H>380?200:350)&&n<(easy?1:W*H>380?9:18);a++){const its=seq.map(o=>({...o}));
    if(!easy)for(let k=1+Math.floor(R()*8);k>0;k--){const i=Math.floor(R()*its.length),j=its.findIndex((o,x)=>x>i+1&&x<=i+7&&o.c===its[i].c);if(j<0||lock.has(its[i].id)||lock.has(its[j].id))continue;its[i].n+=its[j].n;its.splice(j,1)}
    const q=[[],[],[]];its.forEach(o=>q[Math.floor(R()*3)].push(o));if(!q.every(c=>c.length))continue;
    if(easy?occ(q,its)>tryNs-1:!simQ(grid,W,H,G,q,wax,tryNs,R,'seq'))continue;n++;
    let c=0,r=0;if(!easy)for(let t=0;t<5;t++){c+=simQ(grid,W,H,G,q,wax,tryNs,R);r+=simQ(grid,W,H,G,q,wax,tryNs,R,'rand')}
    const d=easy?0:Math.abs(c/5-(tier===1?.5:tier===2?.25:0))+r/5;if(d<bd){bd=d;Q=q;best=its;ns=tryNs}}
   if(n<3&&!easy&&tryNs<5)Q=null}
+ if(!Q){ns=5;for(let a=0;a<3000&&!Q;a++){const q=[[],[],[]];seq.forEach(o=>q[Math.floor(R()*3)].push(o));if(q.every(c=>c.length)&&simQ(grid,W,H,G,q,wax,5,R,'seq'))Q=q}}
  if(!Q){Q=[[],[],[]];seq.forEach((o,j)=>Q[j%3].push(o))}
  const mp=li>=7?.45:li>=2?.3:0;Q.forEach(col=>col.forEach((o,r)=>{o.myst=r>0&&R()<mp}));
  return{art,W,H,grid,G,Q,seq:best,ns,wax};
@@ -344,10 +366,13 @@ function lose(){S.end=2;sfx.lose();vib(60);
  $('mRetry').onclick=()=>{closeM();start(S.li)}}
 $('mx').onclick=closeM;
 
-function home(){
- $('lvls').innerHTML=Array.from({length:NL},(_,i)=>`<button class="lv${i<save.max?' done':''}" data-l="${i}"${i>save.max?' disabled':''}>${i+1}</button>`).join('');
+let pg=0;
+function page(){const a=pg*20;$('lvls').innerHTML=Array.from({length:20},(_,k)=>{const i=a+k;return`<button class="lv${i<save.max?' done':''}" data-l="${i}"${i>save.max?' disabled':''}>${i+1}</button>`}).join('');
+ $('pgL').textContent=`Levels ${a+1}–${a+20} of ${NL}`;$('pgP').disabled=pg===0;$('pgN').disabled=pg>=NL/20-1}
+function home(){pg=Math.floor(Math.min(save.lvl,NL-1)/20);page();
  $('play').textContent='Play Level '+(Math.min(save.lvl,NL-1)+1);
  $('home').classList.add('show')}
+$('pgP').onclick=()=>{pg--;page()};$('pgN').onclick=()=>{pg++;page()};
 $('lvls').onclick=e=>{const b=e.target.closest('.lv');if(b&&!b.disabled){$('home').classList.remove('show');start(+b.dataset.l)}};
 $('play').onclick=()=>{$('home').classList.remove('show');start(Math.min(save.lvl,NL-1))};
 
