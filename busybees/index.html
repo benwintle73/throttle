@@ -30,6 +30,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ib{width:54px;height:52px;padding:0;display:grid;place-items:center}
 #spd{background:#9ba1aa;padding:0 14px;width:auto}
 #spd.on{background:#f39a1e}
+#spd.nudge{animation:nudge .6s ease-in-out infinite alternate}@keyframes nudge{to{transform:scale(1.18);background:#f39a1e}}
 #cv{flex:1;width:100%;display:block;touch-action:none;min-height:0}
 #bot{display:flex;justify-content:center;gap:22px;padding:12px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#5b86d8,#3e67ba);border-radius:30px 30px 0 0;box-shadow:inset 0 3px 0 rgba(255,255,255,.25)}
 .bst{position:relative;width:68px;height:68px;border-radius:50%;background:#fbe9d0;box-shadow:0 5px 0 rgba(0,0,0,.22);display:grid;place-items:center;font-weight:700;color:#7a4a22;font-size:14px;line-height:1}
@@ -93,7 +94,7 @@ const ARTS=[
 {name:'Flower',px:["....ppp.......","...ppppp.ppp..","...ppppppppp..",".pppppyyyppp..","ppppyyyyyyppp.","ppppyyoyyyppp.",".pppyyyyyppp..","..pppyyyppppp.","...pppppppppp.","....ppp.gppp..",".......gg.....","..llg..g......","...lggg.......","......g......."]},
 {name:'Fish',px:["......bbb.......","....bbbbbbb...bb","..bbbbbbbbbb.bbb",".bbwkbbbbbbbbbbb","bbbkkbbbbBbbbbb.","bbbbbbbbBbbbbbb.",".bbbbbbbbbbbbbbb","..BBBBBBBBBB.bbb","....BBBBBBB...bb","......BBB......."]}
 ];
-const VERSION='1.4';
+const VERSION='1.5';
 const NL=ARTS.length*2,M=1.2,VB=10,DI=.32;
 let save={lvl:0,max:0,snd:true,vib:true};
 try{Object.assign(save,JSON.parse(localStorage.getItem('busybees')||'{}'))}catch(e){}
@@ -156,7 +157,7 @@ function tip(li){const t=TIPS.find(x=>x[0]===li);save.seen=save.seen||[];if(!t||
  modal(t[1],`<p class="msg">${t[2]}</p><button class="b3d green" id="mOk">Got it</button>`,false);$('mOk').onclick=closeM}
 function start(li){
  const L=build(li);
- S={li,...L,slots:Array(L.ns).fill(null),ants:[],res:new Set(),parts:[],t:0,paused:false,end:0,boost:1,hints:2,hint:null,shake:0,cells:L.grid.flat().filter(Boolean).length,wax:new Map(L.wax)};
+ S={li,...L,slots:Array(L.ns).fill(null),ants:[],res:new Set(),parts:[],t:0,paused:false,end:0,boost:1,hints:2,hint:null,shake:0,cells:L.grid.flat().filter(Boolean).length,wax:new Map(L.wax)};S.cells0=S.cells;$('spd').classList.remove('nudge');
  window.__S=S;if(mTune!==li%TUNES.length){mTune=li%TUNES.length;mStep=0}
  $('lt').textContent='Level '+(li+1);ub();setTimeout(()=>{if(S.li===li&&!$('home').classList.contains('show'))tip(li)},50);
 }
@@ -241,7 +242,9 @@ function draw(){
   for(const[oy2,w]of[[-.62,.5],[-.15,.85],[.35,1]]){ctx.fillStyle='#f0a91f';rr(hx-r*w,hy+oy2*r-r*.28,r*2*w,r*.56,r*.28);ctx.fill();ctx.fillStyle='#ffc94a';rr(hx-r*w+2,hy+oy2*r-r*.28,r*2*w-4,r*.3,r*.15);ctx.fill()}
   ctx.fillStyle='#4a2a0c';ell(hx,hy+r*.3,r*.28,r*.22)}
  // cubes
+ const exs=new Set(exposed(S.grid,W,H,S.G.lines).map(e=>e.y*W+e.x));
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=S.grid[y][x];if(!c)continue;cube(X(x),Y(y),cs,PAL[c]);
+  if(!exs.has(y*W+x)&&!S.res.has(y*W+x)){ctx.fillStyle='rgba(70,45,60,.26)';rr(X(x)+cs*.04,Y(y)+cs*.03,cs*.92,cs*.95,cs*.2);ctx.fill()}
   if(S.wax.has(y*W+x)){ctx.fillStyle='rgba(246,178,31,.82)';rr(X(x),Y(y),cs,cs*.95,cs*.2);ctx.fill();hex(X(x)+cs/2,Y(y)+cs*.45,cs*.28,'rgba(255,235,160,.9)')}}
  // bees
  for(const a of S.ants){const k=cs*1.4;
@@ -268,6 +271,7 @@ function update(dt){
  for(const p of S.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt;p.life-=dt}
  S.parts=S.parts.filter(p=>p.life>0);
  if(S.paused||S.end)return;
+ if(!S.nudged&&speed===1&&S.cells<S.cells0*.6){S.nudged=1;$('spd').classList.add('nudge')}
  const d=dt*speed,G=S.G,W=S.W;let can=false,ex=null;
  S.slots.forEach((u,i)=>{if(!u)return;u.cd-=d;
   ex=ex||exposed(S.grid,W,S.H,G.lines);
@@ -326,7 +330,7 @@ $('lvls').onclick=e=>{const b=e.target.closest('.lv');if(b&&!b.disabled){$('home
 $('play').onclick=()=>{$('home').classList.remove('show');start(Math.min(save.lvl,NL-1))};
 
 $('pz').onclick=pause;
-$('spd').onclick=e=>{speed=speed===1?2:1;$('spd').classList.toggle('on',speed===2)};
+$('spd').onclick=e=>{$('spd').classList.remove('nudge');speed=speed===1?2:1;$('spd').classList.toggle('on',speed===2)};
 $('bSlot').onclick=()=>{if(!S||S.end||!S.boost)return;S.boost--;S.slots.push(null);ub();sfx.slot()};
 $('bHint').onclick=()=>{if(!S||S.end||!S.hints)return;let best=null;
  S.Q.forEach((col,j)=>col.forEach(o=>{if(!best||o.id<best.id)best={id:o.id,j}}));
