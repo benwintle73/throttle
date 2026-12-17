@@ -93,7 +93,7 @@ const ARTS=[
 {name:'Flower',px:["....ppp.......","...ppppp.ppp..","...ppppppppp..",".pppppyyyppp..","ppppyyyyyyppp.","ppppyyoyyyppp.",".pppyyyyyppp..","..pppyyyppppp.","...pppppppppp.","....ppp.gppp..",".......gg.....","..llg..g......","...lggg.......","......g......."]},
 {name:'Fish',px:["......bbb.......","....bbbbbbb...bb","..bbbbbbbbbb.bbb",".bbwkbbbbbbbbbbb","bbbkkbbbbBbbbbb.","bbbbbbbbBbbbbbb.",".bbbbbbbbbbbbbbb","..BBBBBBBBBB.bbb","....BBBBBBB...bb","......BBB......."]}
 ];
-const VERSION='1.3';
+const VERSION='1.4';
 const NL=ARTS.length*2,M=1.2,VB=10,DI=.32;
 let save={lvl:0,max:0,snd:true,vib:true};
 try{Object.assign(save,JSON.parse(localStorage.getItem('busybees')||'{}'))}catch(e){}
@@ -157,7 +157,7 @@ function tip(li){const t=TIPS.find(x=>x[0]===li);save.seen=save.seen||[];if(!t||
 function start(li){
  const L=build(li);
  S={li,...L,slots:Array(L.ns).fill(null),ants:[],res:new Set(),parts:[],t:0,paused:false,end:0,boost:1,hints:2,hint:null,shake:0,cells:L.grid.flat().filter(Boolean).length,wax:new Map(L.wax)};
- window.__S=S;
+ window.__S=S;if(mTune!==li%TUNES.length){mTune=li%TUNES.length;mStep=0}
  $('lt').textContent='Level '+(li+1);ub();setTimeout(()=>{if(S.li===li&&!$('home').classList.contains('show'))tip(li)},50);
 }
 function ub(){$('nSlot').textContent=S.boost;$('bSlot').disabled=!S.boost;$('nHint').textContent=S.hints;$('bHint').disabled=!S.hints}
@@ -170,11 +170,16 @@ let hz=null,lastBuzz=0;
 function tick(){try{if(navigator.vibrate){navigator.vibrate(12);return}if(!hz){hz=document.createElement('label');hz.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';hz.innerHTML='<input type="checkbox" switch>';document.body.appendChild(hz)}hz.click()}catch(e){}}
 const buzz=()=>{if(!save.vib)return;const n=performance.now();if(n-lastBuzz<45)return;lastBuzz=n;tick()};
 /* music: original bouncy loop */
-const MEL=[72,0,76,79,0,76,79,84, 83,0,79,74,0,79,74,71, 72,0,76,81,0,76,81,84, 81,0,77,72,0,77,81,0, 76,76,79,0,84,0,79,76, 74,74,79,0,83,0,79,74, 77,81,84,81,77,0,81,0, 79,83,86,83,79,0,0,0],BASS=[48,43,45,41,48,43,41,43],ST=.21;
+const TUNES=[
+{st:.21,ty:'triangle',b:[48,43,45,41,48,43,41,43],m:[72,0,76,79,0,76,79,84, 83,0,79,74,0,79,74,71, 72,0,76,81,0,76,81,84, 81,0,77,72,0,77,81,0, 76,76,79,0,84,0,79,76, 74,74,79,0,83,0,79,74, 77,81,84,81,77,0,81,0, 79,83,86,83,79,0,0,0]},
+{st:.19,ty:'sine',b:[43,40,48,50,43,40,48,50],m:[79,83,86,0,83,0,79,0, 76,79,83,0,79,0,76,0, 72,76,79,84,0,79,76,0, 74,78,81,0,86,0,81,78, 86,0,83,79,0,83,86,0, 88,0,83,79,0,76,79,0, 84,83,84,79,0,76,72,0, 74,0,78,81,86,0,0,0]},
+{st:.24,ty:'triangle',b:[41,38,46,48,41,38,46,48],m:[77,0,0,81,84,0,81,0, 74,0,0,77,81,0,77,0, 82,0,81,82,86,0,82,0, 84,0,79,76,0,79,84,0, 89,0,84,81,0,84,89,0, 86,0,81,77,0,81,86,0, 82,84,86,0,82,0,77,0, 79,0,76,0,72,0,0,0]},
+{st:.18,ty:'square',b:[38,43,45,38,47,43,45,45],m:[78,78,81,0,86,0,81,78, 79,79,83,0,86,0,83,79, 76,81,85,81,76,0,81,0, 78,0,81,86,0,81,78,0, 83,0,78,74,0,78,83,0, 79,0,83,86,0,83,79,0, 81,85,88,85,81,0,85,0, 86,0,81,0,86,0,0,0]}];
+let mTune=0;
 let mNext=0,mStep=0;
 function mnote(m,t,d,ty,v){const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.03)}
 function musTick(){if(!AC||save.mus===false||document.hidden||AC.state!=='running')return;if(mNext<AC.currentTime)mNext=AC.currentTime+.06;
- while(mNext<AC.currentTime+.35){const i=mStep%64,b=BASS[i>>3],k=i%8;if(MEL[i])mnote(MEL[i],mNext,ST*1.6,'triangle',.05);
+ while(mNext<AC.currentTime+.35){const T=TUNES[mTune],ST=T.st,i=mStep%64,b=T.b[i>>3],k=i%8;if(T.m[i])mnote(T.m[i],mNext,ST*1.6,T.ty,T.ty==='square'?.022:.05);
   if(k===0||k===4)mnote(b,mNext,ST*1.8,'sine',.07);else if(k===2||k===6){mnote(b+12,mNext,ST*.9,'square',.012);mnote(b+19,mNext,ST*.9,'square',.012)}
   mStep++;mNext+=ST}}
 setInterval(musTick,100);
