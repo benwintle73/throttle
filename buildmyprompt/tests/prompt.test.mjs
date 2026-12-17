@@ -133,3 +133,8 @@ test('every chat prompt ends by asking to keep improving it together', () => {
   const runway = setAnswer(d, {}, 'video.tool', { kind: 'chip', values: ['Runway'] });
   assert.ok(!buildPrompt(d, { answers: runway }).includes(ITERATE_LINE));
 });
+
+test('version number is set', async () => {
+  const { APP_VERSION } = await import('../js/version.js');
+  assert.match(APP_VERSION, /^\d+\.\d+(\.\d+)?$/);
+});

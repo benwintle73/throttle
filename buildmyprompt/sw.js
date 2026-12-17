@@ -1,38 +1,43 @@
-// Offline support: cache the app shell and question bank, serve cache first, refresh in the background.
-const VERSION = 'bmp-v3';
+// Offline support. Network first, so every open gets the newest files when online;
+// the cache is only used when offline or the network is too slow.
+const CACHE = 'bmp-cache';
 const FILES = [
-  './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/prompt.js', 'manifest.webmanifest',
+  './', 'index.html', 'css/app.css', 'js/app.js', 'js/engine.js', 'js/prompt.js', 'js/version.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'data/types.json', 'data/core.json', 'data/video.json', 'data/image.json', 'data/writing.json',
   'data/website.json', 'data/app.json', 'data/game.json', 'data/other.json',
 ];
+const TIMEOUT_MS = 4000;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(
-    caches.open(VERSION).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req).then((res) => {
-        if (res.ok) cache.put(req, res.clone());
-        return res;
-      }).catch(() => null);
-      if (cached) { e.waitUntil(network); return cached; }
-      const res = await network;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.endsWith('/js/version.js') && url.search) return; // update checks always go to the network
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const network = fetch(req, { cache: 'no-cache' }).then((res) => {
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    });
+    const timeout = new Promise((resolve) => setTimeout(resolve, TIMEOUT_MS, null));
+    try {
+      const res = await Promise.race([network, timeout]);
       if (res) return res;
-      if (req.mode === 'navigate') return cache.match('index.html');
-      return Response.error();
-    })
-  );
+    } catch { /* offline: fall through to the cache */ }
+    const cached = await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' && await cache.match('index.html'));
+    if (cached) return cached;
+    return network.catch(() => Response.error());
+  })());
 });

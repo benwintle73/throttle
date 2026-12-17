@@ -4,6 +4,7 @@ import {
   score, missing, answersToReach, guessType, levelFor, LEVELS, toArray,
 } from './engine.js';
 import { buildPrompt, clean } from './prompt.js';
+import { APP_VERSION } from './version.js';
 
 const DATA_FILES = ['types', 'core', 'video', 'image', 'writing', 'website', 'app', 'game', 'other'];
 const HISTORY_KEY = 'bmp.history';
@@ -86,6 +87,7 @@ function currentScore() {
 // ---------- Navigation ----------
 function go(screen, dir = 'fade') {
   clearTimeout(S.advanceTimer);
+  if (screen === 'home' && S.updateReady) return reloadForUpdate('home');
   S.screen = screen;
   render(dir);
   window.scrollTo(0, 0);
@@ -200,7 +202,7 @@ function renderHome() {
           <span class="grow"><b>${esc(h.title)}</b><small>${esc(types[h.type]?.label || '')} · ${h.score}% · ${esc(formatDate(h.at))}</small></span>
         </button>`).join('') : '<p class="empty">Your last 20 prompts will show here, saved on this device.</p>'}
     </div>
-    <p class="footer-note">No account needed. Everything stays on your device.</p>`;
+    <p class="footer-note">No account needed. Everything stays on your device.<br>Version ${APP_VERSION}</p>`;
 }
 
 function renderConfirm() {
@@ -707,7 +709,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
 // ---------- Start ----------
 async function loadData() {
   const entries = await Promise.all(
-    DATA_FILES.map((f) => fetch(`data/${f}.json`).then((r) => {
+    DATA_FILES.map((f) => fetch(`data/${f}.json`, { cache: 'no-cache' }).then((r) => {
       if (!r.ok) throw new Error(`Could not load ${f}.json`);
       return r.json();
     }).then((j) => [f, j]))
@@ -724,11 +726,55 @@ async function start() {
     view.innerHTML = `<h1 class="q-title">Couldn't load the questions</h1><p class="q-help">${esc(err.message)}. Check your connection and refresh.</p>`;
     return;
   }
-  render('fade');
+  resumeAfterUpdate() || render('fade');
+  announceUpdate();
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => { /* not available here (e.g. inside a sandboxed preview) */ });
   }
+  setTimeout(checkForUpdate, 3000);
+  setInterval(checkForUpdate, 30 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkForUpdate(true);
+  });
+}
+
+// ---------- Automatic updates ----------
+// Phones ask for js/version.js now and then. When it's newer than the running app, the app reloads itself:
+// straight away on the home screen or when reopened, otherwise as soon as the person goes back home.
+async function checkForUpdate(justOpened = false) {
+  if (location.protocol === 'file:') return;
+  let latest;
+  try {
+    const text = await (await fetch(`js/version.js?t=${Date.now()}`, { cache: 'no-store' })).text();
+    latest = (text.match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1];
+  } catch { return; }
+  if (!latest || latest === APP_VERSION) return;
+  S.updateReady = true;
+  if (justOpened || S.screen === 'home' || S.screen === 'result') reloadForUpdate(S.screen);
+}
+
+function reloadForUpdate(screen) {
+  try { sessionStorage.setItem('bmp.resume', S.session && screen !== 'home' ? screen : ''); } catch { /* ignore */ }
+  location.reload();
+}
+
+// After an update reload, put the person back where they were.
+function resumeAfterUpdate() {
+  let screen = '';
+  try { screen = sessionStorage.getItem('bmp.resume') || ''; sessionStorage.removeItem('bmp.resume'); } catch { return false; }
+  const pending = store.get(SESSION_KEY, null);
+  if (!screen || !pending || !S.defs[pending.type]) return false;
+  S.session = pending;
+  if (screen === 'result') makePrompt(true);
+  else go('flow', 'fade');
+  return true;
+}
+
+function announceUpdate() {
+  let seen = null;
+  try { seen = localStorage.getItem('bmp.version'); localStorage.setItem('bmp.version', APP_VERSION); } catch { return; }
+  if (seen && seen !== APP_VERSION) toast(`Updated to version ${APP_VERSION}`);
 }
 
 start();

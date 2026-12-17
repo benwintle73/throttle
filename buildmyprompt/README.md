@@ -21,7 +21,8 @@ No build step. Plain HTML, CSS and JavaScript modules.
 | `js/engine.js` | Flow rules: `showIf`, `sets`, scoring, nudge and tips. No DOM |
 | `js/prompt.js` | Builds the seven-part prompt from answers. No DOM |
 | `js/app.js` | Screens and taps |
-| `sw.js` | Offline cache. Bump `VERSION` when you deploy changes |
+| `js/version.js` | The version number. Bump it with every change |
+| `sw.js` | Offline cache, network first |
 | `tests/` | One answer set per type in, expected prompt out (`tests/expected/*.txt`) |
 
 ## Adding a type or question
@@ -44,4 +45,4 @@ Who it's for and What it's for are 15 points each; the other three core question
 
 - GitHub Pages (automatic on push to `main`): https://benwintle73.github.io/throttle/buildmyprompt/
 - Netlify: import the `throttle` repo, base directory `buildmyprompt`, no build command, publish directory `buildmyprompt` (settings are in `netlify.toml`).
-- Bump `VERSION` in `sw.js` with each release so phones pick up the new files.
+- Bump `APP_VERSION` in `js/version.js` with every change. It shows at the bottom of the home screen, and phones check it when the app is opened (and every 30 minutes) and update themselves, then show "Updated to version X".
