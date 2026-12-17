@@ -94,7 +94,11 @@ const ARTS=[
 {name:'Flower',px:["....ppp.......","...ppppp.ppp..","...ppppppppp..",".pppppyyyppp..","ppppyyyyyyppp.","ppppyyoyyyppp.",".pppyyyyyppp..","..pppyyyppppp.","...pppppppppp.","....ppp.gppp..",".......gg.....","..llg..g......","...lggg.......","......g......."]},
 {name:'Fish',px:["......bbb.......","....bbbbbbb...bb","..bbbbbbbbbb.bbb",".bbwkbbbbbbbbbbb","bbbkkbbbbBbbbbb.","bbbbbbbbBbbbbbb.",".bbbbbbbbbbbbbbb","..BBBBBBBBBB.bbb","....BBBBBBB...bb","......BBB......."]}
 ];
-const VERSION='1.5';
+const gen=(n,f)=>Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>f(x,y)).join(''));
+ARTS.push({name:'Gem',px:gen(15,(x,y)=>{const d=Math.abs(x-7)+Math.abs(y-7);return d>7?'.':'kbBmMyow'[7-d]})},
+ {name:'Target',px:gen(16,(x,y)=>{const r=Math.hypot(x-7.5,y-7.5);return r>8?'.':'kRrpwlgy'[Math.min(7,Math.floor(8-r))]})},
+ {name:'Quilt',px:gen(14,(x,y)=>{const d=Math.min(x,y,13-x,13-y),q=(x<7?0:1)+(y<7?0:2);return['kkkk','rbyg','rbyg','wwww','ogbp','ogbp','yyyy'][d][q]})});
+const VERSION='1.7';
 const NL=ARTS.length*2,M=1.2,VB=10,DI=.32;
 let save={lvl:0,max:0,snd:true,vib:true};
 try{Object.assign(save,JSON.parse(localStorage.getItem('busybees')||'{}'))}catch(e){}
@@ -125,6 +129,17 @@ function occ(q,seq){const col=q.map(c=>c.slice()),got=new Set();let mx=0;
   let n=0;got.forEach(id=>{if(id>=it.id)n++});mx=Math.max(mx,n)}
  return mx}
 
+function simQ(grid,W,H,G,Q0,wax0,ns,R,mode){const g=cp(grid),Q=Q0.map(c=>c.slice()),wax=new Map(wax0),slots=Array(ns).fill(null);let cells=g.flat().filter(Boolean).length;
+ for(let step=0;step<4000;step++){const ex=exposed(g,W,H,G.lines);let prog=false;const reach=c=>ex.some(e=>g[e.y][e.x]===c&&!wax.has(e.y*W+e.x));
+  slots.forEach((u,i)=>{if(!u)return;const e=ex.find(e=>g[e.y][e.x]===u.c&&!wax.has(e.y*W+e.x));if(!e)return;g[e.y][e.x]=null;cells--;prog=true;if(--u.n<=0){slots[i]=null;if(u.key)for(const[k,v]of[...wax])if(v===u.id)wax.delete(k)}});
+  if(!cells)return 1;const fi=slots.indexOf(null),cols=[0,1,2].filter(j=>Q[j].length);
+  if(fi>=0&&cols.length){let pick=null;
+   if(mode==='seq'){const nx=Math.min(...Q.flat().map(o=>o.id));if(!slots.some(u=>u&&u.id<nx&&reach(u.c)))pick=Q.findIndex(c=>c.some(o=>o.id===nx))}
+   else if(mode==='rand'){if(step%3===0)pick=cols[Math.floor(R()*cols.length)]}
+   else{const ok=cols.filter(j=>reach(Q[j][0].c));if(ok.length)pick=ok[Math.floor(R()*ok.length)];else if(!prog)pick=cols[Math.floor(R()*cols.length)]}
+   if(pick!==null){slots[fi]={...Q[pick].shift()};prog=true}}
+  if(!prog)return 0}
+ return 0}
 function build(li){
  const art=ARTS[li%ARTS.length],W=Math.max(...art.px.map(r=>r.length)),H=art.px.length;
  const grid=art.px.map(r=>[...r.padEnd(W,'.')].map(ch=>ch==='.'?null:ch));
@@ -134,25 +149,29 @@ function build(li){
   const cnt={};for(const e of exposed(g,W,H,G.lines)){const c=g[e.y][e.x];cnt[c]=(cnt[c]||0)+1}
   const cand=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(!cand.length)break;
   const c=cand[(cand.length>1&&R()<.35)?1:0],full=peel(cp(g),W,H,G,c,1e9);
-  const cap=li<2?(R()<.5?full:Math.min(full,8+Math.floor(R()*30))):(R()<.7?Math.min(full,5+Math.floor(R()*(li<7?18:14))):full);
+  const cap=li<2?(R()<.5?full:Math.min(full,8+Math.floor(R()*30))):Math.min(full,4+Math.floor(R()*10));
   const log=[];const n=peel(g,W,H,G,c,Math.max(1,cap),log);seq.push({c,n,id:seq.length,log});left-=n;
  }
- const ns=li<ARTS.length?5:4;let Q=null,bq=-1;
- for(let a=0;a<500;a++){const q=[[],[],[]];seq.forEach(o=>q[Math.floor(R()*3)].push(o));if(!q.every(c=>c.length))continue;const o=occ(q,seq);if(o>ns-1)continue;
-  if(li<2){Q=q;break}const sc=o+R()*.5;if(sc>bq){bq=sc;Q=q}}
- if(!Q){Q=[[],[],[]];seq.forEach((o,j)=>Q[j%3].push(o))}
- const wax=new Map(),keys=new Set(),ng=li>=8?2:li>=3?1:0,N=seq.length,used=[];
+ const ns=li<ARTS.length?5:4,wax=new Map(),keys=new Set(),ng=li>=8?2:li>=3?1:0,N=seq.length,used=[];
  for(let k=0;k<ng;k++){const cand=[];for(let m=Math.floor(N*.15);m<Math.floor(N*.75);m++)if(seq[m+1]&&seq[m+1].n>=3&&used.every(u=>Math.abs(u-m)>2)&&!seq.slice(Math.max(0,m-3),m+1).some(o=>o.c===seq[m+1].c))cand.push(m);
   if(!cand.length)break;const m=cand[Math.floor(R()*cand.length)];used.push(m);keys.add(seq[m].id);for(const i of seq[m+1].log)wax.set(i,seq[m].id)}
- const mp=li>=7?.45:li>=2?.3:0;Q.forEach(col=>col.forEach((o,r)=>{o.myst=r>0&&R()<mp;o.key=keys.has(o.id)}));
- return{art,W,H,grid,G,Q,seq,ns,wax};
+ seq.forEach(o=>o.key=keys.has(o.id));
+ const easy=li<3,late=li>=ARTS.length,target=late?.25:.55,lock=new Set(keys);used.forEach(m=>lock.add(seq[m+1].id));let Q=null,bd=9,best=seq;
+ for(let a=0,n=0;a<900&&n<(easy?1:30);a++){const its=seq.map(o=>({...o}));
+  if(!easy)for(let k=1+Math.floor(R()*(late?8:5));k>0;k--){const i=Math.floor(R()*its.length),j=its.findIndex((o,x)=>x>i+1&&x<=i+7&&o.c===its[i].c);if(j<0||lock.has(its[i].id)||lock.has(its[j].id))continue;its[i].n+=its[j].n;its.splice(j,1)}
+  const q=[[],[],[]];its.forEach(o=>q[Math.floor(R()*3)].push(o));if(!q.every(c=>c.length))continue;
+  if(easy?occ(q,its)>ns-1:!simQ(grid,W,H,G,q,wax,ns,R,'seq'))continue;n++;
+  let w=0;if(!easy)for(let t=0;t<8;t++)w+=simQ(grid,W,H,G,q,wax,ns,R);const d=easy?0:Math.abs(w/8-target);if(d<bd){bd=d;Q=q;best=its}}
+ if(!Q){Q=[[],[],[]];seq.forEach((o,j)=>Q[j%3].push(o))}
+ const mp=li>=7?.45:li>=2?.3:0;Q.forEach(col=>col.forEach((o,r)=>{o.myst=r>0&&R()<mp}));
+ return{art,W,H,grid,G,Q,seq:best,ns,wax};
 }
 
 let S,speed=1,cw=0,ch=0,dpr=1,cs,ox,oy,ss,sx,sy,tl,gap,qx,qy,hits=[];
 const TIPS=[[0,'How to play','Tap a front stack to put it in a slot. Its bees fly out and bring home cubes of that colour, but only cubes nothing is covering. A stack whose colour is buried just sits there sleeping and wastes a slot.'],
  [2,'Mystery stacks','Stacks marked ? hide their colour until they reach the front. Plan ahead and keep a slot spare.'],
  [3,'Wax seals','Some cubes are sealed in wax. Bees can\'t take them until the stack wearing the matching wax badge has sent out all its bees.'],
- [7,'Four slots','From here on you only get four slots. Every wrong tap counts.']];
+ [ARTS.length,'Four slots','From here on you only get four slots. Every wrong tap counts.']];
 function tip(li){const t=TIPS.find(x=>x[0]===li);save.seen=save.seen||[];if(!t||save.seen.includes(li))return;save.seen.push(li);store();S.paused=true;
  modal(t[1],`<p class="msg">${t[2]}</p><button class="b3d green" id="mOk">Got it</button>`,false);$('mOk').onclick=closeM}
 function start(li){
