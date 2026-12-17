@@ -1,0 +1,18 @@
+You are a senior game designer and game developer.
+
+Task: Create a game.
+
+Audience: kids.
+Purpose: entertain.
+
+Details:
+- Genre: Endless runner
+- Played on: Phone browser
+- Controls: Tap
+- Look: Pixel art
+- Extras: Sound effects, Power-ups, A daily challenge
+
+Limits: Use original characters, names and art, not copies of existing games.
+
+Output: the complete, playable game code in as few files as possible, with the controls explained and steps to run it.
+If anything important is missing, ask me up to 3 questions before you start.

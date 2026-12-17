@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <title>Build My Prompt</title>
+  <meta name="claude:search" content="A mobile-first prompt builder app. Pick what you want to make (writing, image, video, website, app, game or other), answer one question per screen by tapping suggested chips, and get a ready-to-paste AI prompt with a strength bar that fills as you answer. Dark theme with a violet accent, big tappable tiles and chips. Similar to a guided form or prompt wizard.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Answer a few smart questions and get a world-class prompt for Claude, ChatGPT or any AI tool.">
+  <meta name="theme-color" content="#0c0d12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Build My Prompt">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script>
+    try { const t = localStorage.getItem('bmp.theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+  <div class="shell">
+    <header id="topbar" class="topbar" hidden></header>
+    <main id="view" class="view" tabindex="-1"></main>
+    <footer id="bottombar" class="bottombar" hidden></footer>
+  </div>
+  <div id="sheet" class="sheet" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript><p style="padding:24px">Build My Prompt needs JavaScript turned on.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

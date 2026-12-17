@@ -1,0 +1,69 @@
+{
+  "id": "app",
+  "role": "You are a senior product designer and full-stack developer.",
+  "ideaExamples": ["A tracker for my weekly workouts", "A class booking app for our gym", "A calculator that quotes painting jobs"],
+  "outputLine": "a short plan (screens, data and stack), then the complete code for every file, with steps to run it, test it and ship it.",
+  "questions": [
+    {
+      "id": "app.kind", "text": "What kind of app?", "weight": 8, "tip": "the kind of app",
+      "options": [
+        { "label": "Web app or PWA", "smartPick": true }, { "label": "iPhone" }, { "label": "Android" }, { "label": "Both phones" }, { "label": "Desktop" }
+      ],
+      "default": "Web app or PWA", "promptLine": "Kind of app: {value}"
+    },
+    {
+      "id": "app.does", "text": "What does it do?", "help": "Tap an example or describe it in your own words.", "input": "text", "weight": 12, "tip": "what it does",
+      "placeholder": "e.g. Members log their workouts and see their weekly streak",
+      "options": [
+        { "label": "Tracker", "prefill": "A tracker that " }, { "label": "Booking", "prefill": "A booking app that " },
+        { "label": "Calculator", "prefill": "A calculator that " }, { "label": "Community feed", "prefill": "A community feed where " }
+      ],
+      "default": "Work out the core features from the purpose above", "promptLine": "What it does: {value}"
+    },
+    {
+      "id": "app.screens", "text": "Main screens", "help": "Pick as many as you need.", "multi": true, "weight": 6, "tip": "the main screens",
+      "options": [
+        { "label": "Home", "smartPick": true }, { "label": "List" }, { "label": "Detail" }, { "label": "Add or edit" },
+        { "label": "Settings" }, { "label": "Profile" }, { "label": "Dashboard" }
+      ],
+      "default": "Whatever screens it needs", "promptLine": "Main screens: {value}"
+    },
+    {
+      "id": "app.accounts", "text": "Do people log in?", "weight": 5, "tip": "how people log in",
+      "options": [
+        { "label": "No login", "smartPick": true }, { "label": "Email login" }, { "label": "Google sign-in" }, { "label": "Apple sign-in" }
+      ],
+      "default": "No login", "promptLine": "Accounts: {value}"
+    },
+    {
+      "id": "app.data", "text": "Where is the data kept?", "weight": 5, "tip": "where the data is kept",
+      "options": [
+        { "label": "Saved on device", "smartPick": true }, { "label": "Cloud database" }, { "label": "Live data from an API" }
+      ],
+      "default": "Saved on device", "promptLine": "Data: {value}"
+    },
+    {
+      "id": "app.graphics", "text": "How visual?", "weight": 3, "tip": "how visual it is",
+      "options": [
+        { "label": "Simple and fast", "smartPick": true }, { "label": "Some animation" }, { "label": "Very visual" }
+      ],
+      "default": "Simple and fast", "promptLine": "Graphics: {value}"
+    },
+    {
+      "id": "app.stack", "text": "Tech stack", "weight": 5, "tip": "the tech stack",
+      "options": [
+        { "label": "Let the AI pick", "value": "Pick the simplest stack that fits", "smartPick": true },
+        { "label": "React plus Supabase" }, { "label": "Plain JS PWA", "showIf": { "app.kind": ["Web app or PWA", "Desktop"] } },
+        { "label": "Flutter" }, { "label": "Swift", "showIf": { "app.kind": ["iPhone"] } }
+      ],
+      "default": "Pick the simplest stack that fits", "promptLine": "Tech stack: {value}"
+    },
+    {
+      "id": "app.offline", "text": "Must it work offline?", "weight": 3, "tip": "offline use",
+      "options": [
+        { "label": "Yes" }, { "label": "No", "smartPick": true }, { "label": "Partly" }
+      ],
+      "default": "No", "promptLine": "Works offline: {value}"
+    }
+  ]
+}

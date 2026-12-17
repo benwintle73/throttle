@@ -1,0 +1,16 @@
+Task: Create a logo for a 24/7 gym called No Limits.
+
+Audience: local community.
+Purpose: build trust.
+
+Details:
+- Type: Logo
+- Size: Square 1:1
+- Visual style: Minimal
+- Colours: Black and electric blue
+- Text on the image, spelled exactly as written: Headline: NO LIMITS
+
+Style and tone: bold, simple, friendly and confident (a sensible default; adjust if needed).
+Limits: Must include: Logo.
+
+Generate the image now. Don't write a prompt or ask me questions first; where something isn't specified, make a sensible choice.

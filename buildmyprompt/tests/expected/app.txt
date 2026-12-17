@@ -1,0 +1,20 @@
+You are a senior product designer and full-stack developer.
+
+Task: Create a tracker for my weekly workouts.
+
+Audience: just me.
+Purpose: personal use.
+
+Details:
+- Kind of app: Web app or PWA
+- What it does: Log each workout and show my weekly streak
+- Main screens: Home, Add or edit, Dashboard
+- Accounts: No login
+- Data: Saved on device
+- Tech stack: Plain JS PWA
+- Works offline: Yes
+
+Style and tone: simple, energetic.
+
+Output: a short plan (screens, data and stack), then the complete code for every file, with steps to run it, test it and ship it.
+If anything important is missing, ask me up to 3 questions before you start.

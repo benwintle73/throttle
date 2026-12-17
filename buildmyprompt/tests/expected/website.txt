@@ -1,0 +1,22 @@
+You are a senior web designer and front-end developer.
+
+Task: Create a website: Landing page for our January joining offer.
+
+Audience: local community.
+Purpose: promote an offer.
+
+Details:
+- Type of site: Landing page
+- Pages: Home
+- Main action for visitors: Join or sign up
+- Look and feel: Modern dark
+- Must-have features: Contact form, Reviews, Map
+- Built with: WordPress
+- Content: Write real copy from my answers (a sensible default; adjust if needed)
+
+Limits:
+- Deadline: live by 28 December
+- Brand colours or fonts: black and lime green
+
+Output: the complete code for every file, the file structure, and short steps to run it and put it live. Make it mobile-first, fast and accessible.
+If anything important is missing, ask me up to 3 questions before you start.

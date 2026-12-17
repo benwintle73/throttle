@@ -1,0 +1,105 @@
+{
+  "questions": [
+    {
+      "id": "core.who",
+      "text": "Who is it for?",
+      "help": "This changes the result more than anything else.",
+      "weight": 15,
+      "section": "audience",
+      "lowercase": true,
+      "tip": "who it's for",
+      "options": [
+        { "label": "Customers", "smartPick": true },
+        { "label": "Local community" },
+        { "label": "My team" },
+        { "label": "Kids" },
+        { "label": "Beginners" },
+        { "label": "Experts" },
+        { "label": "Just me" }
+      ],
+      "default": "The general public, plain language",
+      "promptLine": "Audience: {value}"
+    },
+    {
+      "id": "core.purpose",
+      "text": "What's it for?",
+      "help": "What should it get people to do, feel or know?",
+      "weight": 15,
+      "section": "purpose",
+      "lowercase": true,
+      "tip": "what it's for",
+      "options": [
+        { "label": "Sell something" },
+        { "label": "Promote an offer", "smartPick": true },
+        { "label": "Inform" },
+        { "label": "Entertain" },
+        { "label": "Teach" },
+        { "label": "Build trust" },
+        { "label": "Personal use" }
+      ],
+      "default": "Inform and engage",
+      "promptLine": "Purpose: {value}"
+    },
+    {
+      "id": "core.great",
+      "text": "What does great look like?",
+      "help": "Pick as many as fit.",
+      "multi": true,
+      "weight": 5,
+      "section": "style",
+      "lowercase": true,
+      "tip": "what great looks like",
+      "options": [
+        { "label": "Professional", "smartPick": true },
+        { "label": "Fun" },
+        { "label": "Bold" },
+        { "label": "Calm" },
+        { "label": "Premium" },
+        { "label": "Simple" },
+        { "label": "Like a top brand" }
+      ],
+      "default": "Professional and clear",
+      "promptLine": "{value}"
+    },
+    {
+      "id": "core.tone",
+      "text": "Tone or feel",
+      "help": "How should it sound or feel? Pick as many as fit.",
+      "multi": true,
+      "weight": 5,
+      "section": "style",
+      "lowercase": true,
+      "tip": "the tone",
+      "options": [
+        { "label": "Friendly", "smartPick": true },
+        { "label": "Energetic" },
+        { "label": "Serious" },
+        { "label": "Playful" },
+        { "label": "Inspiring" },
+        { "label": "Straight to the point" }
+      ],
+      "default": "Friendly and confident",
+      "promptLine": "{value}"
+    },
+    {
+      "id": "core.limits",
+      "text": "Any limits?",
+      "help": "Tap one to add it, then fill in the detail. One per line.",
+      "input": "text",
+      "weight": 5,
+      "section": "limits",
+      "tip": "any limits",
+      "placeholder": "e.g. Must include: our logo at the end",
+      "options": [
+        { "label": "Budget", "prefill": "Budget: " },
+        { "label": "Deadline", "prefill": "Deadline: " },
+        { "label": "Length or size", "prefill": "Length or size: ", "hideForTypes": ["video", "image", "writing"] },
+        { "label": "Must include", "prefill": "Must include: " },
+        { "label": "Must avoid", "prefill": "Must avoid: " },
+        { "label": "Brand colours or fonts", "prefill": "Brand colours or fonts: " }
+      ],
+      "default": "No hard limits; ask me if anything is unclear",
+      "promptLine": "{value}"
+    }
+  ]
+}

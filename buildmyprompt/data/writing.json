@@ -1,0 +1,62 @@
+{
+  "id": "writing",
+  "role": "You are an expert copywriter who writes clear, persuasive copy that sounds human.",
+  "ideaExamples": ["An email to members about our new 24/7 opening hours", "A Facebook post for our Christmas closing times", "A short bio for my Instagram"],
+  "outputLine": "the finished text, ready to use, plus one shorter alternative.",
+  "outputBy": { "writing.kind": { "Email": "a subject line and the finished email, ready to send, plus one alternative subject line." } },
+  "questions": [
+    {
+      "id": "writing.kind", "text": "What are we writing?", "weight": 10, "tip": "what we're writing",
+      "options": [
+        { "label": "Email", "smartPick": true }, { "label": "Facebook or Instagram post" }, { "label": "Ad copy" },
+        { "label": "Blog post", "sets": { "writing.length": "Long (300+ words)" } },
+        { "label": "Text message", "sets": { "writing.length": "One line" } },
+        { "label": "Letter" }, { "label": "Bio", "sets": { "writing.length": "Short (under 100 words)" } }, { "label": "Script" }
+      ],
+      "default": "Email", "promptLine": "Type: {value}"
+    },
+    {
+      "id": "writing.length", "text": "How long?", "weight": 8, "tip": "the length",
+      "options": [
+        { "label": "One line" }, { "label": "Short (under 100 words)", "smartPick": true }, { "label": "Medium (100 to 300 words)" }, { "label": "Long (300+ words)" }
+      ],
+      "default": "Short (under 100 words)", "promptLine": "Length: {value}"
+    },
+    {
+      "id": "writing.reader", "text": "Who's reading it?", "help": "Their relationship to you.", "weight": 6, "tip": "who's reading it",
+      "options": [
+        { "label": "Customer", "smartPick": true }, { "label": "New lead" }, { "label": "Supplier" }, { "label": "Staff" }, { "label": "Friend or family" }, { "label": "Public" }
+      ],
+      "default": "Customer", "promptLine": "Reader: {value}"
+    },
+    {
+      "id": "writing.points", "text": "Key points to include", "help": "The facts only you know: dates, prices, offers, names. One per line.", "input": "text", "weight": 10, "tip": "the key points",
+      "placeholder": "e.g. Doors open 24/7 from 1 February\nSame price, no lock-in",
+      "options": [],
+      "default": "The points most likely to get the result we want", "promptLine": "Key points: {value}"
+    },
+    {
+      "id": "writing.cta", "text": "Call to action", "help": "What should the reader do next?", "weight": 5, "tip": "a call to action",
+      "options": [
+        { "label": "Reply" }, { "label": "Book", "smartPick": true }, { "label": "Buy" }, { "label": "Click a link" }, { "label": "Visit" }, { "label": "None" }
+      ],
+      "default": "One clear next step that fits the purpose", "promptLine": "Call to action: {value}"
+    },
+    {
+      "id": "writing.format", "text": "Format", "help": "Pick as many as fit.", "multi": true, "weight": 4, "tip": "the format",
+      "options": [
+        { "label": "Plain paragraphs", "smartPick": true }, { "label": "Bullet points" },
+        { "label": "With subject line", "showIf": { "writing.kind": ["Email"] } },
+        { "label": "With hashtags and emojis", "showIf": { "writing.kind": ["Facebook or Instagram post", "Ad copy"] } }
+      ],
+      "default": "Plain paragraphs", "promptLine": "Format: {value}"
+    },
+    {
+      "id": "writing.voice", "text": "Write as", "weight": 4, "tip": "who it's written as",
+      "options": [
+        { "label": "Me (first person)" }, { "label": "The business (we)", "smartPick": true }, { "label": "A brand voice" }
+      ],
+      "default": "The business (we)", "promptLine": "Write as: {value}"
+    }
+  ]
+}

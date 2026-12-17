@@ -1,0 +1,66 @@
+{
+  "id": "game",
+  "role": "You are a senior game designer and game developer.",
+  "ideaExamples": ["A neon arcade game where you dodge falling blocks", "A quiz game about our town's history", "An endless runner starring a gym kettlebell"],
+  "outputLine": "the complete, playable game code in as few files as possible, with the controls explained and steps to run it.",
+  "fixedLimits": ["Use original characters, names and art, not copies of existing games."],
+  "questions": [
+    {
+      "id": "game.genre", "text": "What kind of game?", "weight": 9, "tip": "the genre",
+      "options": [
+        { "label": "Arcade", "smartPick": true }, { "label": "Endless runner" }, { "label": "Puzzle" }, { "label": "Shooter" },
+        { "label": "Racing" }, { "label": "Platformer" }, { "label": "Idle" }, { "label": "Quiz" }
+      ],
+      "default": "Arcade", "promptLine": "Genre: {value}"
+    },
+    {
+      "id": "game.where", "text": "Where is it played?", "weight": 7, "tip": "where it's played",
+      "options": [
+        { "label": "Phone browser", "sets": { "game.controls": ["Tap"] } },
+        { "label": "Desktop browser", "sets": { "game.controls": ["Keyboard"] } },
+        { "label": "Both", "smartPick": true, "sets": { "game.controls": ["Tap", "Keyboard"] } }
+      ],
+      "default": "Both", "promptLine": "Played on: {value}"
+    },
+    {
+      "id": "game.controls", "text": "Controls", "help": "Pick as many as fit.", "multi": true, "weight": 7, "tip": "the controls",
+      "options": [
+        { "label": "Tap", "smartPick": true, "showIf": { "game.where": { "not": ["Desktop browser"] } } },
+        { "label": "Swipe", "showIf": { "game.where": { "not": ["Desktop browser"] } } },
+        { "label": "Tilt", "showIf": { "game.where": { "not": ["Desktop browser"] } } },
+        { "label": "Keyboard", "showIf": { "game.where": { "not": ["Phone browser"] } } },
+        { "label": "Mouse", "showIf": { "game.where": { "not": ["Phone browser"] } } },
+        { "label": "Gamepad", "showIf": { "game.where": { "not": ["Phone browser"] } } }
+      ],
+      "default": "Whatever suits the device", "promptLine": "Controls: {value}"
+    },
+    {
+      "id": "game.look", "text": "What does it look like?", "weight": 6, "tip": "the look",
+      "options": [
+        { "label": "Pixel art" }, { "label": "Neon", "smartPick": true }, { "label": "Cartoon" }, { "label": "Minimal shapes" }, { "label": "3D" }
+      ],
+      "default": "Neon", "promptLine": "Look: {value}"
+    },
+    {
+      "id": "game.loop", "text": "What keeps people playing?", "weight": 6, "tip": "the game loop",
+      "options": [
+        { "label": "Beat your high score", "smartPick": true }, { "label": "Levels" }, { "label": "Story" }, { "label": "Multiplayer" }
+      ],
+      "default": "Beat your high score", "promptLine": "Game loop: {value}"
+    },
+    {
+      "id": "game.extras", "text": "Extras", "help": "Pick as many as you want.", "multi": true, "weight": 4, "tip": "the extras",
+      "options": [
+        { "label": "Leaderboard" }, { "label": "Sound effects", "smartPick": true }, { "label": "Music" }, { "label": "Power-ups" }, { "label": "Save progress" }
+      ],
+      "default": "Sound effects and power-ups", "promptLine": "Extras: {value}"
+    },
+    {
+      "id": "game.session", "text": "How long is one game?", "weight": 4, "tip": "how long a game lasts",
+      "options": [
+        { "label": "Under 1 min" , "value": "Under 1 minute"}, { "label": "1 to 5 min", "value": "1 to 5 minutes", "smartPick": true }, { "label": "Longer" }
+      ],
+      "default": "1 to 5 minutes", "promptLine": "Session length: {value}"
+    }
+  ]
+}

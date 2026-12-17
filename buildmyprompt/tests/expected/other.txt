@@ -1,0 +1,17 @@
+You are an expert in this subject and a clear, practical communicator.
+
+Task: Create a 4-week meal plan for building muscle.
+
+Audience: beginners.
+Purpose: teach.
+
+Details:
+- Format: Table
+- Detail: Deep
+
+Limits:
+- Budget: $120 a week
+- Must avoid: nuts
+
+Output: the finished result, ready to use.
+Don't ask me questions first: make sensible assumptions, state them briefly, then go.

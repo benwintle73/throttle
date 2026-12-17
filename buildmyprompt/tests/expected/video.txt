@@ -1,0 +1,21 @@
+You are a senior video director and social media editor.
+
+Task: Create a 15-second Instagram Reel promoting our gym's January joining offer.
+
+Audience: local adults who want to get fit in the new year.
+Purpose: get people to sign up online.
+
+Details:
+- Platform: Instagram Reel
+- Aspect ratio: 9:16 vertical
+- Length: 15 seconds
+- Style: cinematic live action
+- Sound: upbeat music with bold captions
+- Opening hook: a bold question in the first 2 seconds
+- Call to action: "Join online today"
+
+Style and tone: premium, energetic, friendly.
+Limits: must show the gym logo at the end.
+
+Output: a shot-by-shot script with timings, on-screen text, sound and music direction.
+If anything important is missing, ask me up to 3 questions before you start.

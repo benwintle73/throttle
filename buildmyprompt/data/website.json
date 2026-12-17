@@ -1,0 +1,74 @@
+{
+  "id": "website",
+  "role": "You are a senior web designer and front-end developer.",
+  "ideaExamples": ["A landing page for our gym's January joining offer", "A site for my mobile dog grooming business", "A portfolio for my photography"],
+  "outputLine": "the complete code for every file, the file structure, and short steps to run it and put it live. Make it mobile-first, fast and accessible.",
+  "questions": [
+    {
+      "id": "website.kind", "text": "What kind of site?", "weight": 10, "tip": "the kind of site",
+      "options": [
+        { "label": "Business site", "sets": { "website.pages": ["Home", "About", "Services", "Contact"] } },
+        { "label": "Landing page", "smartPick": true, "sets": { "website.pages": ["Home"] } },
+        { "label": "Online store", "sets": { "website.pages": ["Home", "About", "Contact", "FAQ"] } },
+        { "label": "Portfolio", "sets": { "website.pages": ["Home", "About", "Contact"] } },
+        { "label": "Blog", "sets": { "website.pages": ["Home", "Blog", "About"] } },
+        { "label": "Booking site", "sets": { "website.pages": ["Home", "Services", "Bookings", "Contact"] } }
+      ],
+      "default": "Landing page", "promptLine": "Type of site: {value}"
+    },
+    {
+      "id": "website.pages", "text": "Which pages?", "help": "Pick as many as you need.", "multi": true, "weight": 6, "tip": "the pages",
+      "options": [
+        { "label": "Home", "smartPick": true }, { "label": "About" }, { "label": "Services" }, { "label": "Pricing" },
+        { "label": "Contact" }, { "label": "Bookings" }, { "label": "Blog" }, { "label": "FAQ" }
+      ],
+      "default": "Whatever pages this kind of site needs", "promptLine": "Pages: {value}"
+    },
+    {
+      "id": "website.action", "text": "Main action for visitors", "help": "The one thing you most want them to do.", "weight": 9, "tip": "the main action",
+      "options": [
+        { "label": "Join or sign up", "smartPick": true }, { "label": "Book" }, { "label": "Buy" }, { "label": "Call" }, { "label": "Enquire" }
+      ],
+      "default": "One clear action that fits the purpose", "promptLine": "Main action for visitors: {value}"
+    },
+    {
+      "id": "website.look", "text": "Look and feel", "weight": 6, "tip": "the look and feel",
+      "options": [
+        { "label": "Modern dark", "smartPick": true }, { "label": "Clean white" }, { "label": "Bold colour" }, { "label": "Premium" }, { "label": "Playful" }
+      ],
+      "default": "Modern dark", "promptLine": "Look and feel: {value}"
+    },
+    {
+      "id": "website.features", "text": "Must-have features", "help": "Pick as many as you need.", "multi": true, "weight": 6, "tip": "the must-have features",
+      "options": [
+        { "label": "Contact form", "smartPick": true }, { "label": "Map" }, { "label": "Reviews" }, { "label": "Gallery" },
+        { "label": "Live chat" }, { "label": "Online payments" }, { "label": "Member login" }
+      ],
+      "default": "Only what this kind of site needs", "promptLine": "Must-have features: {value}"
+    },
+    {
+      "id": "website.build", "text": "How will it be built?", "weight": 6, "tip": "how it's built",
+      "options": [
+        { "label": "Plain HTML, CSS and JS", "smartPick": true }, { "label": "React" }, { "label": "WordPress" }, { "label": "Webflow" }
+      ],
+      "default": "Plain HTML, CSS and JS", "promptLine": "Built with: {value}"
+    },
+    {
+      "id": "website.hosting", "text": "Where will it be hosted?", "weight": 3, "tip": "the hosting",
+      "showIf": { "website.build": { "not": ["WordPress", "Webflow"] } },
+      "options": [
+        { "label": "Netlify", "smartPick": true }, { "label": "Vercel" }, { "label": "GitHub Pages" }
+      ],
+      "default": "Netlify", "promptLine": "Hosting: {value}"
+    },
+    {
+      "id": "website.content", "text": "Who writes the words?", "weight": 5, "tip": "the content",
+      "options": [
+        { "label": "I'll supply it", "value": "I'll supply it; use clear placeholders" },
+        { "label": "Write placeholder copy" },
+        { "label": "Write real copy from my answers", "smartPick": true }
+      ],
+      "default": "Write real copy from my answers", "promptLine": "Content: {value}"
+    }
+  ]
+}

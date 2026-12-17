@@ -1,0 +1,19 @@
+{
+  "order": ["writing", "image", "video", "website", "app", "game", "other"],
+  "types": {
+    "writing": { "label": "Writing", "sub": "Email, post, ad copy", "noun": "a piece of writing", "confirm": "writing",
+      "keywords": ["email", "e-mail", "post", "caption", "copy", "ad copy", "blog", "article", "letter", "bio", "text message", "sms", "newsletter", "script", "write", "message", "reply", "announcement"] },
+    "image": { "label": "Image or logo", "sub": "Graphics, posters, logos", "noun": "an image", "confirm": "an image or logo",
+      "keywords": ["logo", "image", "picture", "poster", "flyer", "graphic", "photo", "illustration", "icon", "t-shirt", "tshirt", "banner", "thumbnail", "drawing", "artwork", "sticker"] },
+    "video": { "label": "Video", "sub": "Reels, ads, stories", "noun": "a video", "confirm": "a video",
+      "keywords": ["video", "reel", "reels", "tiktok", "youtube", "clip", "story", "stories", "short", "shorts", "animation", "commercial", "trailer", "footage"] },
+    "website": { "label": "Website", "sub": "Business, landing, store", "noun": "a website", "confirm": "a website",
+      "keywords": ["website", "site", "landing page", "web page", "webpage", "homepage", "online store", "portfolio", "wordpress", "webflow", "shopify"] },
+    "app": { "label": "App", "sub": "Phone or web app", "noun": "an app", "confirm": "an app",
+      "keywords": ["app", "application", "tracker", "pwa", "iphone", "android", "dashboard", "tool", "calculator", "booking system", "software"] },
+    "game": { "label": "Game", "sub": "Browser games", "noun": "a game", "confirm": "a game",
+      "keywords": ["game", "arcade", "puzzle", "platformer", "shooter", "racing", "endless runner", "quiz", "high score", "level"] },
+    "other": { "label": "Other", "sub": "Meal plan, spreadsheet, business plan, anything", "noun": "the following", "confirm": "something else",
+      "keywords": [] }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "other",
+  "role": "You are an expert in this subject and a clear, practical communicator.",
+  "ideaText": "What are you making?",
+  "ideaHelp": "Say it in a line. This is the most useful thing you can tell the AI.",
+  "ideaExamples": ["A 4-week meal plan for building muscle", "A spreadsheet to track staff rosters", "A one-page business plan for a café"],
+  "outputLine": "the finished result, ready to use.",
+  "questions": [
+    {
+      "id": "other.format", "text": "What format do you want back?", "weight": 6, "tip": "the format",
+      "options": [
+        { "label": "List" }, { "label": "Table" }, { "label": "Document", "smartPick": true }, { "label": "Code" }, { "label": "Step by step" }
+      ],
+      "default": "Whatever format suits it best", "promptLine": "Format: {value}"
+    },
+    {
+      "id": "other.depth", "text": "How detailed?", "weight": 5, "tip": "how detailed",
+      "options": [
+        { "label": "Quick" }, { "label": "Standard", "smartPick": true }, { "label": "Deep" }
+      ],
+      "default": "Standard", "promptLine": "Detail: {value}"
+    },
+    {
+      "id": "other.ask", "text": "Should the AI ask you questions first?", "weight": 3, "section": "nextStep", "tip": "whether the AI asks first",
+      "options": [
+        { "label": "Yes", "smartPick": true, "promptLine": "Before you start, ask me up to 3 questions about anything important that's missing." },
+        { "label": "No", "promptLine": "Don't ask me questions first: make sensible assumptions, state them briefly, then go." }
+      ],
+      "default": "Yes"
+    }
+  ]
+}

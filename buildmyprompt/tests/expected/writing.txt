@@ -1,0 +1,20 @@
+You are an expert copywriter who writes clear, persuasive copy that sounds human.
+
+Task: Create an email to members about our new 24/7 opening hours.
+
+Audience: customers.
+Purpose: inform.
+
+Details:
+- Type: Email
+- Length: Short (under 100 words) (a sensible default; adjust if needed)
+- Key points: Doors open 24/7 from 1 February; Same price, no lock-in
+- Call to action: Click a link
+- Format: Plain paragraphs, With subject line
+- Write as: The business (we)
+
+Style and tone: professional and clear (a sensible default; adjust if needed), friendly, straight to the point.
+Also: Our members are mostly shift workers.
+
+Output: a subject line and the finished email, ready to send, plus one alternative subject line.
+If anything important is missing, ask me up to 3 questions before you start.

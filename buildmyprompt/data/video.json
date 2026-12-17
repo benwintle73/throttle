@@ -1,0 +1,315 @@
+{
+  "id": "video",
+  "role": "You are a senior video director and social media editor.",
+  "ideaExamples": [
+    "A 15-second Instagram story for our gym's January offer",
+    "A 30-second TikTok showing how our coffee is made",
+    "A 2-minute YouTube explainer for our new app"
+  ],
+  "outputLine": "a shot-by-shot script with timings, on-screen text, sound and music direction.",
+  "questions": [
+    {
+      "id": "video.platform",
+      "text": "Where will it play?",
+      "help": "This sets the shape and length.",
+      "weight": 10,
+      "tip": "the platform",
+      "options": [
+        {
+          "label": "Instagram story",
+          "sets": {
+            "video.ratio": "9:16 vertical",
+            "video.length": "15 seconds"
+          }
+        },
+        {
+          "label": "Instagram Reel",
+          "smartPick": true,
+          "sets": {
+            "video.ratio": "9:16 vertical",
+            "video.length": "15 seconds"
+          }
+        },
+        {
+          "label": "Instagram feed post",
+          "sets": {
+            "video.ratio": "4:5 portrait",
+            "video.length": "15 seconds"
+          }
+        },
+        {
+          "label": "Facebook story",
+          "sets": {
+            "video.ratio": "9:16 vertical",
+            "video.length": "15 seconds"
+          }
+        },
+        {
+          "label": "Facebook post",
+          "sets": {
+            "video.ratio": "4:5 portrait",
+            "video.length": "30 seconds"
+          }
+        },
+        {
+          "label": "TikTok",
+          "sets": {
+            "video.ratio": "9:16 vertical",
+            "video.length": "30 seconds"
+          }
+        },
+        {
+          "label": "YouTube",
+          "sets": {
+            "video.ratio": "16:9 wide",
+            "video.length": "2 to 3 minutes"
+          }
+        },
+        {
+          "label": "YouTube Short",
+          "sets": {
+            "video.ratio": "9:16 vertical",
+            "video.length": "30 seconds"
+          }
+        },
+        {
+          "label": "TV or big screen",
+          "sets": {
+            "video.ratio": "16:9 wide",
+            "video.length": "30 seconds"
+          }
+        },
+        {
+          "label": "Website",
+          "sets": {
+            "video.ratio": "16:9 wide",
+            "video.length": "30 seconds"
+          }
+        }
+      ],
+      "default": "Instagram Reel",
+      "promptLine": "Platform: {value}"
+    },
+    {
+      "id": "video.ratio",
+      "text": "Aspect ratio",
+      "help": "The shape of the frame.",
+      "weight": 7,
+      "tip": "the aspect ratio",
+      "options": [
+        {
+          "label": "9:16 vertical",
+          "smartPick": true
+        },
+        {
+          "label": "1:1 square"
+        },
+        {
+          "label": "4:5 portrait"
+        },
+        {
+          "label": "16:9 wide"
+        }
+      ],
+      "default": "9:16 vertical",
+      "promptLine": "Aspect ratio: {value}"
+    },
+    {
+      "id": "video.length",
+      "text": "How long?",
+      "weight": 8,
+      "tip": "the length",
+      "options": [
+        {
+          "label": "6 s",
+          "value": "6 seconds"
+        },
+        {
+          "label": "15 s",
+          "value": "15 seconds",
+          "smartPick": true
+        },
+        {
+          "label": "30 s",
+          "value": "30 seconds"
+        },
+        {
+          "label": "60 s",
+          "value": "60 seconds"
+        },
+        {
+          "label": "2 to 3 min",
+          "value": "2 to 3 minutes"
+        }
+      ],
+      "default": "15 seconds",
+      "promptLine": "Length: {value}"
+    },
+    {
+      "id": "video.style",
+      "text": "What style?",
+      "weight": 6,
+      "tip": "the style",
+      "options": [
+        {
+          "label": "Live action"
+        },
+        {
+          "label": "Animation"
+        },
+        {
+          "label": "Cinematic",
+          "smartPick": true
+        },
+        {
+          "label": "UGC selfie style"
+        },
+        {
+          "label": "Motion graphics"
+        },
+        {
+          "label": "Slideshow"
+        }
+      ],
+      "default": "Cinematic",
+      "promptLine": "Style: {value}"
+    },
+    {
+      "id": "video.sound",
+      "text": "What about sound?",
+      "weight": 5,
+      "tip": "the sound",
+      "options": [
+        {
+          "label": "Music plus captions",
+          "smartPick": true
+        },
+        {
+          "label": "Voiceover"
+        },
+        {
+          "label": "Music only"
+        },
+        {
+          "label": "Captions only"
+        },
+        {
+          "label": "Dialogue"
+        },
+        {
+          "label": "Silent with captions"
+        }
+      ],
+      "default": "Music plus captions",
+      "promptLine": "Sound: {value}"
+    },
+    {
+      "id": "video.hook",
+      "text": "How should it open?",
+      "help": "The first 2 seconds decide if people keep watching.",
+      "weight": 5,
+      "tip": "the opening hook",
+      "showIf": {
+        "video.platform": {
+          "not": [
+            "TV or big screen"
+          ]
+        }
+      },
+      "options": [
+        {
+          "label": "Bold question",
+          "smartPick": true
+        },
+        {
+          "label": "Surprising fact"
+        },
+        {
+          "label": "Before and after"
+        },
+        {
+          "label": "Straight to the offer"
+        }
+      ],
+      "default": "Bold question",
+      "promptLine": "Opening hook: {value}"
+    },
+    {
+      "id": "video.cta",
+      "text": "Call to action",
+      "help": "What should viewers do at the end?",
+      "weight": 3,
+      "tip": "a call to action",
+      "showIf": {
+        "core.purpose": {
+          "not": [
+            "Personal use",
+            "Entertain"
+          ]
+        }
+      },
+      "options": [
+        {
+          "label": "Sign up",
+          "smartPick": true
+        },
+        {
+          "label": "Visit"
+        },
+        {
+          "label": "Call"
+        },
+        {
+          "label": "Shop"
+        },
+        {
+          "label": "Follow"
+        },
+        {
+          "label": "None"
+        }
+      ],
+      "default": "One clear next step that fits the purpose",
+      "promptLine": "Call to action: {value}"
+    },
+    {
+      "id": "video.tool",
+      "text": "Which tool is it for?",
+      "help": "So the prompt suits how it'll be made.",
+      "weight": 3,
+      "tip": "the tool",
+      "options": [
+        {
+          "label": "Runway"
+        },
+        {
+          "label": "Sora"
+        },
+        {
+          "label": "Veo"
+        },
+        {
+          "label": "Kling"
+        },
+        {
+          "label": "A human editor",
+          "smartPick": true
+        }
+      ],
+      "default": "Any tool (keep it tool-neutral)",
+      "promptLine": "Made with: {value}",
+      "omitInDirect": true
+    }
+  ],
+  "direct": {
+    "when": {
+      "video.tool": [
+        "Runway",
+        "Sora",
+        "Veo",
+        "Kling"
+      ]
+    },
+    "closing": "Generate the video now. Where something isn't specified, make a sensible choice."
+  }
+}

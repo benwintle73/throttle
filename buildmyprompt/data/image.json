@@ -1,0 +1,229 @@
+{
+  "id": "image",
+  "role": "You are a senior graphic designer and art director.",
+  "ideaExamples": [
+    "A logo for a 24/7 gym called No Limits",
+    "A poster for our Saturday market",
+    "A product photo of our new protein shake"
+  ],
+  "outputLine": "one ready-to-paste image prompt (subject, composition, style, lighting, colours, any text and size), written the way the named tool works best, then two alternative versions.",
+  "questions": [
+    {
+      "id": "image.kind",
+      "text": "What kind of image?",
+      "weight": 10,
+      "tip": "the kind of image",
+      "options": [
+        {
+          "label": "Logo",
+          "sets": {
+            "image.size": "Square 1:1"
+          }
+        },
+        {
+          "label": "Social post graphic",
+          "smartPick": true,
+          "sets": {
+            "image.size": "Portrait 4:5"
+          }
+        },
+        {
+          "label": "Poster or flyer",
+          "sets": {
+            "image.size": "A4 print"
+          }
+        },
+        {
+          "label": "Product photo",
+          "sets": {
+            "image.size": "Square 1:1"
+          }
+        },
+        {
+          "label": "Illustration"
+        },
+        {
+          "label": "Icon",
+          "sets": {
+            "image.size": "Square 1:1"
+          }
+        },
+        {
+          "label": "T-shirt design",
+          "sets": {
+            "image.size": "Square 1:1"
+          }
+        }
+      ],
+      "default": "Social post graphic",
+      "promptLine": "Type: {value}"
+    },
+    {
+      "id": "image.size",
+      "text": "Size or shape",
+      "weight": 7,
+      "tip": "the size",
+      "options": [
+        {
+          "label": "Square 1:1",
+          "smartPick": true
+        },
+        {
+          "label": "Portrait 4:5"
+        },
+        {
+          "label": "Story 9:16"
+        },
+        {
+          "label": "Wide 16:9"
+        },
+        {
+          "label": "A4 print"
+        }
+      ],
+      "default": "Square 1:1",
+      "promptLine": "Size: {value}"
+    },
+    {
+      "id": "image.style",
+      "text": "Visual style",
+      "weight": 8,
+      "tip": "the visual style",
+      "options": [
+        {
+          "label": "Photo-real"
+        },
+        {
+          "label": "Flat illustration"
+        },
+        {
+          "label": "3D render"
+        },
+        {
+          "label": "Minimal",
+          "smartPick": true
+        },
+        {
+          "label": "Retro"
+        },
+        {
+          "label": "Hand-drawn"
+        }
+      ],
+      "default": "Minimal",
+      "promptLine": "Visual style: {value}"
+    },
+    {
+      "id": "image.colours",
+      "text": "Colours",
+      "help": "Pick one, or type your brand colours.",
+      "weight": 5,
+      "tip": "the colours",
+      "options": [
+        {
+          "label": "Brand colours",
+          "prefill": "Brand colours: "
+        },
+        {
+          "label": "Bright",
+          "smartPick": true
+        },
+        {
+          "label": "Dark and moody"
+        },
+        {
+          "label": "Black and white"
+        },
+        {
+          "label": "Pastel"
+        }
+      ],
+      "default": "Colours that suit the purpose and audience",
+      "promptLine": "Colours: {value}"
+    },
+    {
+      "id": "image.text",
+      "text": "Text on the image",
+      "help": "AI images handle short text best.",
+      "weight": 5,
+      "tip": "the text on the image",
+      "showIf": {
+        "image.kind": {
+          "not": [
+            "Product photo"
+          ]
+        }
+      },
+      "options": [
+        {
+          "label": "None",
+          "value": "None",
+          "smartPick": true,
+          "promptLine": "No text on the image"
+        },
+        {
+          "label": "Headline only",
+          "prefill": "Headline: "
+        },
+        {
+          "label": "Headline plus details",
+          "prefill": "Headline: \nDetails: "
+        }
+      ],
+      "default": "None",
+      "promptLine": "Text on the image, spelled exactly as written: {value}"
+    },
+    {
+      "id": "image.include",
+      "text": "Must include",
+      "help": "Pick as many as fit.",
+      "multi": true,
+      "weight": 5,
+      "section": "limits",
+      "tip": "what it must include",
+      "options": [
+        {
+          "label": "Product"
+        },
+        {
+          "label": "Person"
+        },
+        {
+          "label": "Logo"
+        },
+        {
+          "label": "Location"
+        }
+      ],
+      "default": "Whatever shows the idea best",
+      "promptLine": "Must include: {value}"
+    },
+    {
+      "id": "image.tool",
+      "text": "Which tool is it for?",
+      "weight": 4,
+      "tip": "the tool",
+      "options": [
+        {
+          "label": "Midjourney"
+        },
+        {
+          "label": "ChatGPT images",
+          "smartPick": true
+        },
+        {
+          "label": "Canva"
+        },
+        {
+          "label": "Firefly"
+        }
+      ],
+      "default": "Any image tool (keep it tool-neutral)",
+      "promptLine": "Made with: {value}",
+      "omitInDirect": true
+    }
+  ],
+  "direct": {
+    "closing": "Generate the image now. Don't write a prompt or ask me questions first; where something isn't specified, make a sensible choice."
+  }
+}
