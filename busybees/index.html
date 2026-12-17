@@ -4,6 +4,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Busy Bees</title>
 <meta name="claude:search" content="Busy Bees is a cozy colour-sorting puzzle game. Tap a stack to move it into a slot; its bees fly out of the hive, pick up exposed cubes of their colour from a pixel-art picture and carry them home. Keep the five slots from jamming and clear the whole picture. Similar to pixel flow and colony sorting puzzles.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Busy Bees">
+<meta name="theme-color" content="#ffc83a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--ink:#5a3416;--btn:#4f7fd6}
@@ -68,6 +74,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <p class="tag">Tap a stack, send the bees, clear the picture.</p>
   <button class="b3d green" id="play" style="width:220px;height:66px;font-size:28px">Play</button>
   <div class="lvls" id="lvls"></div>
+  <p class="tag" id="ver" style="font-size:14px;opacity:.7"></p>
  </div>
 </div>
 <div class="ov" id="mod"><div class="panel"><div class="ph" id="mh">Pause</div><button class="x" id="mx" aria-label="Close">&times;</button><div class="pb" id="mb"></div></div></div>
@@ -86,6 +93,7 @@ const ARTS=[
 {name:'Flower',px:["....ppp.......","...ppppp.ppp..","...ppppppppp..",".pppppyyyppp..","ppppyyyyyyppp.","ppppyyoyyyppp.",".pppyyyyyppp..","..pppyyyppppp.","...pppppppppp.","....ppp.gppp..",".......gg.....","..llg..g......","...lggg.......","......g......."]},
 {name:'Fish',px:["......bbb.......","....bbbbbbb...bb","..bbbbbbbbbb.bbb",".bbwkbbbbbbbbbbb","bbbkkbbbbBbbbbb.","bbbbbbbbBbbbbbb.",".bbbbbbbbbbbbbbb","..BBBBBBBBBB.bbb","....BBBBBBB...bb","......BBB......."]}
 ];
+const VERSION='1.1';
 const NL=ARTS.length*2,M=1.2,VB=10,DI=.32;
 let save={lvl:0,max:0,snd:true,vib:true};
 try{Object.assign(save,JSON.parse(localStorage.getItem('busybees')||'{}'))}catch(e){}
@@ -110,7 +118,7 @@ function first(gr,W,H,ln){
  else{for(let x=W-1;x>=0;x--)if(gr[ln.i][x])return[x,ln.i]}
  return null}
 function exposed(gr,W,H,lines){const o=[];for(const ln of lines){const f=first(gr,W,H,ln);if(f)o.push({x:f[0],y:f[1],ln})}return o}
-function peel(gr,W,H,G,c,max){let t=0;while(t<max){const ex=exposed(gr,W,H,G.lines).filter(e=>gr[e.y][e.x]===c);if(!ex.length)break;for(const e of ex){if(t>=max)break;if(gr[e.y][e.x]===c){gr[e.y][e.x]=null;t++}}}return t}
+function peel(gr,W,H,G,c,max,log){let t=0;while(t<max){const ex=exposed(gr,W,H,G.lines).filter(e=>gr[e.y][e.x]===c);if(!ex.length)break;for(const e of ex){if(t>=max)break;if(gr[e.y][e.x]===c){gr[e.y][e.x]=null;t++;if(log)log.push(e.y*W+e.x)}}}return t}
 function occ(q,seq){const col=q.map(c=>c.slice()),got=new Set();let mx=0;
  for(const it of seq){if(!got.has(it.id)){const k=col.findIndex(c=>c.some(o=>o.id===it.id));for(;;){const o=col[k].shift();got.add(o.id);if(o.id===it.id)break}}
   let n=0;got.forEach(id=>{if(id>=it.id)n++});mx=Math.max(mx,n)}
@@ -125,21 +133,32 @@ function build(li){
   const cnt={};for(const e of exposed(g,W,H,G.lines)){const c=g[e.y][e.x];cnt[c]=(cnt[c]||0)+1}
   const cand=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(!cand.length)break;
   const c=cand[(cand.length>1&&R()<.35)?1:0],full=peel(cp(g),W,H,G,c,1e9);
-  const cap=R()<.5?full:Math.min(full,8+Math.floor(R()*30));
-  const n=peel(g,W,H,G,c,Math.max(1,cap));seq.push({c,n,id:seq.length});left-=n;
+  const cap=li<2?(R()<.5?full:Math.min(full,8+Math.floor(R()*30))):(R()<.7?Math.min(full,5+Math.floor(R()*(li<7?18:14))):full);
+  const log=[];const n=peel(g,W,H,G,c,Math.max(1,cap),log);seq.push({c,n,id:seq.length,log});left-=n;
  }
- const ns=li<ARTS.length?5:4;let Q=null;
- for(let a=0;a<400&&!Q;a++){const q=[[],[],[]];seq.forEach(o=>q[Math.floor(R()*3)].push(o));if(q.every(c=>c.length)&&occ(q,seq)<=ns-1)Q=q}
+ const ns=li<ARTS.length?5:4;let Q=null,bq=-1;
+ for(let a=0;a<500;a++){const q=[[],[],[]];seq.forEach(o=>q[Math.floor(R()*3)].push(o));if(!q.every(c=>c.length))continue;const o=occ(q,seq);if(o>ns-1)continue;
+  if(li<2){Q=q;break}const sc=o+R()*.5;if(sc>bq){bq=sc;Q=q}}
  if(!Q){Q=[[],[],[]];seq.forEach((o,j)=>Q[j%3].push(o))}
- return{art,W,H,grid,G,Q,seq,ns};
+ const wax=new Map(),keys=new Set(),ng=li>=8?2:li>=3?1:0,N=seq.length,used=[];
+ for(let k=0;k<ng;k++){const cand=[];for(let m=Math.floor(N*.15);m<Math.floor(N*.75);m++)if(seq[m+1]&&seq[m+1].n>=3&&used.every(u=>Math.abs(u-m)>2)&&!seq.slice(Math.max(0,m-3),m+1).some(o=>o.c===seq[m+1].c))cand.push(m);
+  if(!cand.length)break;const m=cand[Math.floor(R()*cand.length)];used.push(m);keys.add(seq[m].id);for(const i of seq[m+1].log)wax.set(i,seq[m].id)}
+ const mp=li>=7?.45:li>=2?.3:0;Q.forEach(col=>col.forEach((o,r)=>{o.myst=r>0&&R()<mp;o.key=keys.has(o.id)}));
+ return{art,W,H,grid,G,Q,seq,ns,wax};
 }
 
 let S,speed=1,cw=0,ch=0,dpr=1,cs,ox,oy,ss,sx,sy,tl,gap,qx,qy,hits=[];
+const TIPS=[[0,'How to play','Tap a front stack to put it in a slot. Its bees fly out and bring home cubes of that colour, but only cubes nothing is covering. A stack whose colour is buried just sits there sleeping and wastes a slot.'],
+ [2,'Mystery stacks','Stacks marked ? hide their colour until they reach the front. Plan ahead and keep a slot spare.'],
+ [3,'Wax seals','Some cubes are sealed in wax. Bees can\'t take them until the stack wearing the matching wax badge has sent out all its bees.'],
+ [7,'Four slots','From here on you only get four slots. Every wrong tap counts.']];
+function tip(li){const t=TIPS.find(x=>x[0]===li);save.seen=save.seen||[];if(!t||save.seen.includes(li))return;save.seen.push(li);store();S.paused=true;
+ modal(t[1],`<p class="msg">${t[2]}</p><button class="b3d green" id="mOk">Got it</button>`,false);$('mOk').onclick=closeM}
 function start(li){
  const L=build(li);
- S={li,...L,slots:Array(L.ns).fill(null),ants:[],res:new Set(),parts:[],t:0,paused:false,end:0,boost:1,hints:2,hint:null,shake:0,cells:L.grid.flat().filter(Boolean).length};
+ S={li,...L,slots:Array(L.ns).fill(null),ants:[],res:new Set(),parts:[],t:0,paused:false,end:0,boost:1,hints:2,hint:null,shake:0,cells:L.grid.flat().filter(Boolean).length,wax:new Map(L.wax)};
  window.__S=S;
- $('lt').textContent='Level '+(li+1);ub();
+ $('lt').textContent='Level '+(li+1);ub();setTimeout(()=>{if(S.li===li&&!$('home').classList.contains('show'))tip(li)},50);
 }
 function ub(){$('nSlot').textContent=S.boost;$('bSlot').disabled=!S.boost;$('nHint').textContent=S.hints;$('bHint').disabled=!S.hints}
 
@@ -170,12 +189,15 @@ function bee(x,y,ang,k,t,ph,carry){
  ctx.strokeStyle='#2b2130';ctx.lineWidth=Math.max(1,k*.05);ctx.lineCap='round';ctx.beginPath();ctx.moveTo(k*.4,-k*.08);ctx.quadraticCurveTo(k*.55,-k*.2,k*.6,-k*.14);ctx.moveTo(k*.4,k*.08);ctx.quadraticCurveTo(k*.55,k*.2,k*.6,k*.14);ctx.stroke();
  ctx.restore();
 }
-function stack(x,y,w,u,front){const c=PAL[u.c],th=front?w*.18:w*.1;
+function hex(x,y,r,f){ctx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/3*i+Math.PI/6;ctx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}ctx.closePath();ctx.fillStyle=f;ctx.fill()}
+function stack(x,y,w,u,front,hide,dim){const c=hide?'#9a8f86':PAL[u.c],th=front?w*.18:w*.1;ctx.save();if(dim)ctx.globalAlpha=.55;
  ctx.fillStyle=shade(c,-.45);rr(x,y+th,w,w*.82,w*.18);ctx.fill();
  ctx.fillStyle=c;rr(x,y,w,w*.82,w*.18);ctx.fill();
  ctx.fillStyle='rgba(255,255,255,.22)';rr(x+w*.08,y+w*.06,w*.5,w*.12,w*.06);ctx.fill();
  if(front){ctx.lineWidth=3;ctx.strokeStyle='#fff';rr(x-2,y-2,w+4,w*.82+th+4,w*.2);ctx.stroke()}
- label(u.n,x+w/2,y+w*.42,w*.42)}
+ label(hide?'?':u.n,x+w/2,y+w*.42,w*.42);
+ if(u.key&&!hide){hex(x+w*.88,y+w*.08,w*.17,'#a8650c');hex(x+w*.88,y+w*.08,w*.12,'#f6b21f')}
+ ctx.restore();if(dim)label('Zz',x+w*.8,y+w*.05,w*.22)}
 
 function lay(){
  const n=S.slots.length;
@@ -201,7 +223,8 @@ function draw(){
   for(const[oy2,w]of[[-.62,.5],[-.15,.85],[.35,1]]){ctx.fillStyle='#f0a91f';rr(hx-r*w,hy+oy2*r-r*.28,r*2*w,r*.56,r*.28);ctx.fill();ctx.fillStyle='#ffc94a';rr(hx-r*w+2,hy+oy2*r-r*.28,r*2*w-4,r*.3,r*.15);ctx.fill()}
   ctx.fillStyle='#4a2a0c';ell(hx,hy+r*.3,r*.28,r*.22)}
  // cubes
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=S.grid[y][x];if(c)cube(X(x),Y(y),cs,PAL[c])}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=S.grid[y][x];if(!c)continue;cube(X(x),Y(y),cs,PAL[c]);
+  if(S.wax.has(y*W+x)){ctx.fillStyle='rgba(246,178,31,.82)';rr(X(x),Y(y),cs,cs*.95,cs*.2);ctx.fill();hex(X(x)+cs/2,Y(y)+cs*.45,cs*.28,'rgba(255,235,160,.9)')}}
  // bees
  for(const a of S.ants){const k=cs*1.15;
   if(a.st===2){const e=Math.min(1,a.t/.18),z=cs*(1-.4*e);bee(X(a.px),Y(a.py)-cs*.3,a.ang,k,S.t,a.ph,null);cube(X(a.px)-z/2,Y(a.py)-z/2,z,PAL[a.c])}
@@ -209,10 +232,10 @@ function draw(){
  // slots
  const shx=S.shake>S.t?Math.sin(S.t*60)*5:0;
  S.slots.forEach((u,i)=>{const x=sx+i*(ss+8)+shx;ctx.fillStyle='rgba(120,60,20,.18)';rr(x,sy+4,ss,ss,ss*.16);ctx.fill();ctx.fillStyle='#fff';rr(x,sy,ss,ss,ss*.16);ctx.fill();
-  if(u)stack(x+ss*.04,sy+ss*.02,ss*.92,u,false)});
+  if(u)stack(x+ss*.04,sy+ss*.02,ss*.92,u,false,false,u.idle&&u.cd<=0)});
  // queue
  for(let j=0;j<3;j++){const col=S.Q[j];for(let r=col.length-1;r>=0;r--){const x=qx+j*(tl+gap),y=qy+r*(tl*.9+gap*.5);if(y>ch)continue;
-   stack(x,y,tl,col[r],r===0);
+   if(r===0)col[r].myst=false;stack(x,y,tl,col[r],r===0,col[r].myst);
    if(S.hint&&S.hint.j===j&&r===0&&S.t<S.hint.until){ctx.lineWidth=5;ctx.strokeStyle=`rgba(255,210,40,${.5+.5*Math.sin(S.t*10)})`;rr(x-6,y-6,tl+12,tl+12,tl*.24);ctx.stroke()}
    if(r===0)hits.push({x,y,w:tl,h:tl,f:()=>tapQ(j)})}}
  // particles
@@ -230,12 +253,12 @@ function update(dt){
  const d=dt*speed,G=S.G,W=S.W;let can=false,ex=null;
  S.slots.forEach((u,i)=>{if(!u)return;u.cd-=d;
   ex=ex||exposed(S.grid,W,S.H,G.lines);
-  const op=ex.filter(e=>S.grid[e.y][e.x]===u.c&&!S.res.has(e.y*W+e.x));
-  if(op.length)can=true;
+  const op=ex.filter(e=>S.grid[e.y][e.x]===u.c&&!S.res.has(e.y*W+e.x)&&!S.wax.has(e.y*W+e.x));
+  u.idle=!op.length;if(op.length)can=true;
   if(u.cd<=0&&op.length){const P0=G.pts[0];let b=null,bd=1e9;for(const e of op){const dd=Math.hypot(e.x+.5-P0[0],e.y+.5-P0[1])+Math.random()*3;if(dd<bd){bd=dd;b=e}}
    S.res.add(b.y*W+b.x);
    S.ants.push({c:u.c,x:b.x,y:b.y,st:-1,t:0,px:(sx+i*(ss+8)+ss/2-ox)/cs,py:(sy+ss*.2-oy)/cs,hx:P0[0],hy:P0[1],bend:(Math.random()-.5)*6,ang:-Math.PI/2,ph:Math.random()*6});
-   u.n--;u.cd=DI;if(u.n<=0)S.slots[i]=null}});
+   u.n--;u.cd=DI;if(u.n<=0){S.slots[i]=null;if(u.key)melt(u.id)}}});
  for(const a of S.ants){
   if(a.st===-1){const dx=a.hx-a.px,dy=a.hy-a.py,L=Math.hypot(dx,dy),m=VB*d;a.ang=Math.atan2(dy,dx);if(L<=m){a.px=a.hx;a.py=a.hy;a.st=0;a.u=0;a.len=Math.hypot(a.x+.5-a.hx,a.y+.5-a.hy)*1.15+.1}else{a.px+=dx/L*m;a.py+=dy/L*m}}
   else if(a.st===0||a.st===3){a.u+=VB*d/a.len;const out=a.st===0,u=Math.min(1,a.u),f=out?u:1-u,q=bez(a,f),q2=bez(a,Math.min(1,Math.max(0,f+(out?.02:-.02))));
@@ -249,6 +272,7 @@ function update(dt){
  if(!S.ants.length&&!can&&S.cells>0&&(!S.slots.includes(null)||S.Q.every(c=>!c.length)))lose();
 }
 
+function melt(id){let n=0;for(const[i,k]of[...S.wax])if(k===id){S.wax.delete(i);n++;const x=i%S.W,y=Math.floor(i/S.W);burst(ox+(x+.5)*cs,oy+(y+.5)*cs,'#f6b21f',3)}if(n){sfx.win();vib(20)}}
 function bez(a,t){const x0=a.hx,y0=a.hy,x1=a.x+.5,y1=a.y+.5,dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy)||1,cx=(x0+x1)/2-dy/L*a.bend,cy=(y0+y1)/2+dx/L*a.bend,m=1-t;return{x:m*m*x0+2*m*t*cx+t*t*x1,y:m*m*y0+2*m*t*cy+t*t*y1}}
 function tapQ(j){if(S.end||S.paused||!S.Q[j].length)return;const i=S.slots.indexOf(null);
  if(i<0){S.shake=S.t+.3;vib(30);sfx.slot();return}
@@ -294,6 +318,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')pause();if(['1','2',
 const ro=new ResizeObserver(()=>{const r=cv.getBoundingClientRect();dpr=Math.min(3,window.devicePixelRatio||1);cw=r.width;ch=r.height;cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)});ro.observe(cv);
 let last=performance.now();
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;requestAnimationFrame(loop);try{if(S&&!$('home').classList.contains('show'))update(dt);draw()}catch(e){console.error(e)}}
+$('ver').textContent='v'+VERSION;
+let newVer=null;
+const idle=()=>$('home').classList.contains('show')||(S&&S.end);
+const reload=()=>location.replace(location.pathname+'?v='+encodeURIComponent(newVer)+location.hash);
+async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
+ if(v&&v!==VERSION&&new URLSearchParams(location.search).get('v')!==v){newVer=v;if(idle())reload()}}catch(e){}}
+setInterval(()=>{if(newVer&&idle())reload()},2000);
+checkUpdate();setInterval(checkUpdate,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 start(Math.min(save.lvl,NL-1));home();requestAnimationFrame(loop);
 }
 </script>
