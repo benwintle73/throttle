@@ -99,7 +99,7 @@ const gen=(n,f)=>Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>f(x,y
 ARTS.push({name:'Gem',px:gen(15,(x,y)=>{const d=Math.abs(x-7)+Math.abs(y-7);return d>7?'.':'kbBmMyow'[7-d]})},
  {name:'Target',px:gen(16,(x,y)=>{const r=Math.hypot(x-7.5,y-7.5);return r>8?'.':'kRrpwlgy'[Math.min(7,Math.floor(8-r))]})},
  {name:'Quilt',px:gen(14,(x,y)=>{const d=Math.min(x,y,13-x,13-y),q=(x<7?0:1)+(y<7?0:2);return['kkkk','rbyg','rbyg','wwww','ogbp','ogbp','yyyy'][d][q]})});
-const VERSION='3.0';
+const VERSION='3.1';
 const NL=2500,M=1.2,VB=10,DI=.26;
 let save={lvl:0,max:0,snd:true,vib:true};
 try{Object.assign(save,JSON.parse(localStorage.getItem('busybees')||'{}'))}catch(e){}
@@ -233,7 +233,9 @@ function start(li){
  window.__S=S;if(mTune!==li%TUNES.length){mTune=li%TUNES.length;mStep=0}
  $('lt').textContent='Level '+(li+1);ub();setTimeout(()=>{if(S.li===li&&!$('home').classList.contains('show'))tip(li)},50);
 }
-function ub(){$('nSlot').textContent=S.boost;$('bSlot').disabled=!S.boost;$('nHint').textContent=S.hints;$('bHint').disabled=!S.hints}
+const nB=()=>S.boost+(save.xs||0),nH=()=>S.hints+(save.xh||0);
+function useB(){if(S.boost)S.boost--;else{save.xs--;store()}}
+function ub(){$('nSlot').textContent=nB();$('bSlot').disabled=!nB();$('nHint').textContent=nH();$('bHint').disabled=!nH()}
 
 /* audio + haptics */
 let AC;
@@ -393,17 +395,41 @@ function picCanvas(){const a=S.art,W=S.W,H=S.H,z=Math.floor(Math.min(220/W,180/H
 function win(){sfx.win();vib([20,40,20]);burst(cw/2,-10,null,90,true);save.max=Math.max(save.max,S.li+1);save.lvl=Math.min(NL-1,S.li+1);store();
  modal('Level complete!',`<p class="msg">You uncovered the <b>${S.art.name}</b>.</p><div id="pw"></div><div class="row"><button class="b3d red" id="mHome">Home</button><button class="b3d green" id="mNext">${S.li+1<NL?'Next':'Replay'}</button></div>`,false);
  $('pw').appendChild(picCanvas());$('pw').style.display='grid';
- $('mHome').onclick=()=>{closeM();home()};$('mNext').onclick=()=>{closeM();start(Math.min(NL-1,S.li+1))}}
+ $('mHome').onclick=()=>{closeM();home()};$('mNext').onclick=()=>{closeM();const nl=Math.min(NL-1,S.li+1);if((S.li+1)%3===0&&S.li+1<NL)bonusIntro(nl);else start(nl)}}
+/* Honey Run bonus round */
+let B=null;const HP=10,SP2=25;
+function bonusUI(on){$('bot').style.display=on?'none':'';$('pz').style.visibility=$('spd').style.visibility=on?'hidden':'';if(on)$('lt').textContent='Honey Run'}
+function bonusIntro(nl){S.paused=true;modal('Honey Run',`<p class="msg">Bonus flight! Tap to flap between the flower stems and catch honey drops. One life, 30 seconds. Honey buys extra hints and slots.</p><div class="row"><button class="b3d" id="mSkip">Skip</button><button class="b3d green" id="mFly">Fly</button></div>`,false);
+ $('mSkip').onclick=()=>{closeM();start(nl)};$('mFly').onclick=()=>{$('mod').classList.remove('show');bonusUI(true);B={nl,y:0,vy:0,go:false,over:0,t:0,score:0,dist:0,stems:[],next:260,init:false};window.__B=B}}
+function flap(){if(!B||B.over)return;B.go=true;B.vy=-400;sfx.tap()}
+function shop(){const h=save.honey||0;modal('Honey Run',`<p class="msg">${B.msg} You caught <b>${B.score}</b> honey.<br>Honey jar: <b>${h}</b>${B.score>=(save.best||0)&&B.score?' &middot; new best flight!':''}</p><button class="b3d" id="bh"${h<HP||(save.xh||0)>=3?' disabled style="opacity:.5"':''}>Extra hint &middot; ${HP} honey (have ${save.xh||0}/3)</button><button class="b3d" id="bs"${h<SP2||(save.xs||0)>=1?' disabled style="opacity:.5"':''}>Extra slot &middot; ${SP2} honey (have ${save.xs||0}/1)</button><button class="b3d green" id="mGo">Next level</button>`,false);
+ $('bh').onclick=()=>{save.honey-=HP;save.xh=(save.xh||0)+1;store();shop()};$('bs').onclick=()=>{save.honey-=SP2;save.xs=(save.xs||0)+1;store();shop()};
+ $('mGo').onclick=()=>{const nl=B.nl;B=null;bonusUI(false);$('mod').classList.remove('show');start(nl)}}
+function endB(msg){if(B.over)return;B.over=1e-3;B.msg=msg;save.honey=(save.honey||0)+B.score;save.best=Math.max(save.best||0,B.score);store();if(msg[0]==='O'){sfx.lose();vib(40)}else sfx.win();setTimeout(shop,700)}
+function updB(dt){if(!B.init){B.y=ch*.45;B.init=true}if(B.over){B.over+=dt;B.vy+=1400*dt;B.y=Math.min(ch-20,B.y+B.vy*dt);return}if(!B.go)return;
+ B.t+=dt;B.vy+=1400*dt;B.y+=B.vy*dt;const v=150+B.t*2,dx=v*dt;B.dist+=dx;B.next-=dx;
+ if(B.next<=0){const gap=Math.max(150,200-B.t*1.5),gy=70+Math.random()*(ch-140-gap);B.stems.push({x:cw+40,gy,gap,got:false,c:'rpbmyoP'[Math.floor(Math.random()*7)]});B.next=230}
+ const bx=cw*.3;for(const p of B.stems){p.x-=dx;if(!p.got&&p.x<bx){p.got=true;B.score++;sfx.take(B.score);buzz()}
+  if(Math.abs(p.x-bx)<23+11&&(B.y-11<p.gy||B.y+11>p.gy+p.gap))return endB('Ouch!')}
+ B.stems=B.stems.filter(p=>p.x>-60);if(B.y<8||B.y>ch-12)return endB('Ouch!');if(B.t>=30)endB('Time is up!')}
+function drawB(){ctx.setTransform(dpr,0,0,dpr,0,0);const g=ctx.createLinearGradient(0,0,0,ch);g.addColorStop(0,'#bfe9ff');g.addColorStop(1,'#fff3b8');ctx.fillStyle=g;ctx.fillRect(0,0,cw,ch);
+ ctx.fillStyle='#bfe38a';for(let i=0;i<4;i++)ell(((i*170-B.dist*.3)%(cw+240)+cw+240)%(cw+240)-120,ch+10,140,60);
+ for(const p of B.stems){ctx.fillStyle='#2f9e57';rr(p.x-7,p.gy+p.gap+18,14,ch,6);ctx.fill();rr(p.x-7,-10,14,p.gy-8,6);ctx.fill();
+  ctx.fillStyle='#38c060';ell(p.x-16,p.gy+p.gap+60,14,6);ell(p.x+16,p.gy+p.gap+95,14,6);ell(p.x+16,p.gy-60,14,6);
+  cell(p.x-23,p.gy+p.gap-2,46,p.c);cell(p.x-23,p.gy-44,46,p.c);
+  if(!p.got){hex(p.x,p.gy+p.gap/2,11,'#a8650c');hex(p.x,p.gy+p.gap/2,8,'#f6b21f')}}
+ bee(cw*.3,B.y,Math.max(-.5,Math.min(1.2,B.vy/500)),34,S.t+=1/60,1,null,null);
+ label(String(B.score),cw/2,40,40);label(Math.max(0,Math.ceil(30-B.t))+'s',cw-36,28,18);if(!B.go)label('Tap to flap',cw/2,ch*.62,26)}
 function lose(){S.end=2;sfx.lose();vib(60);
- modal('Out of moves!',`<p class="msg">Every slot is full and no bee can reach a flower of its colour.</p>${S.boost?'<button class="b3d green" id="mCont">Add a slot &amp; keep going</button>':''}<button class="b3d" id="mRetry">Retry</button>`,false);
- if(S.boost)$('mCont').onclick=()=>{S.boost--;S.slots.push(null);S.end=0;ub();closeM()};
+ modal('Out of moves!',`<p class="msg">Every slot is full and no bee can reach a flower of its colour.</p>${nB()?'<button class="b3d green" id="mCont">Add a slot &amp; keep going</button>':''}<button class="b3d" id="mRetry">Retry</button>`,false);
+ if(nB())$('mCont').onclick=()=>{useB();S.slots.push(null);S.end=0;ub();closeM()};
  $('mRetry').onclick=()=>{closeM();start(S.li)}}
 $('mx').onclick=closeM;
 
 let pg=0;
 function page(){const a=pg*20;$('lvls').innerHTML=Array.from({length:20},(_,k)=>{const i=a+k;return`<button class="lv${i<save.max?' done':''}" data-l="${i}"${i>save.max?' disabled':''}>${i+1}</button>`}).join('');
  $('pgL').textContent=`Levels ${a+1}–${a+20} of ${NL}`;$('pgP').disabled=pg===0;$('pgN').disabled=pg>=NL/20-1}
-function home(){pg=Math.floor(Math.min(save.lvl,NL-1)/20);page();
+function home(){$('ver').textContent='v'+VERSION+' · Honey '+(save.honey||0)+' · Best flight '+(save.best||0);pg=Math.floor(Math.min(save.lvl,NL-1)/20);page();
  $('play').textContent='Play Level '+(Math.min(save.lvl,NL-1)+1);
  $('home').classList.add('show')}
 $('pgP').onclick=()=>{pg--;page()};$('pgN').onclick=()=>{pg++;page()};
@@ -412,19 +438,19 @@ $('play').onclick=()=>{$('home').classList.remove('show');start(Math.min(save.lv
 
 $('pz').onclick=pause;
 $('spd').onclick=e=>{$('spd').classList.remove('nudge');speed=speed===1?2:1;$('spd').classList.toggle('on',speed===2)};
-$('bSlot').onclick=()=>{if(!S||S.end||!S.boost)return;S.boost--;S.slots.push(null);ub();sfx.slot()};
-$('bHint').onclick=()=>{if(!S||S.end||!S.hints)return;let best=null;
+$('bSlot').onclick=()=>{if(!S||S.end||!nB())return;useB();S.slots.push(null);ub();sfx.slot()};
+$('bHint').onclick=()=>{if(!S||S.end||!nH())return;let best=null;
  S.Q.forEach((col,j)=>col.forEach(o=>{if(!best||o.id<best.id)best={id:o.id,j}}));
- if(best){S.hint={j:best.j,until:S.t+3};S.hints--;ub()}};
-cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;for(const h of hits)if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){h.f();break}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')pause();if(['1','2','3'].includes(e.key)&&S)tapQ(+e.key-1)});
+ if(best){S.hint={j:best.j,until:S.t+3};if(S.hints)S.hints--;else{save.xh--;store()}ub()}};
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(B){flap();return}for(const h of hits)if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){h.f();break}});
+document.addEventListener('keydown',e=>{if(B){if(e.key===' ')flap();return}if(e.key==='Escape')pause();if(['1','2','3'].includes(e.key)&&S)tapQ(+e.key-1)});
 
 const ro=new ResizeObserver(()=>{const r=cv.getBoundingClientRect();dpr=Math.min(3,window.devicePixelRatio||1);cw=r.width;ch=r.height;cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr)});ro.observe(cv);
 let last=performance.now();
-function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;requestAnimationFrame(loop);try{if(S&&!$('home').classList.contains('show'))update(dt);draw()}catch(e){console.error(e)}}
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;requestAnimationFrame(loop);try{if(B){updB(dt);drawB()}else{if(S&&!$('home').classList.contains('show'))update(dt);draw()}}catch(e){console.error(e)}}
 $('ver').textContent='v'+VERSION;
 let newVer=null;
-const idle=()=>$('home').classList.contains('show')||(S&&S.end);
+const idle=()=>!B&&($('home').classList.contains('show')||(S&&S.end));
 const reload=()=>location.replace(location.pathname+'?v='+encodeURIComponent(newVer)+location.hash);
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version;
  if(v&&v!==VERSION&&new URLSearchParams(location.search).get('v')!==v){newVer=v;if(idle())reload()}}catch(e){}}
