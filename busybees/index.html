@@ -93,7 +93,7 @@ const ARTS=[
 {name:'Flower',px:["....ppp.......","...ppppp.ppp..","...ppppppppp..",".pppppyyyppp..","ppppyyyyyyppp.","ppppyyoyyyppp.",".pppyyyyyppp..","..pppyyyppppp.","...pppppppppp.","....ppp.gppp..",".......gg.....","..llg..g......","...lggg.......","......g......."]},
 {name:'Fish',px:["......bbb.......","....bbbbbbb...bb","..bbbbbbbbbb.bbb",".bbwkbbbbbbbbbbb","bbbkkbbbbBbbbbb.","bbbbbbbbBbbbbbb.",".bbbbbbbbbbbbbbb","..BBBBBBBBBB.bbb","....BBBBBBB...bb","......BBB......."]}
 ];
-const VERSION='1.2';
+const VERSION='1.3';
 const NL=ARTS.length*2,M=1.2,VB=10,DI=.32;
 let save={lvl:0,max:0,snd:true,vib:true};
 try{Object.assign(save,JSON.parse(localStorage.getItem('busybees')||'{}'))}catch(e){}
@@ -169,6 +169,16 @@ const sfx={take:v=>tone(560+(v%8)*45,.06,'triangle',.06),tap:()=>tone(330,.07,'s
 let hz=null,lastBuzz=0;
 function tick(){try{if(navigator.vibrate){navigator.vibrate(12);return}if(!hz){hz=document.createElement('label');hz.style.cssText='position:fixed;left:-200px;top:0;opacity:0;pointer-events:none';hz.innerHTML='<input type="checkbox" switch>';document.body.appendChild(hz)}hz.click()}catch(e){}}
 const buzz=()=>{if(!save.vib)return;const n=performance.now();if(n-lastBuzz<45)return;lastBuzz=n;tick()};
+/* music: original bouncy loop */
+const MEL=[72,0,76,79,0,76,79,84, 83,0,79,74,0,79,74,71, 72,0,76,81,0,76,81,84, 81,0,77,72,0,77,81,0, 76,76,79,0,84,0,79,76, 74,74,79,0,83,0,79,74, 77,81,84,81,77,0,81,0, 79,83,86,83,79,0,0,0],BASS=[48,43,45,41,48,43,41,43],ST=.21;
+let mNext=0,mStep=0;
+function mnote(m,t,d,ty,v){const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=440*2**((m-69)/12);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.03)}
+function musTick(){if(!AC||save.mus===false||document.hidden||AC.state!=='running')return;if(mNext<AC.currentTime)mNext=AC.currentTime+.06;
+ while(mNext<AC.currentTime+.35){const i=mStep%64,b=BASS[i>>3],k=i%8;if(MEL[i])mnote(MEL[i],mNext,ST*1.6,'triangle',.05);
+  if(k===0||k===4)mnote(b,mNext,ST*1.8,'sine',.07);else if(k===2||k===6){mnote(b+12,mNext,ST*.9,'square',.012);mnote(b+19,mNext,ST*.9,'square',.012)}
+  mStep++;mNext+=ST}}
+setInterval(musTick,100);
+document.addEventListener('pointerdown',()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}},true);
 const vib=ms=>{if(!save.vib)return;try{if(navigator.vibrate)navigator.vibrate(ms);else tick()}catch(e){}};
 
 /* drawing helpers */
@@ -285,7 +295,8 @@ function tapQ(j){if(S.end||S.paused||!S.Q[j].length)return;const i=S.slots.index
 function modal(title,html,closable){$('mh').textContent=title;$('mb').innerHTML=html;$('mx').style.display=closable?'':'none';$('mod').classList.add('show')}
 const closeM=()=>{$('mod').classList.remove('show');if(S)S.paused=false};
 function pause(){if(!S||S.end)return;S.paused=true;
- modal('Pause',`<div class="row"><button class="tg${save.snd?'':' off'}" id="tSnd">Sound</button><button class="tg${save.vib?'':' off'}" id="tVib">Vibration</button></div><div class="row"><button class="b3d" id="mRetry">Retry</button><button class="b3d red" id="mHome">Home</button></div>`,true);
+ modal('Pause',`<div class="row" style="grid-template-columns:repeat(3,1fr);gap:10px"><button class="tg${save.mus===false?' off':''}" id="tMus" style="font-size:15px">Music</button><button class="tg${save.snd?'':' off'}" id="tSnd" style="font-size:15px">Sound</button><button class="tg${save.vib?'':' off'}" id="tVib" style="font-size:15px">Buzz</button></div><div class="row"><button class="b3d" id="mRetry">Retry</button><button class="b3d red" id="mHome">Home</button></div>`,true);
+ $('tMus').onclick=e=>{save.mus=save.mus===false;store();e.target.classList.toggle('off',save.mus===false)};
  $('tSnd').onclick=e=>{save.snd=!save.snd;store();e.target.classList.toggle('off',!save.snd)};
  $('tVib').onclick=e=>{save.vib=!save.vib;store();e.target.classList.toggle('off',!save.vib)};
  $('mRetry').onclick=()=>{closeM();start(S.li)};$('mHome').onclick=()=>{closeM();home()};
